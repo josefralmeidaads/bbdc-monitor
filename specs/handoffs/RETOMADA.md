@@ -31,6 +31,7 @@ pnpm install --frozen-lockfile && pnpm db:up && pnpm db:migrate && pnpm db:seed
 pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e   # esperado 207/207, 23/23, 8/8 e 99 (+1 pulado)
 pnpm mt5:setup                        # só se apps/mt5-bridge/.venv não existir (máquina nova)
 ```
+**Rotina do investidor a cada pregão (já explicada a ele em 09/11):** abrir o MetaTrader 5 (reconecta sozinho no `XPMT5-DEMO`, senha salva) → `pnpm dev` (sobe web, API, worker e ponte) → Início em `localhost:5173`, linha “MetaTrader 5: conectado”. O MT5 é lido das 10h às 18h30 (a cada 5 s); fora disso a Início mostra o último fechamento. “MT5 sem resposta” ⇒ MT5 fechado/deslogado.
 **Outra conta Claude na mesma máquina:** `.env` (com `BRAPI_TOKEN` e `MT5_ENABLED=true`), banco e `.venv` continuam aqui; só leia este arquivo. **Máquina nova:** o investidor precisa colar de novo o `BRAPI_TOKEN` no `.env` (nunca vai pelo Git), instalar e logar o MT5, e `MT5_ENABLED=true`.
 **Banco de dev é local (não vai pelo Git).** Em máquina nova, depois do seed, recrie a última cotação manual observada: `pnpm quote:manual 13,40 "09/11/2026 17:19"`. Confira com `pnpm dev` → Início: R$ 536,00 · +R$ 27,60 (+5,43%) · caixa R$ 486,56. A brapi só coleta com `BRAPI_TOKEN` no `.env` (o investidor fornece).
 **Captura nova da XP = cotação manual, não seed.** O seed só tem lançamentos (compra, orçamento, saldo, reconciliação). Se a XP mostrar quantidade/custo diferentes, aí sim é lançamento novo (com aprovação, ticket 11/12).
