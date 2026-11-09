@@ -21,7 +21,9 @@
 | Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). No contrato de `GET /portfolio` aparece como `mark.price` (e `markPrice` no domínio). |
 | Cotação manual | fonte `MANUAL` (`parseManualQuote`, `pnpm quote:manual`) | Preço de BBDC3 lote padrão digitado pelo investidor com horário obrigatório (São Paulo) que vira o `marketTimestamp` (ADR-0005). Sem atraso declarado; nunca “ao vivo”. |
 | Lote padrão / Fracionário | `MarketSegment.LOTE_PADRAO` / `FRACIONARIO` | BBDC3 / BBDC3F. |
-| Qualidade do dado | `DataQuality` | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. |
+| Status do mercado | `MarketStatus` (`marketClock`, `B3_CALENDAR`) | `PRE_ABERTURA`, `ABERTO`, `CALL_FECHAMENTO`, `FECHADO`, `SEM_PREGAO`, no horário de São Paulo. Data fora do calendário cadastrado ⇒ “não configurado” (nada é suposto). |
+| Janela de coleta | `collectionSlot` | A cada 15 min no pregão + 1 pós-fechamento (18h45); o worker coleta uma vez por janela. |
+| Qualidade do dado | `DataQuality` (`classifyFreshness`) | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. |
 | Horário do negócio | `marketTimestamp` | Horário a que o preço se refere (pode ser `null` ⇒ “NÃO INFORMADO”). |
 | Horário da coleta | `receivedAt` | Quando nosso backend recebeu o dado. |
 | Atraso | `quoteDelaySeconds` | `receivedAt − marketTimestamp`. |

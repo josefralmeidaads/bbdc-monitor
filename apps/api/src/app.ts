@@ -8,6 +8,8 @@ export interface AppOptions {
   database: DatabaseHealthPort & PortfolioReadPort;
   logger?: boolean;
   now?: () => Date;
+  /** Só dev/teste (`ALLOW_FAKE_QUOTES=true`): a fonte FAKE pode marcar a posição. */
+  allowFakeQuotes?: boolean;
 }
 
 const SECURITY_HEADERS = {
@@ -24,7 +26,7 @@ function sendProblem(request: FastifyRequest, reply: FastifyReply, status: numbe
 }
 
 /** Monta a API sem abrir porta (testável via `inject`). */
-export async function buildApp({ database, logger = false, now = () => new Date() }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ database, logger = false, now = () => new Date(), allowFakeQuotes = false }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger ? { level: "info", redact: ["req.headers.authorization", "req.headers.cookie"] } : false,
     requestIdLogLabel: "correlationId",
@@ -60,7 +62,7 @@ export async function buildApp({ database, logger = false, now = () => new Date(
   });
 
   app.get("/api/v1/portfolio", async (_request, reply) => {
-    const body = await getPortfolio(database, now());
+    const body = await getPortfolio(database, now(), { allowFakeQuotes });
     // Carteira é dado pessoal: nunca em cache compartilhado nem reaproveitada sem revalidar.
     reply.header("cache-control", "no-store");
     return reply.send(body);

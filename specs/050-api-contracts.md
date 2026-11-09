@@ -88,6 +88,7 @@ Fonte da verdade: `packages/contracts/src/portfolio.ts` (`portfolioResponseSchem
       "marketTimestamp": "2026-11-09T19:39:00.000Z",
       "receivedAt": "2026-11-09T19:40:12.000Z",
       "quoteAgeSeconds": 360,
+      "dataQuality": "ATRASADO",
       "isRealtimeVerified": false,
       "source": { "name": "MANUAL", "plan": null, "declaredDelaySeconds": null, "termsUrl": null }
     },
@@ -102,7 +103,9 @@ Fonte da verdade: `packages/contracts/src/portfolio.ts` (`portfolioResponseSchem
 - `mark.price` é o `latestEligiblePrice` (GLOSSARY): BBDC3 lote padrão, o mais recente por `marketTimestamp`. `quoteAgeSeconds = servedAt − marketTimestamp`; `isRealtimeVerified` é sempre `false` no MVP (ADR-0006).
 - `recommendation: null` ⇒ **plano ainda não avaliado** (faixas DR-08..10 chegam no ticket 14).
 - **Sem cotação elegível:** `mark`, `marketValue`, `grossPnl` e `grossPnlPct` = `null` (UI mostra “—”) e `recommendation = { "label": "DADOS_INSUFICIENTES", "explanation": "Sem cotação válida de BBDC3. Nenhum preço é estimado ou inventado.", "evaluatedAt": "…" }`.
-- **Planejado (não existe ainda):** `mark.dataQuality` (ticket 07); `dayResult`/`dayResultPct`/`dayResultPctBasis` (ticket 13); `concentration`; e na `recommendation` os campos `ruleId`, `planVersion`, `basis`, `confidence`, `limitations`, `suggestedManualAction` (ticket 14). Entram no schema Zod quando implementados.
+- `mark.dataQuality` = `classifyFreshness` no momento da resposta (calendário B3, ticket 09). A fonte `FAKE` só marca a posição com `ALLOW_FAKE_QUOTES=true` (dev/teste).
+- `GET /health` traz `checks.quotes.lastCollection` (`status`, `at`, `message` em pt-BR); coleta parada é aviso e não deixa o status `degraded`.
+- **Planejado (não existe ainda):** `dayResult`/`dayResultPct`/`dayResultPctBasis` (ticket 13); `concentration`; e na `recommendation` os campos `ruleId`, `planVersion`, `basis`, `confidence`, `limitations`, `suggestedManualAction` (ticket 14). Entram no schema Zod quando implementados.
 
 ## Exemplo — `POST /transactions`
 ```http

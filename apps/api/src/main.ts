@@ -5,7 +5,7 @@ import { buildApp } from "./app.js";
 loadRootEnvFile();
 const env = parseEnv(apiEnvSchema);
 const database = createDatabase({ url: env.DATABASE_URL });
-const app = await buildApp({ database, logger: true });
+const app = await buildApp({ database, logger: true, allowFakeQuotes: env.ALLOW_FAKE_QUOTES });
 
 const ping = await database.ping();
 if (ping.status === "down") {

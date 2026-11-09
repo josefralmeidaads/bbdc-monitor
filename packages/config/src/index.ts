@@ -42,10 +42,27 @@ export const apiAddressEnvSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3333),
 });
 
-export const apiEnvSchema = databaseEnvSchema.extend(apiAddressEnvSchema.shape);
+export const apiEnvSchema = databaseEnvSchema.extend({
+  ...apiAddressEnvSchema.shape,
+  /** Só dev/teste: deixa a fonte FAKE (`pnpm quote:fake`) marcar a posição. Padrão: desligado. */
+  ALLOW_FAKE_QUOTES: z.stringbool().default(false),
+});
+
+/**
+ * Token da brapi (ticket 09): segredo só do servidor (nunca `VITE_*`). Opcional: ausente ou vazio ⇒ o worker
+ * não coleta e o /health avisa. A mensagem de erro nunca repete o valor.
+ */
+const brapiToken = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{10,200}$/, { error: "token da brapi inválido (copie de brapi.dev/dashboard, sem espaços nem aspas)" })
+    .optional(),
+);
 
 export const workerEnvSchema = databaseEnvSchema.extend({
   WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+  BRAPI_TOKEN: brapiToken,
 });
 
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;

@@ -2,8 +2,8 @@ import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } fro
 import type { DataSource } from "typeorm";
 import { createDataSource } from "./data-source.js";
 import { describeDatabaseError } from "./errors.js";
-import { lastHeartbeatAt, recordHeartbeat } from "./job-runs.js";
-import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
+import { lastHeartbeatAt, lastJobRun, QUOTE_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
+import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
@@ -16,12 +16,15 @@ export interface Database {
   ping(): Promise<DatabasePing>;
   lastHeartbeatAt(): Promise<Date | null>;
   recordHeartbeat(at?: Date): Promise<void>;
+  /** Execução da coleta de cotações (sucesso ou motivo de não coletar), lida pelo /health. */
+  recordQuoteCollection(run: JobRunRecord): Promise<void>;
+  lastQuoteCollection(): Promise<JobRunRecord | null>;
   /** Livro de transações completo, em ordem de lançamento. */
   listTransactions(): Promise<Transaction[]>;
   /** Livro de caixa completo, em ordem de ocorrência. */
   listCashLedger(): Promise<CashLedgerEntry[]>;
   saveQuoteSnapshot(quote: NormalizedQuote): Promise<SaveQuoteResult>;
-  latestEligibleQuote(symbol: string, market: MarketSegment): Promise<StoredQuote | null>;
+  latestEligibleQuote(symbol: string, market: MarketSegment, options?: EligibleQuoteOptions): Promise<StoredQuote | null>;
   /** Lançamentos iniciais da carteira (DR-02); idempotente. */
   seedInitialPortfolio(): Promise<SeedResult>;
   close(): Promise<void>;
@@ -58,6 +61,14 @@ class TypeOrmDatabase implements Database {
     await recordHeartbeat(await this.connected(), at);
   }
 
+  async recordQuoteCollection(run: JobRunRecord): Promise<void> {
+    await recordJobRun(await this.connected(), QUOTE_COLLECTION_JOB, run);
+  }
+
+  async lastQuoteCollection(): Promise<JobRunRecord | null> {
+    return lastJobRun(await this.connected(), QUOTE_COLLECTION_JOB);
+  }
+
   async listTransactions(): Promise<Transaction[]> {
     return listTransactions(await this.connected());
   }
@@ -70,8 +81,8 @@ class TypeOrmDatabase implements Database {
     return saveQuoteSnapshot(await this.connected(), quote);
   }
 
-  async latestEligibleQuote(symbol: string, market: MarketSegment): Promise<StoredQuote | null> {
-    return latestEligibleQuote(await this.connected(), symbol, market);
+  async latestEligibleQuote(symbol: string, market: MarketSegment, options?: EligibleQuoteOptions): Promise<StoredQuote | null> {
+    return latestEligibleQuote(await this.connected(), symbol, market, options);
   }
 
   async seedInitialPortfolio(): Promise<SeedResult> {

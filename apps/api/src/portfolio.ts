@@ -1,11 +1,31 @@
 import { DECISION_SUPPORT_DISCLAIMER, PLAN_SYMBOL, type HoldingDto, type PortfolioResponse } from "@bbdc/contracts";
-import { computePortfolio, type CashLedgerEntry, type Transaction, type MarketSegment, type NormalizedQuote } from "@bbdc/domain";
+import {
+  B3_CALENDAR,
+  classifyFreshness,
+  computePortfolio,
+  type B3Calendar,
+  type CashLedgerEntry,
+  type MarketSegment,
+  type NormalizedQuote,
+  type QuoteSourceName,
+  type Transaction,
+} from "@bbdc/domain";
 
 /** O que o caso de uso precisa do banco; o `Database` de @bbdc/database a satisfaz estruturalmente. */
 export interface PortfolioReadPort {
   listTransactions(): Promise<Transaction[]>;
   listCashLedger(): Promise<CashLedgerEntry[]>;
-  latestEligibleQuote(symbol: string, market: MarketSegment): Promise<(NormalizedQuote & { id: string }) | null>;
+  latestEligibleQuote(
+    symbol: string,
+    market: MarketSegment,
+    options?: { excludeSources?: readonly QuoteSourceName[] },
+  ): Promise<(NormalizedQuote & { id: string }) | null>;
+}
+
+export interface PortfolioOptions {
+  /** Só dev/teste: a fonte FAKE pode marcar a posição. Fora disso ela é ignorada (ticket 09). */
+  allowFakeQuotes?: boolean;
+  calendar?: B3Calendar;
 }
 
 /** A posição é marcada sempre pelo lote padrão, nunca pelo fracionário (ADR-0006 §4). */
@@ -14,14 +34,21 @@ const MARK_MARKET: MarketSegment = "LOTE_PADRAO";
 const NO_QUOTE_EXPLANATION = `Sem cotação válida de ${PLAN_SYMBOL}. Nenhum preço é estimado ou inventado.`;
 
 /** Monta a resposta de `GET /portfolio` a partir dos livros e do preço elegível (DR-02..04). */
-export async function getPortfolio(port: PortfolioReadPort, now: Date): Promise<PortfolioResponse> {
+export async function getPortfolio(
+  port: PortfolioReadPort,
+  now: Date,
+  { allowFakeQuotes = false, calendar = B3_CALENDAR }: PortfolioOptions = {},
+): Promise<PortfolioResponse> {
   const [transactions, cashLedger, quote] = await Promise.all([
     port.listTransactions(),
     port.listCashLedger(),
-    port.latestEligibleQuote(PLAN_SYMBOL, MARK_MARKET),
+    port.latestEligibleQuote(PLAN_SYMBOL, MARK_MARKET, { excludeSources: allowFakeQuotes ? [] : ["FAKE"] }),
   ]);
   const markTimestamp = quote?.marketTimestamp ?? null;
-  const usableQuote = quote && markTimestamp ? { ...quote, marketTimestamp: markTimestamp } : null;
+  const dataQuality = quote ? classifyFreshness({ marketTimestamp: markTimestamp, declaredDelaySeconds: quote.source.declaredDelaySeconds }, now, calendar) : null;
+  // DR-04: só ATRASADO, ULTIMO_FECHAMENTO e DESATUALIZADO marcam a posição; INDISPONIVEL nunca.
+  const usableQuote =
+    quote && markTimestamp && dataQuality && dataQuality !== "INDISPONIVEL" ? { ...quote, marketTimestamp: markTimestamp, dataQuality } : null;
 
   const portfolio = computePortfolio({ transactions, cashLedger, marks: usableQuote ? { [PLAN_SYMBOL]: usableQuote.price } : {} });
 
@@ -42,6 +69,7 @@ export async function getPortfolio(port: PortfolioReadPort, now: Date): Promise<
               receivedAt: marked.receivedAt.toISOString(),
               // Até 60 s no futuro é tolerado na entrada (ADR-0006 §7): a idade nunca fica negativa.
               quoteAgeSeconds: Math.max(0, Math.floor((now.getTime() - marked.marketTimestamp.getTime()) / 1000)),
+              dataQuality: marked.dataQuality,
               isRealtimeVerified: false,
               source: marked.source,
             }

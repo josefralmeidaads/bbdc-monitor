@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, mockPortfolio, portfolioWithManualQuote, portfolioWithoutQuote, setStoredTheme, test } from "./fixtures.js";
+import { expect, healthWithoutToken, mockHealth, mockPortfolio, portfolioWithBrapiQuote, portfolioWithManualQuote, portfolioWithoutQuote, setStoredTheme, test } from "./fixtures.js";
 
 // Dinheiro aparece como "R$ 531,20" (espaço inquebrável); \s cobre os dois espaços.
 const brl = (text: string) => new RegExp(text.replace("R$ ", "R\\$\\s").replace(/[+−]/, (s) => `\\${s}`));
@@ -33,6 +33,34 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await expect(position).toContainText("informado por você: 09/11/2026 16:39 · há 1 min");
     await expect(position.getByText("Fonte de teste")).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
+  });
+
+  test("cotação da brapi ⇒ selo “brapi · ~30 min”, horário informado pela fonte e qualidade “atrasado”, nunca “ao vivo”", async ({ page }) => {
+    await mockPortfolio(page, portfolioWithBrapiQuote);
+    await page.goto("/");
+
+    const position = section(page, "Quanto vale a posição?");
+    await expect(position.getByText("brapi · ~30 min", { exact: true })).toBeVisible();
+    await expect(position).toContainText("horário informado pela brapi: 09/11/2026 17:04 · há 2 min · atrasado");
+    await expect(position).not.toContainText("Cotação desatualizada");
+    await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
+  });
+
+  test("cotação desatualizada ⇒ aviso explícito junto do valor (DR-04)", async ({ page }) => {
+    await page.goto("/"); // fixture padrão: negócio das 11h30 visto às 18h30
+
+    const position = section(page, "Quanto vale a posição?");
+    await expect(position).toContainText("· desatualizado");
+    await expect(position).toContainText("Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.");
+  });
+
+  test("coleta parada sem token ⇒ o status do sistema mostra o motivo", async ({ page }) => {
+    await mockHealth(page, healthWithoutToken);
+    await page.goto("/");
+
+    const status = section(page, "O sistema está funcionando?");
+    await expect(status).toContainText("Coleta de cotações");
+    await expect(status).toContainText("BRAPI_TOKEN ausente no .env: coleta de cotações desligada.");
   });
 
   test("com cotação, o plano ainda não é avaliado: nenhum rótulo de triagem nem tarja", async ({ page }) => {

@@ -11,6 +11,10 @@ export const PLAN_SYMBOL = "BBDC3";
 export const recommendationLabelSchema = z.enum(["MANTER", "AVALIAR_COMPRA", "AVALIAR_VENDA", "REVISAR_RISCO", "DADOS_INSUFICIENTES"]);
 export type RecommendationLabel = z.infer<typeof recommendationLabelSchema>;
 
+/** GLOSSARY: Qualidade do dado (spec 040). `AO_VIVO_VERIFICADO` é inalcançável no MVP. */
+export const dataQualitySchema = z.enum(["AO_VIVO_VERIFICADO", "ATRASADO", "ULTIMO_FECHAMENTO", "DESATUALIZADO", "INDISPONIVEL"]);
+export type DataQualityDto = z.infer<typeof dataQualitySchema>;
+
 export const quoteSourceSchema = z.object({
   name: z.enum(["FAKE", "BRAPI", "B3_COTAHIST", "MANUAL"]),
   plan: z.string().nullable(),
@@ -24,8 +28,10 @@ export const markQuoteSchema = z.object({
   price: money,
   marketTimestamp: z.iso.datetime(),
   receivedAt: z.iso.datetime(),
-  /** Idade = `servedAt − marketTimestamp` (GLOSSARY: Idade). A classificação `dataQuality` chega no ticket 07. */
+  /** Idade = `servedAt − marketTimestamp` (GLOSSARY: Idade). */
   quoteAgeSeconds: z.number().int().nonnegative(),
+  /** `classifyFreshness` no momento da resposta (calendário B3). DESATUALIZADO marca com aviso (DR-04). */
+  dataQuality: dataQualitySchema,
   /** Sempre `false` no MVP: nenhuma fonte tem contrato de tempo real (ADR-0006 §3). */
   isRealtimeVerified: z.literal(false),
   source: quoteSourceSchema,

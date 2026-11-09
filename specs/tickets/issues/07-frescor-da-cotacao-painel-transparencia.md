@@ -16,3 +16,4 @@
 **Testes (TDD):** `classifyFreshness` com todos os casos de 090 §3; integração `GET /quotes`; E2E do painel.
 
 ## Comments
+- 09/11/2026 (ticket 09): mínimo entregue — `classifyFreshness` (domínio, 17 casos da spec 040/090 vistos vermelhos), `mark.dataQuality` no `GET /portfolio`, qualidade por extenso e aviso de desatualizado na Início. **Falta aqui:** painel Transparência, `GET /quotes`, BBDC3F na UI, “NÃO INFORMADO”, `out_of_order`/`provider_inconsistency`, e decidir a idade da brapi pela PoC R-03 (o `regularMarketTime` parece ser horário de atualização).

@@ -36,7 +36,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-05 | 17 | E2E por viewport + axe | — |
 | RF-06 | 14, 15, 16 | dedup/histerese + integração concorrente | — |
 | RF-07 | 11 | domínio custo médio + integração transacional | — |
-| RF-08 / critério final 4 | 07 | `classifyFreshness` (casos 090 §3) | — |
+| RF-08 / critério final 4 | 07, 09 (parcial) | `classifyFreshness` (casos 090 §3) + `BrapiProvider` com payloads gravados | [R-03](research/2026-11-09-r03-brapi-poc.md) |
 | RF-09 | 03, 24 | dedup de notícia + allowlist | — |
 | RF-10 / critério final 6 | 21, 22, 30 | integração push fake + checklist manual | — |
 | RF-11 | 23 | E2E consentimento | — |

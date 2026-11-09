@@ -18,6 +18,13 @@ async function fetchHealth(): Promise<HealthFetchResult> {
 
 const formatHeartbeat = (iso: string | null): string => (iso ? formatDateTime(iso) : "nenhum registro ainda");
 
+/** Última coleta de cotações (ticket 09): sucesso com horário, ou o motivo em pt-BR vindo do worker. */
+function formatCollection(collection: HealthResponse["checks"]["quotes"]["lastCollection"]): string {
+  if (!collection) return "nenhuma coleta ainda";
+  if (collection.status === "succeeded") return `ok · ${formatDateTime(collection.at)}`;
+  return `${collection.message ?? "falhou"} (${formatDateTime(collection.at)})`;
+}
+
 export function HomePage() {
   const query = useQuery({ queryKey: ["health"], queryFn: fetchHealth, refetchInterval: 15_000 });
   const portfolio = usePortfolio();
@@ -69,6 +76,9 @@ function HealthDetails({ result }: { result: HealthFetchResult }) {
         <Fact label="PostgreSQL">{db.status === "up" ? `conectado · ${db.latencyMs ?? "?"} ms` : "indisponível"}</Fact>
         <Fact label="Último sinal do worker">
           {db.status === "down" ? "não verificável (banco fora)" : formatHeartbeat(body.checks.worker.lastHeartbeatAt)}
+        </Fact>
+        <Fact label="Coleta de cotações">
+          {db.status === "down" ? "não verificável (banco fora)" : formatCollection(body.checks.quotes.lastCollection)}
         </Fact>
         <Fact label="Verificado em">{formatDateTime(body.checkedAt)}</Fact>
       </FactList>

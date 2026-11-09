@@ -4,6 +4,7 @@ import type { HealthResponse } from "@bbdc/contracts";
 export interface DatabaseHealthPort {
   ping(): Promise<{ status: "up"; latencyMs: number } | { status: "down"; message: string }>;
   lastHeartbeatAt(): Promise<Date | null>;
+  lastQuoteCollection(): Promise<{ status: "succeeded" | "failed"; finishedAt: Date; error: string | null } | null>;
 }
 
 export interface HealthResult {
@@ -22,11 +23,12 @@ export async function checkHealth(database: DatabaseHealthPort, now: Date): Prom
         checks: {
           database: { status: "down", latencyMs: null, message: ping.message },
           worker: { lastHeartbeatAt: null },
+          quotes: { lastCollection: null },
         },
       },
     };
   }
-  const heartbeat = await database.lastHeartbeatAt();
+  const [heartbeat, collection] = await Promise.all([database.lastHeartbeatAt(), database.lastQuoteCollection()]);
   return {
     httpStatus: 200,
     body: {
@@ -35,6 +37,11 @@ export async function checkHealth(database: DatabaseHealthPort, now: Date): Prom
       checks: {
         database: { status: "up", latencyMs: ping.latencyMs, message: null },
         worker: { lastHeartbeatAt: heartbeat?.toISOString() ?? null },
+        quotes: {
+          lastCollection: collection
+            ? { status: collection.status, at: collection.finishedAt.toISOString(), message: collection.error }
+            : null,
+        },
       },
     },
   };

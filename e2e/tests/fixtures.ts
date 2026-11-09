@@ -18,6 +18,16 @@ const health: HealthResponse = {
   checks: {
     database: { status: "up", latencyMs: 3, message: null },
     worker: { lastHeartbeatAt: "2026-11-09T20:59:30.000Z" },
+    quotes: { lastCollection: { status: "succeeded", at: "2026-11-09T20:06:35.000Z", message: null } },
+  },
+};
+
+/** Health com a coleta parada por falta de token (ticket 09). */
+export const healthWithoutToken: HealthResponse = {
+  ...health,
+  checks: {
+    ...health.checks,
+    quotes: { lastCollection: { status: "failed", at: "2026-11-09T21:00:00.000Z", message: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada." } },
   },
 };
 
@@ -37,6 +47,7 @@ export const portfolioWithQuote: PortfolioResponse = portfolioResponseSchema.par
         marketTimestamp: "2026-11-09T14:30:00.000Z",
         receivedAt: "2026-11-09T14:30:00.000Z",
         quoteAgeSeconds: 25_200, // 7 h antes do servedAt
+        dataQuality: "DESATUALIZADO", // 18h30 em SP, negócio do meio do pregão
         isRealtimeVerified: false,
         source: testSource,
       },
@@ -63,6 +74,7 @@ export const portfolioWithManualQuote: PortfolioResponse = portfolioResponseSche
         marketTimestamp: "2026-11-09T19:39:00.000Z",
         receivedAt: "2026-11-09T19:40:00.000Z",
         quoteAgeSeconds: 60,
+        dataQuality: "ATRASADO",
         isRealtimeVerified: false,
         source: { name: "MANUAL", plan: null, declaredDelaySeconds: null, termsUrl: null },
       },
@@ -73,6 +85,31 @@ export const portfolioWithManualQuote: PortfolioResponse = portfolioResponseSche
   ],
   servedAt: "2026-11-09T19:40:00.000Z",
 });
+
+/** Cotação real da brapi gravada em 09/11/2026 17:06 (regularMarketTime 17:04:30), atraso declarado ~30 min. */
+export const portfolioWithBrapiQuote: PortfolioResponse = portfolioResponseSchema.parse({
+  ...portfolioWithManualQuote,
+  holdings: [
+    {
+      ...portfolioWithManualQuote.holdings[0],
+      mark: {
+        quoteId: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
+        price: "13.42",
+        marketTimestamp: "2026-11-09T20:04:30.000Z",
+        receivedAt: "2026-11-09T20:06:34.000Z",
+        quoteAgeSeconds: 124,
+        dataQuality: "ATRASADO",
+        isRealtimeVerified: false,
+        source: { name: "BRAPI", plan: "FREE", declaredDelaySeconds: 1800, termsUrl: "https://brapi.dev/pricing" },
+      },
+    },
+  ],
+  servedAt: "2026-11-09T20:06:34.000Z",
+});
+
+export async function mockHealth(page: Page, body: HealthResponse): Promise<void> {
+  await page.route("**/api/v1/health", (route) => route.fulfill({ json: body }));
+}
 
 /** Mesma carteira sem nenhuma cotação utilizável. */
 export const portfolioWithoutQuote: PortfolioResponse = portfolioResponseSchema.parse({

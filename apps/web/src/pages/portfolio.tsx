@@ -1,4 +1,4 @@
-import { PLAN_SYMBOL, portfolioResponseSchema, type HoldingDto, type PortfolioResponse, type QuoteSourceDto, type RecommendationLabel } from "@bbdc/contracts";
+import { PLAN_SYMBOL, portfolioResponseSchema, type DataQualityDto, type HoldingDto, type PortfolioResponse, type QuoteSourceDto, type RecommendationLabel } from "@bbdc/contracts";
 import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { directionOf, formatAge, formatBrl, formatDateTime, formatSignedBrl, formatSignedPct } from "../format.js";
@@ -26,6 +26,28 @@ const SOURCE_TEXT: Record<QuoteSourceDto["name"], string> = {
   BRAPI: "brapi",
   B3_COTAHIST: "B3 · COTAHIST",
   MANUAL: "Manual",
+};
+
+/** Selo da fonte com o atraso **declarado** (nunca medido, nunca “ao vivo”): “brapi · ~30 min”. */
+function sourceSeal(source: QuoteSourceDto): string {
+  const name = SOURCE_TEXT[source.name];
+  return source.declaredDelaySeconds ? `${name} · ~${Math.round(source.declaredDelaySeconds / 60)} min` : name;
+}
+
+/** O que o horário significa para cada fonte. Na brapi a semântica não é documentada (PoC R-03). */
+const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
+  FAKE: "negócio de ",
+  BRAPI: "horário informado pela brapi: ",
+  B3_COTAHIST: "pregão de ",
+  MANUAL: "informado por você: ",
+};
+
+const QUALITY_TEXT: Record<DataQualityDto, string> = {
+  AO_VIVO_VERIFICADO: "verificado",
+  ATRASADO: "atrasado",
+  ULTIMO_FECHAMENTO: "último fechamento",
+  DESATUALIZADO: "desatualizado",
+  INDISPONIVEL: "indisponível",
 };
 
 const DASH = "—";
@@ -110,6 +132,12 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
   const price = mark ? formatBrl(mark.price) : DASH;
   return (
     <>
+      {mark?.dataQuality === "DESATUALIZADO" && (
+        // DR-04: desatualizado ainda marca a posição, mas sempre com aviso explícito (sem cor: texto basta).
+        <p className="mt-0 mb-3 max-w-[65ch] text-note font-bold">
+          Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.
+        </p>
+      )}
       <FactList>
         <Fact label="Posição estimada" hint={`${holding.quantity} ${holding.symbol} × ${price}`}>
           {holding.marketValue ? formatBrl(holding.marketValue) : DASH}
@@ -134,9 +162,8 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
           hint={
             mark ? (
               <>
-                <Seal>{SOURCE_TEXT[mark.source.name]}</Seal>{" "}
-                {mark.source.name === "MANUAL" ? "informado por você: " : "negócio de "}
-                {formatDateTime(mark.marketTimestamp)} · {formatAge(mark.quoteAgeSeconds)}
+                <Seal>{sourceSeal(mark.source)}</Seal> {TIMESTAMP_PREFIX[mark.source.name]}
+                {formatDateTime(mark.marketTimestamp)} · {formatAge(mark.quoteAgeSeconds)} · {QUALITY_TEXT[mark.dataQuality]}
               </>
             ) : (
               "nenhuma cotação válida"

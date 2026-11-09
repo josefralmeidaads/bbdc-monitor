@@ -16,6 +16,18 @@ export type {
   QuoteSource,
   QuoteSourceName,
 } from "./market-data.js";
+export { B3_CALENDAR } from "./b3-calendar.js";
+export { classifyFreshness, type DataQuality, type FreshnessInput } from "./freshness.js";
+export {
+  collectionSlot,
+  lastClosedSession,
+  marketClock,
+  type B3Calendar,
+  type ClosedSession,
+  type MarketClock,
+  type MarketStatus,
+  type TradingHours,
+} from "./market-calendar.js";
 export {
   computePortfolio,
   type CashLedgerEntry,

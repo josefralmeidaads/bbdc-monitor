@@ -13,6 +13,17 @@ export const healthResponseSchema = z.object({
     worker: z.object({
       lastHeartbeatAt: z.iso.datetime().nullable(),
     }),
+    /** Última coleta de cotações (ticket 09). Falha de coleta é aviso: não torna o status `degraded`. */
+    quotes: z.object({
+      lastCollection: z
+        .object({
+          status: z.enum(["succeeded", "failed"]),
+          at: z.iso.datetime(),
+          /** Motivo em pt-BR (sem token nem detalhes internos); `null` em sucesso. */
+          message: z.string().nullable(),
+        })
+        .nullable(),
+    }),
   }),
 });
 

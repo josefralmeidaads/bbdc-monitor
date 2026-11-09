@@ -41,8 +41,8 @@ docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
 ## Comandos (Windows, Node 22.13, pnpm 9.12.0)
-Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (108/108, ticket 06), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (16/16, ticket 06), `pnpm test:e2e` (91 + 1 pulado, ticket 06; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
-Carteira (ticket 06): `pnpm db:seed` (idempotente), `pnpm quote:manual 13,43 "09/11/2026 16:51"` (fonte MANUAL, horário de São Paulo), `pnpm quote:fake [13.28]` (só dev). Ordem de primeira execução em `README.md`.
+Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (187/187, ticket 09), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (21/21, ticket 09), `pnpm test:e2e` (97 + 1 pulado, ticket 09; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
+Carteira (ticket 06): `pnpm db:seed` (idempotente), `pnpm quote:manual 13,43 "09/11/2026 16:51"` (fonte MANUAL, horário de São Paulo), `pnpm quote:fake [13.28]` (só dev; exige `ALLOW_FAKE_QUOTES=true`). Coleta brapi no worker com `BRAPI_TOKEN` no `.env` (ticket 09). Ordem de primeira execução em `README.md`.
 Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 
 ## Preferências do investidor

@@ -4,16 +4,24 @@
 
 **Blocked by:** 08 e aprovação do investidor para criar conta/token na brapi
 
-**Status:** ready-for-agent
+**Status:** in-progress (código pronto; falta a PoC de 5 pregões — R-03)
 
 - **Alias:** M-03 / R-03 · **Prioridade/estimativa:** P0 · 5 pts · **Épico:** [EPIC-03-market-data](../EPIC-03-market-data.md)
 
 **CA:**
-- [ ] Token só no servidor; ausente ⇒ worker não coleta e o health avisa.
-- [ ] 429 respeita `Retry-After`; timeout/5xx ⇒ fallback `DESATUALIZADO`.
-- [ ] Dois workers simultâneos ⇒ um snapshot por `(symbol, market, source, marketTimestamp)`.
-- [ ] Relatório PoC (5 pregões): comportamento de `regularMarketTime` (negócio × atualização) e `timestampSemantics` definido.
-- [ ] Consumo mensal projetado ≤ 25% da cota.
+- [x] Token só no servidor; ausente ⇒ worker não coleta e o health avisa.
+- [x] 429 respeita `Retry-After`; timeout/5xx ⇒ fallback `DESATUALIZADO`.
+- [x] Dois workers simultâneos ⇒ um snapshot por `(symbol, market, source, marketTimestamp)`.
+- [ ] (dia 1/5 em [R-03](../../research/2026-11-09-r03-brapi-poc.md)) Relatório PoC (5 pregões): comportamento de `regularMarketTime` (negócio × atualização) e `timestampSemantics` definido.
+- [x] Consumo mensal projetado ≤ 25% da cota (≈ 9,7%: 33 coletas × 2 ativos × 22 pregões).
 **Testes:** contrato do adapter com payloads gravados e sanitizados; integração com `FakeProvider` de erros; smoke real manual opcional.
 
 ## Comments
+- 09/11/2026 (sessão 2, branch `ticket/09-brapi`): **código pronto e verde; o ticket fica aberto só pela PoC de 5 pregões (R-03).**
+  - **Decisões do investidor (seleção):** codar já com o token fornecido (gravado só no `.env`, ignorado pelo Git; nunca em log, teste, evidência ou commit); data fora do calendário B3 ⇒ **parar e avisar** (2027 ainda não publicado pela B3).
+  - **Entregue:** domínio `marketClock`/`lastClosedSession`/`collectionSlot` + `B3_CALENDAR` (feriados 2026 com texto literal da B3; grade 10h–17h55 + call até 18h, vigência 03/11/2026–14/03/2027 provisória) e `classifyFreshness` (mínimo do 07/08); `BrapiProvider` (v2, 1 ativo por requisição em sequência, Bearer só no header, timeout 5 s, 401/403/429/404/5xx tipados, Zod no payload); `QuoteCollector` (1 coleta por janela de 15 min + pós-fechamento às 18h45, 3 tentativas com backoff em timeout/5xx, pausa pelo `Retry-After`, parada no 401, aviso único de calendário/token); `job_runs` `quotes.brapi` ⇒ `/health` `checks.quotes.lastCollection`; `mark.dataQuality` no `GET /portfolio`; FAKE fora do preço elegível salvo `ALLOW_FAKE_QUOTES=true`; UI com selo “brapi · ~30 min”, “horário informado pela brapi”, qualidade por extenso, aviso de desatualizado e linha “Coleta de cotações”.
+  - **TDD:** calendário (31), frescor (17), adapter (19, payloads reais gravados), coletor (10), config (2), integração da API (3) e E2E (3) vistos **vermelhos antes**; o teste de 2 workers simultâneos é de caracterização (o unique já existia no 06).
+  - **Saídas reais:** `pnpm test` 187/187 · `test:integration` 21/21 · `test:e2e` 97 + 1 pulado · typecheck 10/10 · lint 0 · build ok (JS 403,6 kB / 125,8 kB gzip) · audit 0.
+  - **Smoke real:** 2 requisições manuais (17:06) + 1 coleta do worker (janela 17:15: BBDC3 13,40, BBDC3F 13,42, 2 inseridos); token ausente do log (0 ocorrências).
+  - **Adiado com motivo:** `out_of_order` e `provider_inconsistency` (spec 040) ⇒ ticket 07; erro no 2º ativo descarta o lote (porta tudo-ou-nada); grade anterior/2027 ⇒ ticket 08 quando a B3 publicar; `code-review` ao fechar o ticket (depois da PoC).
+  - **Pesquisa “tempo real grátis” (pedido do investidor):** nenhuma API pública gratuita entrega B3 em tempo real; ver resposta da sessão e decisão registrada no handoff.

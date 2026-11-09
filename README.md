@@ -19,7 +19,8 @@ cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env  �
 pnpm db:up                  # PostgreSQL 17 em Docker, só em 127.0.0.1:5434 (POSTGRES_PORT; cria também o banco bbdc_test)
 pnpm db:migrate             # aplica as migrations (pnpm db:revert desfaz a última)
 pnpm db:seed                # carteira inicial: 40 BBDC3 (R$ 508,40), orçamento e caixa R$ 486,56 (idempotente)
-pnpm quote:manual 13,42 "09/11/2026 16:39"   # opcional: cotação observada (fonte MANUAL, horário de São Paulo)
+pnpm quote:manual 13,43 "09/11/2026 16:51"   # opcional: cotação observada (fonte MANUAL, horário de São Paulo)
+# opcional: BRAPI_TOKEN=... no .env (conta gratuita em brapi.dev) liga a coleta automática no worker
 pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.1:3333) + worker
 ```
 Com o banco desligado, `pnpm dev` avisa no terminal e sobe mesmo assim: `GET /api/v1/health` responde **503** com uma mensagem amigável até o PostgreSQL voltar.
@@ -40,14 +41,14 @@ e2e/            testes Playwright + axe
 | `pnpm db:migrate` / `pnpm db:revert` | Aplica / desfaz a última migration |
 | `pnpm db:seed` | Grava a carteira inicial (compra de 40 BBDC3 em 06/11/2026, orçamento, saldo inicial e reconciliação −R$ 5,04); rodar de novo não duplica |
 | `pnpm quote:manual <preço> "<dd/mm/aaaa hh:mm>"` | Registra uma cotação de BBDC3 digitada por você (fonte MANUAL); o horário é obrigatório e vira o horário do negócio |
-| `pnpm quote:fake [13.28]` | Registra uma cotação de teste (fonte FAKE; preço com ponto, padrão `13.28`) — só para dev |
+| `pnpm quote:fake [13.28]` | Registra uma cotação de teste (fonte FAKE; preço com ponto, padrão `13.28`) — só para dev; a API só a usa com `ALLOW_FAKE_QUOTES=true` no `.env` |
 
 ## Estrutura
 ```
 apps/web        React + Vite + React Router 7 (AppShell; Início com plano, posição e caixa; demais telas provisórias)
 apps/api        Fastify — GET /api/v1/health, GET /api/v1/portfolio
-apps/worker     heartbeat em job_runs + comandos quote:fake/quote:manual (coletas automáticas chegam nos próximos tickets)
-packages/domain     regras puras com decimal.js (computePortfolio, parseManualQuote, porta MarketDataProvider)
+apps/worker     heartbeat + coleta brapi (15 em 15 min no pregão + pós-fechamento; exige BRAPI_TOKEN) + quote:fake/quote:manual
+packages/domain     regras puras com decimal.js (computePortfolio, parseManualQuote, calendário B3, classifyFreshness, porta MarketDataProvider)
 packages/testing    FakeProvider e fixtures de teste
 packages/config     carregamento do .env (Node nativo) + validação Zod
 packages/contracts  schemas Zod dos contratos HTTP

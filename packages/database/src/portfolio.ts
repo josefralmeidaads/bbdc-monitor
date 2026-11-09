@@ -1,4 +1,4 @@
-import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } from "@bbdc/domain";
+import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote, QuoteSourceName } from "@bbdc/domain";
 import type { DataSource } from "typeorm";
 import { CashLedgerSchema, QuoteSnapshotSchema, TransactionSchema, type CashLedgerRow, type QuoteSnapshotRow, type TransactionRow } from "./schemas/portfolio.schema.js";
 
@@ -77,16 +77,27 @@ export async function saveQuoteSnapshot(dataSource: DataSource, quote: Normalize
   return { id: existing.id, inserted: false };
 }
 
+export interface EligibleQuoteOptions {
+  /** Fontes que nunca marcam a posição neste ambiente (ex.: `FAKE` fora de dev/teste). */
+  excludeSources?: readonly QuoteSourceName[];
+}
+
 /**
- * Preço elegível (DR-04) no que existe hoje: snapshot do símbolo/mercado com `marketTimestamp` informado,
- * o mais recente por `marketTimestamp` (nunca por `receivedAt`). O filtro por `dataQuality` entra com o
- * classificador de frescor (ticket 07).
+ * Preço elegível (DR-04): snapshot do símbolo/mercado com `marketTimestamp` informado, o mais recente por
+ * `marketTimestamp` (nunca por `receivedAt`). A qualidade (`classifyFreshness`) é aplicada por quem lê.
  */
-export async function latestEligibleQuote(dataSource: DataSource, symbol: string, market: MarketSegment): Promise<StoredQuote | null> {
-  const row = await dataSource
+export async function latestEligibleQuote(
+  dataSource: DataSource,
+  symbol: string,
+  market: MarketSegment,
+  { excludeSources = [] }: EligibleQuoteOptions = {},
+): Promise<StoredQuote | null> {
+  const query = dataSource
     .getRepository<QuoteSnapshotRow>(QuoteSnapshotSchema)
     .createQueryBuilder("quote")
-    .where("quote.symbol = :symbol AND quote.market = :market AND quote.marketTimestamp IS NOT NULL", { symbol, market })
+    .where("quote.symbol = :symbol AND quote.market = :market AND quote.marketTimestamp IS NOT NULL", { symbol, market });
+  if (excludeSources.length > 0) query.andWhere("quote.source NOT IN (:...excludeSources)", { excludeSources: [...excludeSources] });
+  const row = await query
     .orderBy("quote.marketTimestamp", "DESC")
     .addOrderBy("quote.receivedAt", "ASC")
     .getOne();

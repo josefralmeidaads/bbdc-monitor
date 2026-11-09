@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { apiEnvSchema, InvalidEnvError, parseEnv, testDatabaseEnvSchema } from "./index.js";
+import { apiEnvSchema, InvalidEnvError, parseEnv, testDatabaseEnvSchema, workerEnvSchema } from "./index.js";
 
 describe("parseEnv", () => {
   it("converte e tipa as variáveis da API, aplicando os padrões", () => {
     const env = parseEnv(apiEnvSchema, { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", API_PORT: "4000" });
 
-    expect(env).toEqual({ DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", API_HOST: "127.0.0.1", API_PORT: 4000 });
+    expect(env).toEqual({ DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", API_HOST: "127.0.0.1", API_PORT: 4000, ALLOW_FAKE_QUOTES: false });
   });
 
   it("aponta o nome da variável inválida sem repetir o valor (que pode ser segredo)", () => {
@@ -22,6 +22,20 @@ describe("parseEnv", () => {
       expect(message).toContain("API_PORT");
       expect(message).not.toContain("senha-super-secreta");
     }
+  });
+
+  it("BRAPI_TOKEN é opcional no worker; vazio conta como ausente (coleta desligada, ticket 09)", () => {
+    const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
+
+    expect(parseEnv(workerEnvSchema, base).BRAPI_TOKEN).toBeUndefined();
+    expect(parseEnv(workerEnvSchema, { ...base, BRAPI_TOKEN: "" }).BRAPI_TOKEN).toBeUndefined();
+    expect(parseEnv(workerEnvSchema, { ...base, BRAPI_TOKEN: "abcdefghij123" }).BRAPI_TOKEN).toBe("abcdefghij123");
+  });
+
+  it("BRAPI_TOKEN malformado é recusado sem ecoar o valor", () => {
+    expect(() => parseEnv(workerEnvSchema, { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", BRAPI_TOKEN: "com espaço secreto" })).toThrow(
+      /^(?![\s\S]*secreto)[\s\S]*BRAPI_TOKEN/,
+    );
   });
 
   it("recusa banco de testes que não seja o bbdc_test", () => {

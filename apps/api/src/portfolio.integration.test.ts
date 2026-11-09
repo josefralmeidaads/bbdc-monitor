@@ -15,8 +15,9 @@ async function collect(database: Database, provider: FakeProvider): Promise<void
   for (const quote of result.quotes) await database.saveQuoteSnapshot(quote);
 }
 
-async function getPortfolio(database: Database) {
-  const app = await buildApp({ database, now: () => NOW });
+/** Estes testes usam a fonte FAKE de propósito; fora de dev/teste ela não marca a posição. */
+async function getPortfolio(database: Database, { allowFakeQuotes = true }: { allowFakeQuotes?: boolean } = {}) {
+  const app = await buildApp({ database, now: () => NOW, allowFakeQuotes });
   const response = await app.inject({ method: "GET", url: "/api/v1/portfolio" });
   await app.close();
   return response;
@@ -59,6 +60,8 @@ describe("GET /api/v1/portfolio", () => {
           marketTimestamp: row.at,
           receivedAt: row.at,
           quoteAgeSeconds: row.ageSeconds,
+          // 18h30 em São Paulo (fechado), negócio do meio do pregão ⇒ não é o último fechamento.
+          dataQuality: "DESATUALIZADO",
           isRealtimeVerified: false,
           source: { name: "FAKE", plan: null, declaredDelaySeconds: null, termsUrl: null },
         },
@@ -132,6 +135,27 @@ describe("GET /api/v1/portfolio", () => {
     expect(body.holdings[0]).toMatchObject({ marketValue: "536.80", grossPnl: "28.40", grossPnlPct: "5.59" });
     expect(body.holdings[0]?.mark).toMatchObject({ price: "13.42", marketTimestamp: "2026-11-09T19:39:00.000Z", quoteAgeSeconds: 6_660 });
     expect(body.holdings[0]?.mark?.source.name).toBe("MANUAL");
+  });
+
+  it("fonte FAKE nunca marca a posição fora de dev/teste, mesmo sendo a mais recente (ticket 09)", async () => {
+    const brapi = { name: "BRAPI", plan: "FREE", declaredDelaySeconds: 1800, termsUrl: "https://brapi.dev/pricing" } as const;
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.42", marketTimestamp: new Date("2026-11-09T20:59:00.000Z") }), source: brapi });
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "99.00", marketTimestamp: new Date("2026-11-09T21:10:00.000Z") })] }));
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database, { allowFakeQuotes: false })).json());
+
+    expect(body.holdings[0]).toMatchObject({ marketValue: "536.80", grossPnl: "28.40" });
+    // 17h59 em São Paulo, depois do início do call de fechamento ⇒ último fechamento (spec 040).
+    expect(body.holdings[0]?.mark).toMatchObject({ price: "13.42", dataQuality: "ULTIMO_FECHAMENTO", source: brapi });
+  });
+
+  it("só FAKE no banco e FAKE desligado ⇒ DADOS_INSUFICIENTES", async () => {
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "13.28", marketTimestamp: new Date("2026-11-09T20:59:00.000Z") })] }));
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database, { allowFakeQuotes: false })).json());
+
+    expect(body.holdings[0]?.mark).toBeNull();
+    expect(body.recommendation?.label).toBe("DADOS_INSUFICIENTES");
   });
 
   it("seed e coleta são idempotentes: repetir não duplica a posição nem o caixa", async () => {
