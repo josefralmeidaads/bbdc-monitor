@@ -1,0 +1,77 @@
+// `pnpm dev` da ponte MT5 (ADR-0010). Nunca derruba os outros serviços: sem ponte, explica o motivo e
+// fica ocioso até o Ctrl+C (tarefa persistente do Turborepo não termina sozinha).
+// Com MT5_ENABLED=true, sobe `bridge.py` do venv e repassa o Ctrl+C.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { connect } from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const rootEnv = join(here, "..", "..", ".env");
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
+/** Mantém a tarefa viva sem fazer nada até Ctrl+C. */
+function idle() {
+  const timer = setInterval(() => undefined, 1 << 30);
+  const end = () => {
+    clearInterval(timer);
+    process.exit(0);
+  };
+  process.once("SIGINT", end);
+  process.once("SIGTERM", end);
+}
+
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const socket = connect({ host: "127.0.0.1", port, timeout: 800 });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("timeout", () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => resolve(false));
+  });
+}
+
+async function main() {
+  if ((process.env.MT5_ENABLED ?? "").trim().toLowerCase() !== "true") {
+    console.log("MT5 desligado (MT5_ENABLED não é true no .env): ponte não iniciada; a brapi segue como fonte.");
+    return idle();
+  }
+
+  const python = join(here, ".venv", process.platform === "win32" ? "Scripts\\python.exe" : "bin/python");
+  if (!existsSync(python)) {
+    console.warn("⚠ Ambiente Python da ponte não encontrado. Rode uma vez: pnpm mt5:setup  (a brapi segue como fonte).");
+    return idle();
+  }
+
+  const port = Number(new URL(process.env.MT5_BRIDGE_URL ?? "http://127.0.0.1:3340").port || 3340);
+  if (await portInUse(port)) {
+    console.log(`Ponte MT5 já está rodando em 127.0.0.1:${port} (outro terminal): nada a fazer aqui.`);
+    return idle();
+  }
+
+  const child = spawn(python, ["-u", join(here, "bridge.py")], {
+    stdio: "inherit",
+    env: { ...process.env, MT5_BRIDGE_PORT: String(port) },
+  });
+  let stopping = false;
+  const stop = () => {
+    stopping = true;
+    if (!child.killed) child.kill();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  child.on("exit", (code) => {
+    if (stopping) process.exit(0);
+    // Queda da ponte não derruba web/API/worker: o worker avisa no /health e usa a brapi.
+    console.warn(`⚠ Ponte MT5 saiu (código ${code ?? "?"}); a brapi segue como reserva. Reinicie o pnpm dev para tentar de novo.`);
+    idle();
+  });
+}
+
+await main();

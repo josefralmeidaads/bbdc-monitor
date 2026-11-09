@@ -30,7 +30,7 @@ Precisa de conta numa corretora B3 com MT5 (**nunca a XP**) e do MT5 aberto e lo
 1. MT5: **Arquivo → Abrir uma conta** → busque a corretora → “Conectar-se a uma conta de negociação existente” → login/senha/servidor enviados pela corretora. A senha fica só no MT5.
 2. Confira na aba **Diário** a linha “authorized on …” e adicione **BBDC3** e **BBDC3F** em *Observação do Mercado → Símbolos*. O botão **Algotrading não é necessário** (o app só lê).
 3. Uma vez: `pnpm mt5:setup` (cria `apps/mt5-bridge/.venv` com `MetaTrader5==5.0.6231`).
-4. A cada pregão: `pnpm mt5:bridge` (porta 3340, só 127.0.0.1) e, no `.env`, `MT5_ENABLED=true`; depois `pnpm dev`.
+4. No `.env`, `MT5_ENABLED=true`. A cada pregão: MT5 aberto e logado → `pnpm dev` (sobe web, API, worker **e a ponte**, porta 3340, só 127.0.0.1). `pnpm mt5:bridge` sobe só a ponte, se preferir outro terminal; o `pnpm dev` detecta e não duplica.
 5. A Início mostra “MT5 · corretora” e o status “MetaTrader 5: conectado”. Se o horário do tick aparecer 3 h errado, ajuste `MT5_SERVER_UTC_OFFSET_HOURS`.
 
 ## Comandos

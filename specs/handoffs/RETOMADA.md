@@ -1,20 +1,21 @@
 # RETOMADA — ponto de partida de qualquer sessão (sempre atualizado)
 
-**Atualizado:** 09/11/2026 (fim do pregão, sessão 2) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branch ativo:** `ticket/09-brapi` (commits locais à frente da `main`; **não** mesclado nem enviado) · **Fase:** 3
+**Atualizado:** 09/11/2026 18h30 (fim da sessão 2) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branch ativo:** `ticket/09-brapi` (enviado ao GitHub; **não** mesclado na `main`) · **Fase:** 3
 Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md), [2026-11-09-retomada-ticket-04.md](2026-11-09-retomada-ticket-04.md).
 
-## 1. Estado
-- Tickets **01–06 = done**. **09 (brapi) e 34 (MT5, ADR-0010) com código pronto e verde, abertos**: o 09 espera a PoC de 5 pregões ([R-03](../research/2026-11-09-r03-brapi-poc.md), dia 1 feito); o 34 espera o investidor **logar o MT5 numa corretora com B3** (não a XP). Leia os *Comments* do [ticket 09](../tickets/issues/09-coleta-brapi-pelo-worker.md) e do [ticket 34](../tickets/issues/34-cotacao-mt5-da-corretora.md).
-- Testes: `pnpm test` **206/206** · `pnpm test:integration` **23/23** · `pnpm test:mt5-bridge` **8/8** · `pnpm test:e2e` **99 + 1 pulado** · typecheck 10/10 · lint 0 · build ok · audit 0. Migration `AddMt5QuoteSource` aplicada no dev.
-- `.env` do dev já tem `BRAPI_TOKEN` (dado pelo investidor; nunca exibir, logar nem commitar). `MT5_ENABLED` ainda ausente (= false).
-- Última cotação no dev: manual **13,40 às 17:19** (captura XP) ⇒ R$ 536,00 · +R$ 27,60 (+5,43%); brapi coletou 13,40 (17:15:30) e 13,42 (BBDC3F).
-- **Decisões do investidor em 09/11/2026 (não perguntar de novo):** compra 06/11/2026; caixa R$ 486,56; “Plano ainda não avaliado” até o 14; cotação manual permitida; **cada print da XP que ele mandar = `pnpm quote:manual <preço> "<dd/mm/aaaa hh:mm>"`**; brapi com o token dele; calendário fora de 2026 ⇒ parar e avisar; **tempo real = MT5 com a conta XP do próprio investidor logada no terminal dele (decidido em 09/11; credenciais só no MT5, senha de investidor recomendada, app só lê cotação)**, atualização a cada 5 s, brapi como reserva; nada de websocket de TradingView/Investing (proibido e, no grátis, 15 min).
+## 1. Estado (não refazer nada disto)
+- Tickets **01–06 done**. **09 (brapi)** e **34 (MT5, ADR-0010)**: código pronto e verde, abertos. O 09 espera a PoC de 5 pregões ([R-03](../research/2026-11-09-r03-brapi-poc.md), dia 1 feito); o 34 espera a **medição no pregão** contra o Home Broker. Detalhes nos *Comments* do [ticket 09](../tickets/issues/09-coleta-brapi-pelo-worker.md) e do [ticket 34](../tickets/issues/34-cotacao-mt5-da-corretora.md).
+- **Funcionando em 09/11 18h28** (validado contra prints da XP): `pnpm dev` = web 5173 + API 3333 + worker + ponte MT5 3340; Início **R$ 13,42 · MT5 · último fechamento · R$ 536,80 · +R$ 28,40 (+5,59%)**, idêntico à XP; caixa R$ 486,56 idêntico.
+- Testes: `pnpm test` **207/207** · `test:integration` **23/23** · `test:mt5-bridge` **8/8** · `test:e2e` **99 + 1 pulado** · typecheck 10/10 · lint 0 · build ok · audit 0.
+- MT5: investidor logou o **simulador XP** (`XPMT5-DEMO`, conta demo — sem acesso ao dinheiro) no MetaTrader 5 deste PC; também contratou o MT5 real (`XPMT5-PRD`, credenciais por e-mail). Servidor em horário de Brasília ⇒ `MT5_SERVER_UTC_OFFSET_HOURS=-3` confirmado.
+- **Decisões do investidor (não perguntar de novo):** compra 06/11/2026; caixa R$ 486,56; “Plano ainda não avaliado” até o 14; **print da XP = `pnpm quote:manual <preço> "<dd/mm/aaaa hh:mm>"`**; brapi com o token dele; calendário fora de 2026 ⇒ parar e avisar; **tempo real = MT5 da XP logado no terminal dele** (credenciais só no MT5, nunca no app; senha de investidor recomendada; app só lê cotação); simulador primeiro, real só se o simulador atrasar; atualização a cada 5 s, brapi como reserva; nada de websocket de portais.
 
 ## 2. Próximo trabalho (frontier) — nesta ordem
-**A. Ligar o MT5 (ticket 34)** — MT5 da XP **contratado em 09/11 ~18h** (aba Automações; roteamento “Meta Trader” ativo); aguardando o e-mail da XP com login/senha do `XPMT5-PRD` (o número da conta dá `Invalid account`). Quando o investidor disser que logou: conferir no MT5 o “authorized on …” e BBDC3 em Observação do Mercado → `pnpm mt5:bridge` (o venv já existe; senão `pnpm mt5:setup`) → `curl -s 127.0.0.1:3340/health` (espera `terminalConnected: true`) e `curl -s "127.0.0.1:3340/tick?symbol=BBDC3"` → comparar `timeMsc` com o relógio para fixar `MT5_SERVER_UTC_OFFSET_HOURS` → `MT5_ENABLED=true` no `.env` → `pnpm dev` e conferir a Início (“MT5 · corretora”, segundos) e o status “MetaTrader 5: conectado”. Registrar a saída no ticket 34. Sem login, o `initialize` dá `IPC timeout` (visto em 09/11).
-**B. PoC brapi (ticket 09, dias 2–5):** a cada pregão, comparar prints da XP com os snapshots BRAPI (tabela no R-03). No fim: `timestampSemantics`, decidir idade da brapi, `code-review` (Standards + Spec) e fechar o 09.
-**C. Git:** perguntar ao investidor (seleção) antes de mesclar `ticket/09-brapi` na `main` e antes do push.
-**D. Depois:** ticket 07 (painel Transparência, `out_of_order`), 08 (status do mercado na UI; 2027 quando a B3 publicar), 10 (COTAHIST).
+**A. Corrigir o horário do MT5 (bug conhecido, ticket 34, TDD):** `symbol_info_tick().time_msc` muda quando **bid/ask** mudam, sem negócio (visto 09/11: 18:25:10 com último negócio às 18:06:14) ⇒ a idade parece menor que a do último negócio. Na ponte, usar `mt5.copy_ticks_from(symbol, agora−N min, K, mt5.COPY_TICKS_TRADE)` e pegar o último tick de **negócio** (`last`, `time_msc`); sem negócio ⇒ 404 `NO_TRADES`. Teste no `test_bridge.py` com o `FakeMt5` primeiro (vermelho), depois `pnpm test:mt5-bridge`. Opcional: `previousClose` = `symbol_info().session_close` (no simulador = fechamento anterior 13,03; confirmar no pregão).
+**B. Medição no pregão (10h–18h):** com `pnpm dev` no ar e o MT5 logado, pedir 2–3 prints do Home Broker com horário e comparar com “horário do tick” da Início. Segundos ⇒ manter o simulador; atrasado ⇒ MT5 real (`XPMT5-PRD`). Registrar no ticket 34 e no R-03 (comparar também a brapi).
+**C. Ticket 09:** PoC dias 2–5 (tabela no R-03); depois `code-review` (Standards + Spec) dos tickets 09 e 34 e fechamento.
+**D. Git:** perguntar ao investidor (seleção) antes de mesclar na `main` e antes de cada push.
+**E. Depois:** 07 (painel Transparência, `out_of_order`), 13 (resultado do dia; XP usa base valor aplicado — 3,07% vs 2,99% pela DR-07), 08 (status do mercado na UI; 2027 quando a B3 publicar), 10 (COTAHIST).
 
 ## 3. Como começar (copie)
 **Máquina/conta nova** (pré-requisitos: Git, Node 22.13+, pnpm 9.12.0, Docker com virtualização, Google Chrome (para `test:e2e`), GitHub CLI autenticado com acesso ao repo privado):
@@ -27,8 +28,10 @@ cp .env.example .env                  # troque POSTGRES_PASSWORD e as duas URLs 
 git fetch && git switch ticket/09-brapi && git pull --ff-only   # enquanto o 09/34 não forem mesclados
 docker desktop status                 # "running"; se "stopped", peça ao investidor para abrir o Docker Desktop
 pnpm install --frozen-lockfile && pnpm db:up && pnpm db:migrate && pnpm db:seed
-pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e   # esperado 206/206, 23/23, 8/8 e 99 (+1 pulado)
+pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e   # esperado 207/207, 23/23, 8/8 e 99 (+1 pulado)
+pnpm mt5:setup                        # só se apps/mt5-bridge/.venv não existir (máquina nova)
 ```
+**Outra conta Claude na mesma máquina:** `.env` (com `BRAPI_TOKEN` e `MT5_ENABLED=true`), banco e `.venv` continuam aqui; só leia este arquivo. **Máquina nova:** o investidor precisa colar de novo o `BRAPI_TOKEN` no `.env` (nunca vai pelo Git), instalar e logar o MT5, e `MT5_ENABLED=true`.
 **Banco de dev é local (não vai pelo Git).** Em máquina nova, depois do seed, recrie a última cotação manual observada: `pnpm quote:manual 13,40 "09/11/2026 17:19"`. Confira com `pnpm dev` → Início: R$ 536,00 · +R$ 27,60 (+5,43%) · caixa R$ 486,56. A brapi só coleta com `BRAPI_TOKEN` no `.env` (o investidor fornece).
 **Captura nova da XP = cotação manual, não seed.** O seed só tem lançamentos (compra, orçamento, saldo, reconciliação). Se a XP mostrar quantidade/custo diferentes, aí sim é lançamento novo (com aprovação, ticket 11/12).
 **Git remoto:** push para este repositório privado foi aprovado em 09/11/2026. Ao fim de cada ticket, **confirme com o investidor (seleção) antes do push**; nunca force-push, nunca torne o repo público.
@@ -41,6 +44,8 @@ pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e   # 
 | Horário do MT5 | Vem do servidor da corretora “como se fosse UTC”: ajuste `MT5_SERVER_UTC_OFFSET_HOURS` (padrão −3) na primeira ligação |
 | Saída do Python em background | Use `python -u` ou `print(..., flush=True)`; sem isso o log fica vazio |
 | Scripts Python com `\t`/`\M` em caminhos | Use barras normais (`C:/…`) ou a ferramenta Edit; `\t` vira tabulação |
+| `pnpm test:e2e` com `pnpm dev` rodando | O E2E reaproveita o Vite da 5173 (`reuseExistingServer`): se o investidor reiniciar o `pnpm dev` no meio, falham vários `toHaveText` (visto em 09/11). Rode de novo com o servidor estável |
+| 2 processos `python` da ponte | Normal no Windows: o `python.exe` do venv é um lançador que abre o Python real |
 | Porta 5432/5433 | São de outros projetos do investidor; **não pare esses containers**. O BBDC usa 5434 (`POSTGRES_PORT`) |
 | Encerrar `pnpm dev`/API iniciados em background | `TaskStop` deixa Vite/tsx órfãos no Windows. Encerre a árvore: `taskkill /PID <pid> /T /F` (conferir antes que a linha de comando contém `INVEST_MONITOR`). O modo automático pode bloquear o `taskkill`: aí peça ao investidor. **Ao fim da sessão, não deixe API/web rodando** |
 | `EADDRINUSE :3333` ou resposta sem `quoteAgeSeconds` | Há uma API velha na porta: `netstat -ano \| grep ":3333 "` e veja a linha de comando do PID (Win32_Process) antes de agir |

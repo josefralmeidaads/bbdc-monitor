@@ -58,6 +58,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  apps/mt5-bridge: {}
+
   apps/web:
     dependencies:
       '@bbdc/contracts':

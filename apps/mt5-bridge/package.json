@@ -1,0 +1,10 @@
+{
+  "name": "@bbdc/mt5-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ponte local MetaTrader 5 -> HTTP (ADR-0010). Python; o script dev só a sobe com MT5_ENABLED=true.",
+  "scripts": {
+    "dev": "node dev.mjs"
+  }
+}
