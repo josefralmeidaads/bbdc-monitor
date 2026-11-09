@@ -51,9 +51,18 @@ describe("RealtimeCollector — MT5 a cada 5 s durante o pregão (ADR-0010)", ()
     expect(saved.map((q) => q.price)).toEqual(["13.40", "13.41"]);
   });
 
+  it("continua até 30 min depois do fechamento: o leilão de fechamento sai depois das 18h (visto em 09/11: 18:06:14)", async () => {
+    const provider = scripted(ok(sp("2026-11-10", "18:06")), ok(sp("2026-11-10", "18:06")));
+    const { collector } = setup(provider);
+
+    expect(await collector.tick(sp("2026-11-10", "18:07"))).toEqual({ kind: "collected", inserted: 1 });
+    expect(await collector.tick(sp("2026-11-10", "18:30"))).toEqual({ kind: "collected", inserted: 1 });
+    expect(await collector.tick(sp("2026-11-10", "18:31"))).toEqual({ kind: "idle" });
+  });
+
   it.each([
     ["pré-abertura", "2026-11-10", "09:50"],
-    ["depois do fechamento", "2026-11-10", "18:01"],
+    ["mais de 30 min depois do fechamento", "2026-11-10", "18:31"],
     ["sábado", "2026-11-14", "11:00"],
     ["feriado", "2026-11-20", "11:00"],
     ["calendário não configurado", "2027-01-04", "11:00"],

@@ -1,5 +1,5 @@
 import type { JobRunRecord, SaveQuoteResult } from "@bbdc/database";
-import { marketClock, type B3Calendar, type MarketDataProvider, type NormalizedQuote, type ProviderError } from "@bbdc/domain";
+import { lastClosedSession, marketClock, type B3Calendar, type MarketDataProvider, type NormalizedQuote, type ProviderError } from "@bbdc/domain";
 import type { CollectorLog } from "./quote-collector.js";
 
 export interface RealtimeCollectorDeps {
@@ -13,6 +13,9 @@ export interface RealtimeCollectorDeps {
 
 export type RealtimeTickOutcome = { kind: "collected"; inserted: number } | { kind: "failed"; code: ProviderError["code"] } | { kind: "idle" };
 
+/** O leilão de fechamento da B3 é publicado depois do fim do call (visto em 09/11/2026: tick às 18:06:14). */
+const POST_CLOSE_WINDOW_MS = 30 * 60_000;
+
 const DOWN_MESSAGE = "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva.";
 
 /**
@@ -25,8 +28,7 @@ export class RealtimeCollector {
   constructor(private readonly deps: RealtimeCollectorDeps) {}
 
   async tick(now: Date): Promise<RealtimeTickOutcome> {
-    const clock = marketClock(now, this.deps.calendar);
-    if (!clock.configured || (clock.status !== "ABERTO" && clock.status !== "CALL_FECHAMENTO")) return { kind: "idle" };
+    if (!this.shouldRead(now)) return { kind: "idle" };
 
     const result = await this.deps.provider.getQuotes(this.deps.symbols);
     if (!result.ok) {
@@ -39,6 +41,15 @@ export class RealtimeCollector {
     }
     await this.transition("up", now);
     return { kind: "collected", inserted };
+  }
+
+  /** Pregão aberto, call de fechamento ou até 30 min depois do fechamento do próprio dia. */
+  private shouldRead(now: Date): boolean {
+    const clock = marketClock(now, this.deps.calendar);
+    if (!clock.configured) return false;
+    if (clock.status === "ABERTO" || clock.status === "CALL_FECHAMENTO") return true;
+    const session = lastClosedSession(now, this.deps.calendar);
+    return session !== null && session.date === clock.date && now.getTime() - session.close.getTime() <= POST_CLOSE_WINDOW_MS;
   }
 
   private async transition(state: "up" | "down", now: Date, code?: ProviderError["code"]): Promise<void> {
