@@ -4,16 +4,21 @@ import { APP_NAME } from "../brand.js";
 export interface PageProps {
   /** Título da tela: vira o h1 e o título da aba ("<título> · <APP_NAME>"). */
   title: string;
+  /** `<Tarja>` do plano, acima do título: fica fora da coluna de conteúdo para sangrar até a borda. */
+  tarja?: ReactNode;
   children: ReactNode;
 }
 
-export function Page({ title, children }: PageProps) {
+export function Page({ title, tarja, children }: PageProps) {
   return (
-    <div className="mx-auto max-w-(--content-max)">
-      <title>{`${title} · ${APP_NAME}`}</title>
-      <h1 className="type-page-title mt-6 mb-2">{title}</h1>
-      {children}
-    </div>
+    <>
+      {tarja}
+      <div className="mx-auto max-w-(--content-max)">
+        <title>{`${title} · ${APP_NAME}`}</title>
+        <h1 className="type-page-title mt-6 mb-2">{title}</h1>
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -44,8 +49,8 @@ export function FactList({ children }: { children: ReactNode }) {
 
 export interface FactProps {
   label: string;
-  /** Subtítulo de 13 px explicando a base do número. */
-  hint?: string;
+  /** Subtítulo de 13 px explicando a base do número (pode conter um `<Seal>`). */
+  hint?: ReactNode;
   children: ReactNode;
 }
 

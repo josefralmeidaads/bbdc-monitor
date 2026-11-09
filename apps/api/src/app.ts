@@ -2,9 +2,10 @@ import type { Problem } from "@bbdc/contracts";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { randomUUID } from "node:crypto";
 import { checkHealth, type DatabaseHealthPort } from "./health.js";
+import { getPortfolio, type PortfolioReadPort } from "./portfolio.js";
 
 export interface AppOptions {
-  database: DatabaseHealthPort;
+  database: DatabaseHealthPort & PortfolioReadPort;
   logger?: boolean;
   now?: () => Date;
 }
@@ -56,6 +57,13 @@ export async function buildApp({ database, logger = false, now = () => new Date(
     const result = await checkHealth(database, now());
     reply.header("cache-control", "no-store");
     return reply.code(result.httpStatus).send(result.body);
+  });
+
+  app.get("/api/v1/portfolio", async (_request, reply) => {
+    const body = await getPortfolio(database, now());
+    // Carteira é dado pessoal: nunca em cache compartilhado nem reaproveitada sem revalidar.
+    reply.header("cache-control", "no-store");
+    return reply.send(body);
   });
 
   return app;

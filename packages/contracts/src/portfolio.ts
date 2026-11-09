@@ -1,0 +1,72 @@
+import { z } from "zod";
+
+/** Dinheiro trafega como string decimal com 2 casas (spec 050), nunca `number`. */
+const money = z.string().regex(/^-?\d+\.\d{2}$/, "valor em reais: string decimal com 2 casas");
+/** Percentual com 2 casas, também string decimal ("4.48" = 4,48%). */
+const percent = z.string().regex(/^-?\d+\.\d{2}$/, "percentual: string decimal com 2 casas");
+
+/** Único ativo do plano (DR-02). A posição é marcada sempre pelo lote padrão (ADR-0006 §4). */
+export const PLAN_SYMBOL = "BBDC3";
+
+export const recommendationLabelSchema = z.enum(["MANTER", "AVALIAR_COMPRA", "AVALIAR_VENDA", "REVISAR_RISCO", "DADOS_INSUFICIENTES"]);
+export type RecommendationLabel = z.infer<typeof recommendationLabelSchema>;
+
+export const quoteSourceSchema = z.object({
+  name: z.enum(["FAKE", "BRAPI", "B3_COTAHIST", "MANUAL"]),
+  plan: z.string().nullable(),
+  declaredDelaySeconds: z.number().int().nonnegative().nullable(),
+  termsUrl: z.url().nullable(),
+});
+
+/** Cotação que marcou a posição: sempre BBDC3 lote padrão com `marketTimestamp` (DR-04, ADR-0006). */
+export const markQuoteSchema = z.object({
+  quoteId: z.uuid(),
+  price: money,
+  marketTimestamp: z.iso.datetime(),
+  receivedAt: z.iso.datetime(),
+  /** Idade = `servedAt − marketTimestamp` (GLOSSARY: Idade). A classificação `dataQuality` chega no ticket 07. */
+  quoteAgeSeconds: z.number().int().nonnegative(),
+  /** Sempre `false` no MVP: nenhuma fonte tem contrato de tempo real (ADR-0006 §3). */
+  isRealtimeVerified: z.literal(false),
+  source: quoteSourceSchema,
+});
+
+export const holdingSchema = z.object({
+  symbol: z.string(),
+  quantity: z.number().int().nonnegative(),
+  actualTotalCost: money,
+  averageCost: money.nullable(),
+  /** `null` ⇒ sem cotação elegível; valor e P&L também ficam `null` (UI mostra “—”). */
+  mark: markQuoteSchema.nullable(),
+  marketValue: money.nullable(),
+  grossPnl: money.nullable(),
+  grossPnlPct: percent.nullable(),
+});
+
+export const portfolioResponseSchema = z.object({
+  holdings: z.array(holdingSchema),
+  cash: z.object({
+    unappliedBalance: money,
+    budget: money.nullable(),
+    reconciledAt: z.iso.datetime().nullable(),
+  }),
+  /**
+   * Rótulo de triagem (nunca ordem). `null` ⇒ plano ainda não avaliado: a avaliação das faixas
+   * (DR-08..10) chega no ticket 14. Hoje só o gate de dados emite `DADOS_INSUFICIENTES`.
+   */
+  recommendation: z
+    .object({
+      label: recommendationLabelSchema,
+      explanation: z.string(),
+      evaluatedAt: z.iso.datetime(),
+    })
+    .nullable(),
+  disclaimer: z.string(),
+  servedAt: z.iso.datetime(),
+});
+
+export type QuoteSourceDto = z.infer<typeof quoteSourceSchema>;
+export type HoldingDto = z.infer<typeof holdingSchema>;
+export type PortfolioResponse = z.infer<typeof portfolioResponseSchema>;
+
+export const DECISION_SUPPORT_DISCLAIMER = "Apoio à decisão. Não é recomendação profissional nem ordem de negociação.";

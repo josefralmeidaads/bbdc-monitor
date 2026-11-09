@@ -10,10 +10,12 @@
     "typecheck": "tsc -p tsconfig.json",
     "migrate": "tsx src/cli.ts run",
     "revert": "tsx src/cli.ts revert",
-    "status": "tsx src/cli.ts status"
+    "status": "tsx src/cli.ts status",
+    "seed": "tsx src/cli.ts seed"
   },
   "dependencies": {
     "@bbdc/config": "workspace:*",
+    "@bbdc/domain": "workspace:*",
     "pg": "8.23.1",
     "typeorm": "1.1.2"
   }

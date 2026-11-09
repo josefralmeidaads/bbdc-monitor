@@ -1,7 +1,8 @@
 import { healthResponseSchema, type HealthResponse } from "@bbdc/contracts";
-import { Button, EmptyState, ErrorState, Fact, FactList, Page, Section, Skeleton } from "@bbdc/ui";
+import { Button, ErrorState, Fact, FactList, Page, Section, Skeleton } from "@bbdc/ui";
 import { useQuery } from "@tanstack/react-query";
 import { formatDateTime } from "../format.js";
+import { CashSection, PlanSection, PositionSection, portfolioTarja, usePortfolio } from "./portfolio.js";
 
 interface HealthFetchResult {
   httpStatus: number;
@@ -19,15 +20,17 @@ const formatHeartbeat = (iso: string | null): string => (iso ? formatDateTime(is
 
 export function HomePage() {
   const query = useQuery({ queryKey: ["health"], queryFn: fetchHealth, refetchInterval: 15_000 });
+  const portfolio = usePortfolio();
 
   return (
-    <Page title="Início">
-      <Section id="carteira" question="O que o plano diz hoje?">
-        <EmptyState title="Ainda sem carteira">
-          A posição de 40 BBDC3, o custo efetivo e o rótulo do plano aparecem aqui assim que a carteira for ligada
-          (ticket 06). Até lá, nenhum número é mostrado para não parecer dado real.
-        </EmptyState>
-      </Section>
+    <Page title="Início" tarja={portfolioTarja(portfolio.data)}>
+      <PlanSection query={portfolio} />
+      {portfolio.data && (
+        <>
+          <PositionSection portfolio={portfolio.data} />
+          <CashSection portfolio={portfolio.data} />
+        </>
+      )}
 
       <Section id="status" question="O sistema está funcionando?" busy={query.isPending}>
         {query.isPending && (

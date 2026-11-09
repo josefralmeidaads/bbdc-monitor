@@ -1,7 +1,10 @@
+import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } from "@bbdc/domain";
 import type { DataSource } from "typeorm";
 import { createDataSource } from "./data-source.js";
 import { describeDatabaseError } from "./errors.js";
 import { lastHeartbeatAt, recordHeartbeat } from "./job-runs.js";
+import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
+import { seedInitialPortfolio, type SeedResult } from "./seed.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
 
@@ -13,6 +16,14 @@ export interface Database {
   ping(): Promise<DatabasePing>;
   lastHeartbeatAt(): Promise<Date | null>;
   recordHeartbeat(at?: Date): Promise<void>;
+  /** Livro de transações completo, em ordem de lançamento. */
+  listTransactions(): Promise<Transaction[]>;
+  /** Livro de caixa completo, em ordem de ocorrência. */
+  listCashLedger(): Promise<CashLedgerEntry[]>;
+  saveQuoteSnapshot(quote: NormalizedQuote): Promise<SaveQuoteResult>;
+  latestEligibleQuote(symbol: string, market: MarketSegment): Promise<StoredQuote | null>;
+  /** Lançamentos iniciais da carteira (DR-02); idempotente. */
+  seedInitialPortfolio(): Promise<SeedResult>;
   close(): Promise<void>;
 }
 
@@ -47,6 +58,26 @@ class TypeOrmDatabase implements Database {
     await recordHeartbeat(await this.connected(), at);
   }
 
+  async listTransactions(): Promise<Transaction[]> {
+    return listTransactions(await this.connected());
+  }
+
+  async listCashLedger(): Promise<CashLedgerEntry[]> {
+    return listCashLedger(await this.connected());
+  }
+
+  async saveQuoteSnapshot(quote: NormalizedQuote): Promise<SaveQuoteResult> {
+    return saveQuoteSnapshot(await this.connected(), quote);
+  }
+
+  async latestEligibleQuote(symbol: string, market: MarketSegment): Promise<StoredQuote | null> {
+    return latestEligibleQuote(await this.connected(), symbol, market);
+  }
+
+  async seedInitialPortfolio(): Promise<SeedResult> {
+    return seedInitialPortfolio(await this.connected());
+  }
+
   async close(): Promise<void> {
     if (this.dataSource.isInitialized) await this.dataSource.destroy();
   }
@@ -67,6 +98,6 @@ export async function prepareTestDatabase(url: string): Promise<Database> {
   const dataSource = createDataSource({ url });
   await dataSource.initialize();
   await dataSource.runMigrations({ transaction: "each" });
-  await dataSource.query(`TRUNCATE TABLE "job_runs"`);
+  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots"`);
   return new TypeOrmDatabase(dataSource);
 }

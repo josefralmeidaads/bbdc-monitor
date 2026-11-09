@@ -1,0 +1,158 @@
+import { portfolioResponseSchema } from "@bbdc/contracts";
+import { prepareTestDatabase, type Database } from "@bbdc/database";
+import { parseManualQuote } from "@bbdc/domain";
+import { FakeProvider, fakeQuote } from "@bbdc/testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "./app.js";
+import { testDatabaseUrl } from "./test-support.js";
+
+const NOW = new Date("2026-11-09T21:30:00.000Z");
+
+/** Coleta pelo FakeProvider e persiste o snapshot, como o worker fará com a brapi (ticket 09). */
+async function collect(database: Database, provider: FakeProvider): Promise<void> {
+  const result = await provider.getQuotes(["BBDC3", "BBDC3F"]);
+  if (!result.ok) throw new Error(`FakeProvider falhou: ${result.error.code}`);
+  for (const quote of result.quotes) await database.saveQuoteSnapshot(quote);
+}
+
+async function getPortfolio(database: Database) {
+  const app = await buildApp({ database, now: () => NOW });
+  const response = await app.inject({ method: "GET", url: "/api/v1/portfolio" });
+  await app.close();
+  return response;
+}
+
+describe("GET /api/v1/portfolio", () => {
+  let database: Database;
+
+  beforeEach(async () => {
+    database = await prepareTestDatabase(testDatabaseUrl());
+    await database.seedInitialPortfolio();
+  });
+
+  afterEach(async () => {
+    await database?.close();
+  });
+
+  // Esperados: CA do ticket 06 / tabela DR-19 (literais). Cada cotação é mais nova que a anterior.
+  it.each([
+    // Idade = servedAt (21:30Z) − horário do negócio: 8 h, 7 h 30, 7 h.
+    { price: "13.10", at: "2026-11-09T13:30:00.000Z", ageSeconds: 28_800, marketValue: "524.00", grossPnl: "15.60", grossPnlPct: "3.07" },
+    { price: "13.03", at: "2026-11-09T14:00:00.000Z", ageSeconds: 27_000, marketValue: "521.20", grossPnl: "12.80", grossPnlPct: "2.52" },
+    { price: "13.28", at: "2026-11-09T14:30:00.000Z", ageSeconds: 25_200, marketValue: "531.20", grossPnl: "22.80", grossPnlPct: "4.48" },
+  ])("cotação de teste $price ⇒ posição $marketValue e P&L $grossPnl ($grossPnlPct%)", async (row) => {
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: row.price, marketTimestamp: new Date(row.at) })] }));
+
+    const response = await getPortfolio(database);
+
+    expect(response.statusCode).toBe(200);
+    const body = portfolioResponseSchema.parse(response.json());
+    expect(body.holdings).toEqual([
+      {
+        symbol: "BBDC3",
+        quantity: 40,
+        actualTotalCost: "508.40",
+        averageCost: "12.71",
+        mark: {
+          quoteId: expect.any(String) as string,
+          price: row.price,
+          marketTimestamp: row.at,
+          receivedAt: row.at,
+          quoteAgeSeconds: row.ageSeconds,
+          isRealtimeVerified: false,
+          source: { name: "FAKE", plan: null, declaredDelaySeconds: null, termsUrl: null },
+        },
+        marketValue: row.marketValue,
+        grossPnl: row.grossPnl,
+        grossPnlPct: row.grossPnlPct,
+      },
+    ]);
+    expect(body.recommendation).toBeNull(); // plano ainda não avaliado (ticket 14)
+  });
+
+  it("caixa vem do livro de caixa: orçamento R$ 1.000,00 e saldo R$ 486,56 após a reconciliação de −R$ 5,04", async () => {
+    const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+    expect(body.cash).toEqual({ unappliedBalance: "486.56", budget: "1000.00", reconciledAt: "2026-11-09T16:02:00.000Z" });
+  });
+
+  it("sem cotação ⇒ DADOS_INSUFICIENTES e valor/P&L nulos (a UI mostra “—”)", async () => {
+    const response = await getPortfolio(database);
+
+    const body = portfolioResponseSchema.parse(response.json());
+    expect(body.holdings[0]).toMatchObject({ quantity: 40, mark: null, marketValue: null, grossPnl: null, grossPnlPct: null });
+    expect(body.recommendation).toEqual({
+      label: "DADOS_INSUFICIENTES",
+      explanation: "Sem cotação válida de BBDC3. Nenhum preço é estimado ou inventado.",
+      evaluatedAt: NOW.toISOString(),
+    });
+    expect(body.disclaimer).toMatch(/não é recomendação profissional nem ordem/i);
+  });
+
+  it("cotação sem horário do negócio não marca a posição (NÃO INFORMADO ⇒ inutilizável)", async () => {
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "13.28", marketTimestamp: null, receivedAt: NOW })] }));
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+    expect(body.holdings[0]?.mark).toBeNull();
+    expect(body.recommendation?.label).toBe("DADOS_INSUFICIENTES");
+  });
+
+  it("vale a mais recente por horário do negócio, não por horário da coleta", async () => {
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "13.28", marketTimestamp: new Date("2026-11-09T14:30:00.000Z") })] }));
+    // Chega depois, mas se refere a um negócio anterior (fora de ordem): não substitui o elegível.
+    await collect(
+      database,
+      new FakeProvider({
+        quotes: [fakeQuote({ price: "13.03", marketTimestamp: new Date("2026-11-09T14:00:00.000Z"), receivedAt: new Date("2026-11-09T15:00:00.000Z") })],
+      }),
+    );
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+    expect(body.holdings[0]?.mark?.price).toBe("13.28");
+  });
+
+  it("o fracionário (BBDC3F) não marca a posição (ADR-0006 §4)", async () => {
+    const at = new Date("2026-11-09T14:30:00.000Z");
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ symbol: "BBDC3F", market: "FRACIONARIO", price: "13.50", marketTimestamp: at })] }));
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+    expect(body.holdings[0]?.mark).toBeNull();
+  });
+
+  it("cotação manual (13,42 informado às 16:39) marca a posição com fonte MANUAL — captura XP de 09/11/2026", async () => {
+    const manual = parseManualQuote({ price: "13,42", observedAt: "09/11/2026 16:39" }, new Date("2026-11-09T19:40:00.000Z"));
+    if (!manual.ok) throw new Error(manual.error);
+    await database.saveQuoteSnapshot(manual.quote);
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+    expect(body.holdings[0]).toMatchObject({ marketValue: "536.80", grossPnl: "28.40", grossPnlPct: "5.59" });
+    expect(body.holdings[0]?.mark).toMatchObject({ price: "13.42", marketTimestamp: "2026-11-09T19:39:00.000Z", quoteAgeSeconds: 6_660 });
+    expect(body.holdings[0]?.mark?.source.name).toBe("MANUAL");
+  });
+
+  it("seed e coleta são idempotentes: repetir não duplica a posição nem o caixa", async () => {
+    const quote = fakeQuote({ price: "13.28", marketTimestamp: new Date("2026-11-09T14:30:00.000Z") });
+    await collect(database, new FakeProvider({ quotes: [quote] }));
+    await collect(database, new FakeProvider({ quotes: [{ ...quote, price: "99.99" }] })); // mesmo horário: mantém o primeiro
+
+    const second = await database.seedInitialPortfolio();
+    const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+    expect(second).toEqual({ inserted: 0, alreadyPresent: 4 });
+    expect(body.holdings[0]).toMatchObject({ quantity: 40, actualTotalCost: "508.40", grossPnl: "22.80" });
+    expect(body.cash.unappliedBalance).toBe("486.56");
+  });
+
+  it("o preço médio da XP (R$ 12,65) não aparece na resposta", async () => {
+    await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "13.28", marketTimestamp: new Date("2026-11-09T14:30:00.000Z") })] }));
+
+    const response = await getPortfolio(database);
+
+    expect(response.body).not.toContain("12.65");
+    expect(response.headers["cache-control"]).toBe("no-store");
+  });
+});

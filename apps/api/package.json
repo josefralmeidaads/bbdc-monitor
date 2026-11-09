@@ -11,6 +11,10 @@
     "@bbdc/config": "workspace:*",
     "@bbdc/contracts": "workspace:*",
     "@bbdc/database": "workspace:*",
+    "@bbdc/domain": "workspace:*",
     "fastify": "5.12.8"
+  },
+  "devDependencies": {
+    "@bbdc/testing": "workspace:*"
   }
 }

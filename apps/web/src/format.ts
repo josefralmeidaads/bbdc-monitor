@@ -10,3 +10,61 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso)).replace(", ", " ");
+
+const NBSP = " ";
+const MINUS = "−"; // sinal de menos tipográfico (DESIGN.md › regra do sinal)
+const DECIMAL = /^(-?)(\d+)\.(\d{2})$/;
+
+/**
+ * Formata a string decimal da API ("1000.00") em pt-BR ("1.000,00") só com texto:
+ * dinheiro nunca passa por `number` (DR-01). Entrada fora do contrato ⇒ erro, nunca um valor inventado.
+ */
+function formatDecimal(value: string): { negative: boolean; text: string } {
+  const match = DECIMAL.exec(value);
+  if (!match) throw new Error(`Valor decimal fora do contrato: ${value}`);
+  const [, sign = "", integer = "0", cents = "00"] = match;
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const isZero = /^0+$/.test(integer) && cents === "00";
+  return { negative: sign === "-" && !isZero, text: `${grouped},${cents}` };
+}
+
+/** "531.20" ⇒ "R$ 531,20"; "-5.04" ⇒ "−R$ 5,04". */
+export function formatBrl(value: string): string {
+  const { negative, text } = formatDecimal(value);
+  return `${negative ? MINUS : ""}R$${NBSP}${text}`;
+}
+
+type Sign = "up" | "down" | "flat";
+
+function signOf(value: string): { sign: Sign; text: string } {
+  const { negative, text } = formatDecimal(value);
+  return { sign: text === "0,00" ? "flat" : negative ? "down" : "up", text };
+}
+
+const SIGN_PREFIX: Record<Sign, string> = { up: "+", down: MINUS, flat: "" };
+
+/** Sempre com sinal: "22.80" ⇒ "+R$ 22,80"; zero fica sem sinal. */
+export function formatSignedBrl(value: string): string {
+  const { sign, text } = signOf(value);
+  return `${SIGN_PREFIX[sign]}R$${NBSP}${text}`;
+}
+
+/** "4.48" ⇒ "+4,48%"; "-9.52" ⇒ "−9,52%". */
+export function formatSignedPct(value: string): string {
+  const { sign, text } = signOf(value);
+  return `${SIGN_PREFIX[sign]}${text}%`;
+}
+
+/** Direção do delta a partir do texto decimal, sem converter para `number`. */
+export const directionOf = (value: string): Sign => signOf(value).sign;
+
+/** Idade da cotação (GLOSSARY: Idade): 60 ⇒ "há 1 min"; 25200 ⇒ "há 7 h"; 6660 ⇒ "há 1 h 51 min". */
+export function formatAge(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return "há menos de 1 min";
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 === 0 ? `há ${hours} h` : `há ${hours} h ${minutes % 60} min`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "há 1 dia" : `há ${days} dias`;
+}

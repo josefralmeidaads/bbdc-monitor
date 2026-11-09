@@ -1,9 +1,11 @@
 import { databaseEnvSchema, loadRootEnvFile, parseEnv, testDatabaseEnvSchema } from "@bbdc/config";
 import { createDataSource } from "./data-source.js";
 import { describeDatabaseError } from "./errors.js";
+import { seedInitialPortfolio } from "./seed.js";
 
 /**
- * Runner de migrations sem ts-node (executado com tsx): `run`, `revert` (desfaz a última) ou `status`.
+ * Runner de migrations sem ts-node (executado com tsx): `run`, `revert` (desfaz a última), `status` ou `seed`
+ * (lançamentos iniciais da carteira, idempotente).
  * Com `--test`, usa TEST_DATABASE_URL (validado: só o banco bbdc_test).
  */
 async function main(): Promise<void> {
@@ -30,8 +32,17 @@ async function main(): Promise<void> {
     } else if (command === "status") {
       const pending = await dataSource.showMigrations();
       console.log(pending ? "Há migrations pendentes. Rode `pnpm db:migrate`." : "✔ Banco em dia com as migrations.");
+    } else if (command === "seed") {
+      const pending = await dataSource.showMigrations();
+      if (pending) {
+        console.error("✖ Há migrations pendentes. Rode `pnpm db:migrate` antes do seed.");
+        process.exitCode = 1;
+        return;
+      }
+      const { inserted, alreadyPresent } = await seedInitialPortfolio(dataSource);
+      console.log(`✔ Seed da carteira: ${inserted} lançamento(s) inserido(s), ${alreadyPresent} já existia(m).`);
     } else {
-      console.error(`Comando desconhecido: ${command}. Use run | revert | status.`);
+      console.error(`Comando desconhecido: ${command}. Use run | revert | status | seed.`);
       process.exitCode = 2;
     }
   } finally {

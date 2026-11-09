@@ -1,6 +1,8 @@
 import { DataSource } from "typeorm";
 import { CreateJobRuns1794225600000 } from "./migrations/1794225600000-CreateJobRuns.js";
+import { CreatePortfolioLedgers1794312000000 } from "./migrations/1794312000000-CreatePortfolioLedgers.js";
 import { JobRunSchema } from "./schemas/job-run.schema.js";
+import { CashLedgerSchema, QuoteSnapshotSchema, TransactionSchema } from "./schemas/portfolio.schema.js";
 
 export interface CreateDataSourceOptions {
   url: string;
@@ -16,8 +18,8 @@ export function createDataSource({ url, connectTimeoutMs = 2000 }: CreateDataSou
     synchronize: false,
     migrationsRun: false,
     logging: ["error"],
-    entities: [JobRunSchema],
-    migrations: [CreateJobRuns1794225600000],
+    entities: [JobRunSchema, TransactionSchema, CashLedgerSchema, QuoteSnapshotSchema],
+    migrations: [CreateJobRuns1794225600000, CreatePortfolioLedgers1794312000000],
     migrationsTableName: "typeorm_migrations",
     extra: { connectionTimeoutMillis: connectTimeoutMs, max: 5 },
   });

@@ -5,11 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/main.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "quote:fake": "tsx src/fake-quote.ts",
+    "quote:manual": "tsx src/manual-quote.ts"
   },
   "dependencies": {
     "@bbdc/config": "workspace:*",
     "@bbdc/database": "workspace:*",
+    "@bbdc/domain": "workspace:*",
     "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@bbdc/testing": "workspace:*"
   }
 }

@@ -1,0 +1,175 @@
+import { PLAN_SYMBOL, portfolioResponseSchema, type HoldingDto, type PortfolioResponse, type QuoteSourceDto, type RecommendationLabel } from "@bbdc/contracts";
+import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { directionOf, formatAge, formatBrl, formatDateTime, formatSignedBrl, formatSignedPct } from "../format.js";
+
+async function fetchPortfolio(): Promise<PortfolioResponse> {
+  const response = await fetch("/api/v1/portfolio", { headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error(`GET /portfolio respondeu ${response.status}`);
+  return portfolioResponseSchema.parse(await response.json());
+}
+
+export function usePortfolio(): UseQueryResult<PortfolioResponse> {
+  return useQuery({ queryKey: ["portfolio"], queryFn: fetchPortfolio, refetchInterval: 60_000 });
+}
+
+const LABEL_TEXT: Record<RecommendationLabel, string> = {
+  MANTER: "Manter",
+  AVALIAR_COMPRA: "Avaliar compra",
+  AVALIAR_VENDA: "Avaliar venda",
+  REVISAR_RISCO: "Revisar risco",
+  DADOS_INSUFICIENTES: "Dados insuficientes",
+};
+
+const SOURCE_TEXT: Record<QuoteSourceDto["name"], string> = {
+  FAKE: "Fonte de teste",
+  BRAPI: "brapi",
+  B3_COTAHIST: "B3 · COTAHIST",
+  MANUAL: "Manual",
+};
+
+const DASH = "—";
+
+/** Tarja do plano no topo do Início. Hoje só o gate de dados a emite (tarja preta). */
+export function portfolioTarja(portfolio: PortfolioResponse | undefined) {
+  const recommendation = portfolio?.recommendation;
+  if (recommendation?.label !== "DADOS_INSUFICIENTES") return undefined;
+  return (
+    <Tarja tone="preta" title={LABEL_TEXT.DADOS_INSUFICIENTES}>
+      {recommendation.explanation}
+    </Tarja>
+  );
+}
+
+export function PlanSection({ query }: { query: UseQueryResult<PortfolioResponse> }) {
+  return (
+    <Section id="plano" question="O que o plano diz hoje?" busy={query.isPending}>
+      {query.isPending && (
+        <p className="m-0 text-answer">
+          <span className="sr-only">Carregando a carteira…</span>
+          <Skeleton chars={18} />
+        </p>
+      )}
+      {query.isError && (
+        <ErrorState
+          title="A carteira não carregou."
+          action={
+            <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
+              {query.isFetching ? "Tentando…" : "Tentar de novo"}
+            </Button>
+          }
+        >
+          Nenhum número é mostrado sem resposta da API. Confira se o <code>pnpm dev</code> está rodando.
+        </ErrorState>
+      )}
+      {query.data && <PlanAnswer portfolio={query.data} />}
+    </Section>
+  );
+}
+
+function PlanAnswer({ portfolio }: { portfolio: PortfolioResponse }) {
+  const { recommendation } = portfolio;
+  return (
+    <>
+      {recommendation ? (
+        <>
+          <p className="type-verdict mt-0 mb-2">{LABEL_TEXT[recommendation.label]}</p>
+          <p className="m-0 max-w-[65ch] text-answer">{recommendation.explanation}</p>
+        </>
+      ) : (
+        <>
+          <p className="m-0 mb-1 text-answer font-semibold">Plano ainda não avaliado.</p>
+          <p className="m-0 max-w-[65ch] text-ink-2">
+            As faixas do plano (risco, compra e venda) ainda não são conferidas pelo app, por isso nenhum rótulo aparece
+            aqui. A posição e o caixa abaixo já são calculados pelo custo real.
+          </p>
+        </>
+      )}
+      <p className="mt-4 mb-0 text-note text-ink-3">{portfolio.disclaimer}</p>
+    </>
+  );
+}
+
+export function PositionSection({ portfolio }: { portfolio: PortfolioResponse }) {
+  const holding = portfolio.holdings.find((h) => h.symbol === PLAN_SYMBOL);
+  return (
+    <Section id="posicao" question="Quanto vale a posição?">
+      {holding ? (
+        <HoldingFacts holding={holding} />
+      ) : (
+        <EmptyState title="Nenhuma posição lançada.">
+          A compra de 40 BBDC3 aparece aqui depois do seed da carteira (<code>pnpm db:seed</code>).
+        </EmptyState>
+      )}
+    </Section>
+  );
+}
+
+function HoldingFacts({ holding }: { holding: HoldingDto }) {
+  const { mark } = holding;
+  const price = mark ? formatBrl(mark.price) : DASH;
+  return (
+    <>
+      <FactList>
+        <Fact label="Posição estimada" hint={`${holding.quantity} ${holding.symbol} × ${price}`}>
+          {holding.marketValue ? formatBrl(holding.marketValue) : DASH}
+        </Fact>
+        <Fact label="Lucro não realizado" hint="desde a compra">
+          {holding.grossPnl && holding.grossPnlPct ? (
+            <Delta direction={directionOf(holding.grossPnl)}>
+              {`${formatSignedBrl(holding.grossPnl)} (${formatSignedPct(holding.grossPnlPct)})`}
+            </Delta>
+          ) : (
+            DASH
+          )}
+        </Fact>
+        <Fact
+          label="Custo total efetivo"
+          hint={holding.averageCost ? `custo médio ${formatBrl(holding.averageCost)} por ação` : undefined}
+        >
+          {formatBrl(holding.actualTotalCost)}
+        </Fact>
+        <Fact
+          label="Cotação usada"
+          hint={
+            mark ? (
+              <>
+                <Seal>{SOURCE_TEXT[mark.source.name]}</Seal>{" "}
+                {mark.source.name === "MANUAL" ? "informado por você: " : "negócio de "}
+                {formatDateTime(mark.marketTimestamp)} · {formatAge(mark.quoteAgeSeconds)}
+              </>
+            ) : (
+              "nenhuma cotação válida"
+            )
+          }
+        >
+          {price}
+        </Fact>
+      </FactList>
+      <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
+        Lucro não realizado é estimativa: só vira dinheiro se você vender. Custos de venda, impostos e proventos ficam
+        fora deste cálculo.
+      </p>
+    </>
+  );
+}
+
+export function CashSection({ portfolio }: { portfolio: PortfolioResponse }) {
+  const { cash } = portfolio;
+  return (
+    <Section id="caixa" question="Quanto há em caixa?">
+      <FactList>
+        <Fact
+          label="Saldo não aplicado"
+          hint={cash.reconciledAt ? `reconciliado em ${formatDateTime(cash.reconciledAt)}` : "sem reconciliação registrada"}
+        >
+          {formatBrl(cash.unappliedBalance)}
+        </Fact>
+        <Fact label="Orçamento de referência">{cash.budget ? formatBrl(cash.budget) : "não informado"}</Fact>
+      </FactList>
+      <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
+        O caixa vem dos lançamentos, não da cotação: o lucro não realizado nunca entra aqui.
+      </p>
+    </Section>
+  );
+}
