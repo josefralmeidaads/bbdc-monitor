@@ -42,6 +42,7 @@ git switch -c ticket/05-atlas-finance-base   # um branch por ticket; mesclar na 
 | Capturas < 500 px / página lenta | `scripts/evidence/capture.sh` (iframe + ffmpeg); `VTB=12000` se depender de rede |
 | TDD | Rodar o teste **vermelho antes** de implementar; se não der, registrar e fazer mutação deliberada |
 | `rm` com variável (Git Bash) | `"${VAR:?}"` |
+| `git push` trava (Git Credential Manager abre janela invisível ao agente) | Use o login do `gh` só no comando: `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push` (não altere a config global sem pedir) |
 | impeccable | Nova autorização do investidor antes de usar o launcher; sempre `IMPECCABLE_NO_TELEMETRY=1` |
 
 ## 5. Outra conta ou máquina
