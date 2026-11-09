@@ -56,8 +56,14 @@ Todas as recomendações foram aceitas: Q-G1 sim (DR-11) · Q-G2 R$ 200,00 (DR-1
 - Mantida a fonte gratuita; adicionado RF-17 “Atualizar agora” honesto. Replicar a Carteira XP (segundos) exigiria feed licenciado.
 - Direção visual do protótipo: **Bula** (impeccable, seed:9fcfbc33329c9bb7); `PRODUCT.md` criado; telemetria do impeccable **não** enviada (`IMPECCABLE_NO_TELEMETRY=1`).
 
+### Progresso após o handoff inicial (09/11/2026)
+- **Ticket 02 concluído:** COTAHIST oficial 06/11 — BBDC3 13,03; BBDC3F 13,04 (brapi mostrava 13,06); H6 parcialmente confirmada; grade 10h–17h55 + call até 18h ([R-01](../research/2026-11-09-r01-cotahist-and-b3-schedule.md)).
+- **Ticket 03 concluído:** notícias via CVM Dados Abertos IPE (semanal, ODbL) + entrada manual ([R-05](../research/2026-11-09-r05-news-sources.md), ADR-0007).
+- **Ticket 01 entregue, aguardando aprovação:** `prototype/index.html` (9 cenários, 6 telas), `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, evidência em `specs/evidence/01-prototype/`. Verificado: sem estouro horizontal (120/120 e 42/42), detector impeccable `[]`, contraste ≥ 4,5:1. **Não** verificado: axe, leitor de tela real, iPhone físico.
+- Git local: branch `fase-0-descoberta`, commits `45f2fed`, `1246c8e`, `ed35593`; **sem remoto**.
+
 ## 7. Próximos passos
-Frontier: **01** (wireframes/protótipo), **02** (COTAHIST + grade B3), **03** (fonte de notícias). Ticket 04 (código) só após o gate da Fase 1.
+Gate da Fase 1 depende só da aprovação do protótipo (ticket 01). Depois dele, o frontier passa a ser o **ticket 04** (esqueleto executável: pnpm/Turborepo, PostgreSQL em Docker, TypeORM, `/health`). Skills sugeridas: `tdd`, `implement`, `code-review`, `handoff`.
 
 ## 8. Riscos
 Ver [`specs/015-risk-register.md`](../015-risk-register.md); os mais relevantes agora: RK-01 (dado atrasado lido como tempo real), RK-05 (termos da brapi), RK-09 (grade da B3).
