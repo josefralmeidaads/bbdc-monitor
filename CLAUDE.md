@@ -17,10 +17,10 @@ O app existe para **cumprir o plano do investidor**, não para copiar o home bro
 - **TypeORM + PostgreSQL. Prisma é proibido** (ADR-0002). `synchronize: false`; migrations revisadas; TypeORM só em `infrastructure`.
 - Fastify + Zod + OpenAPI; pnpm workspaces + Turborepo; React + Vite (Preact só após prova — ADR-0001).
 - Cotações sempre com fonte, `marketTimestamp`, idade e `dataQuality` (ADR-0006). **Proibido rotular como “ao vivo/tempo real” qualquer dado sem contrato e medição** (`isRealtimeVerified` é `false` no MVP). Timestamp ausente ⇒ “NÃO INFORMADO”, nunca “0s”.
-- Provedores: brapi Gratuito (~30 min), B3 COTAHIST (fechamento oficial), entrada manual (ADR-0005) e **MetaTrader 5 da corretora do investidor, nunca a XP** (ADR-0010: ponte local `apps/mt5-bridge`, só leitura, só 127.0.0.1). **Nenhuma integração com a XP.**
+- Provedores: brapi Gratuito (~30 min), B3 COTAHIST (fechamento oficial), entrada manual (ADR-0005) e **MetaTrader 5 da corretora do investidor, nunca a XP** (ADR-0010: ponte local `apps/mt5-bridge`, só leitura, só 127.0.0.1; **o investidor autorizou em 09/11/2026 logar a própria conta XP no terminal MT5 dele** — login e senha digitados só no MT5, de preferência a **senha de investidor (somente leitura)**; o app só lê cotação pela biblioteca oficial `MetaTrader5`, nunca recebe credencial, nunca envia ordem e nunca lê dados da conta). **Nenhuma integração com a XP.**
 
 ## Proibições e aprovação humana
-- Nunca: credenciais XP, ordens automáticas, scraping/engenharia reversa/captura de tráfego da XP, reutilização de tokens/cookies, bypass de licença.
+- Nunca: credenciais XP **no app** (código, `.env`, banco, logs, chat), ordens automáticas, scraping/engenharia reversa/captura de tráfego da XP, reutilização de tokens/cookies, bypass de licença.
 - **Pedir aprovação antes de:** criar repositório remoto ou fazer push, deploy, contratar ou cadastrar em serviços (inclui token brapi), gastos, instalar pacotes/binários de fonte desconhecida, ações destrutivas (drop, reset, `rm -rf`, force push).
 - Segredos só em `.env` do servidor (nunca `VITE_*`, nunca no Git). Logs e evidências sem tokens, cookies ou PII.
 

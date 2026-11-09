@@ -11,12 +11,18 @@ O investidor quer acompanhar BBDC3 “como na XP”, em segundos. Pesquisa de 09
 - Websockets internos de portais (TradingView, Investing) = engenharia reversa e bypass de licença ⇒ **proibido** (CLAUDE.md) e, no plano grátis, nem é tempo real. XP ⇒ proibida (sem integração, sem credenciais).
 
 ## Decisão
-1. Nova fonte `MT5` (`plan: "CORRETORA"`, atraso declarado `null`): terminal MetaTrader 5 **de corretora que não seja a XP**, aberto e logado pelo investidor no próprio PC.
+1. Nova fonte `MT5` (`plan: "CORRETORA"`, atraso declarado `null`): terminal MetaTrader 5 da corretora do investidor (conta XP autorizada em 09/11/2026; ver abaixo), aberto e logado pelo investidor no próprio PC.
 2. **Ponte local** `apps/mt5-bridge/bridge.py` (Python 3.12, pacote oficial `MetaTrader5==5.0.6231`): HTTP **só em 127.0.0.1**, só `BBDC3`/`BBDC3F`, `GET /tick` e `GET /health`. Nunca lê, guarda ou devolve login, senha, conta, saldo ou ordens; não chama nada de negociação. Sem negócio no dia ⇒ 404 (nunca usa bid/ask como preço).
 3. **Worker:** `Mt5Provider` (porta `MarketDataProvider`, timeout 2 s) + `RealtimeCollector` a cada **5 s** só em `ABERTO`/`CALL_FECHAMENTO`; grava snapshots (unique por horário ⇒ repetição é no-op); `/health` `checks.quotes.realtime` registra só mudanças de estado. A **brapi segue a cada 15 min como reserva**; o preço elegível continua sendo o mais recente por `marketTimestamp`.
 4. **Horário:** o MT5 entrega o horário do **servidor da corretora** “como se fosse UTC”. `MT5_SERVER_UTC_OFFSET_HOURS` (padrão −3) converte; offset errado aparece como 3 h de idade ou horário no futuro, nunca silencioso. `timestampSemantics = UNKNOWN` (MQL5: “time of the last prices update”).
 5. **Rótulo:** selo “MT5 · corretora”, “horário do tick” com segundos. **Nada de “ao vivo/tempo real” ainda**: `isRealtimeVerified` continua `false` e a qualidade segue `classifyFreshness` (atraso declarado `null` ⇒ limite de 10 min). Habilitar `AO_VIVO_VERIFICADO` exige (a) confirmar com a corretora que o feed B3 do MT5 é tempo real e (b) medir contra a XP; será outro ADR.
 6. Desligado por padrão: `MT5_ENABLED=false`. Variáveis em `packages/config` (`MT5_BRIDGE_URL` só aceita `http://127.0.0.1:<porta>`).
+
+## Decisão do investidor — Clear (09/11/2026, seleção)
+A Clear pertence ao grupo XP (o MT5 mostra “Clear (XP Investimentos CCTVM)”). O investidor autorizou **conta Clear separada, só para ler cotação**: login e senha da Clear ficam só no terminal MT5 (de preferência a **senha de investidor**, somente leitura), o app nunca recebe credencial, nada da conta XP do investidor é usado e nenhuma ordem é enviada. A proibição do CLAUDE.md sobre credenciais/integração **da conta XP** continua valendo. O servidor `ClearInvestimentos-DEMO` não oferece demo pelo MT5 (“no demo/preliminary groups on server side”, Diário de 09/11/2026 17:40).
+
+## Decisão do investidor — conta XP no MT5 (09/11/2026, seleção, substitui a anterior)
+Ao saber que a conta XP não dá acesso à Clear, o investidor escolheu **usar o login da própria conta XP no MT5** e mudar a regra do CLAUDE.md. Limites que continuam valendo: credenciais **só dentro do terminal MT5** (nunca no app, `.env`, banco, logs ou chat); **senha de investidor (somente leitura)** fortemente recomendada; a ponte só chama `terminal_info`, `symbol_select` e `symbol_info_tick` (nenhuma função de conta, posição ou ordem); nada de scraping, cookies ou tokens da XP. Possível custo/condição da XP para liberar o MT5: decisão do investidor antes de contratar.
 
 ## Consequências
 - Depende do PC do investidor ligado com o MT5 aberto e logado durante o pregão (Windows; o pacote Python só fala com terminal Windows/Wine).
