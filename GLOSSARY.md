@@ -1,0 +1,31 @@
+# Glossário — BBDC Monitor
+
+| Termo (UI, pt-BR) | Identificador (código) | Definição |
+|---|---|---|
+| Posição | `Holding` | Quantidade e custo de um ativo derivados do livro de transações. |
+| Lançamento | `Transaction` | Compra, venda, provento, ajuste ou evento corporativo registrado manualmente. Imutável; correção = estorno. |
+| Livro de caixa | `CashLedgerEntry` | Movimento de saldo não aplicado/orçamento. |
+| Custo total efetivo | `actualTotalCost` | Valor efetivamente desembolsado (R$ 508,40 no seed). |
+| Custo médio | `averageCost` | `actualTotalCost ÷ quantity` (R$ 12,71). |
+| P&L bruto (não realizado) | `grossPnl` | `quantity × latestEligiblePrice − actualTotalCost`. |
+| P&L realizado | `realizedPnl` | Resultado de vendas, separado do bruto. |
+| Resultado do dia | `dayResult` | Variação desde o fechamento anterior (DR-07). |
+| Cotação | `Quote` | Preço normalizado com proveniência e frescor. |
+| Snapshot de cotação | `QuoteSnapshot` | Cotação persistida, imutável. |
+| Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). |
+| Lote padrão / Fracionário | `MarketSegment.LOTE_PADRAO` / `FRACIONARIO` | BBDC3 / BBDC3F. |
+| Qualidade do dado | `DataQuality` | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. |
+| Horário do negócio | `marketTimestamp` | Horário a que o preço se refere (pode ser `null` ⇒ “NÃO INFORMADO”). |
+| Horário da coleta | `receivedAt` | Quando nosso backend recebeu o dado. |
+| Atraso | `quoteDelaySeconds` | `receivedAt − marketTimestamp`. |
+| Idade | `quoteAgeSeconds` | `agora − marketTimestamp`. |
+| Provedor | `MarketDataProvider` | Adapter de fonte de cotação (brapi, COTAHIST, manual, fake). |
+| Plano | `InvestmentPlan` | Conjunto versionado de faixas e regras (`planVersion`). |
+| Faixa / gatilho | `PlanBand` / `AlertRule` | Condição de preço que gera um rótulo de triagem. |
+| Rótulo de triagem | `RecommendationLabel` | `MANTER`, `AVALIAR_COMPRA`, `AVALIAR_VENDA`, `REVISAR_RISCO`, `DADOS_INSUFICIENTES`. **Nunca uma ordem.** |
+| Base de avaliação | `EvaluationBasis` | `CLOSE` (fechamento, confirmado) ou `INTRADAY_DELAYED` (preliminar). |
+| Evento de alerta | `AlertEvent` | Ocorrência deduplicada por `dedupKey`. |
+| Episódio | `episodeStart` | Período entre cruzar um limite e rearmar pela histerese. |
+| Revisão extraordinária | `REVISAO_EXTRAORDINARIA` | Revisão disparada por notícia material confirmada pelo usuário. |
+| Outbox de notificação | `NotificationOutbox` | Fila transacional de pushes a entregar. |
+| Entrega | `NotificationDelivery` | Tentativa de push com status e código HTTP. |

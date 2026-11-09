@@ -1,0 +1,66 @@
+# CLAUDE.md — BBDC Monitor
+
+PWA **privado, single-user** de apoio à decisão para acompanhar **40 BBDC3** (compradas via fracionário BBDC3F) dentro de um plano de 3–6 meses. UI e documentação funcional em **pt-BR**; código, identificadores e contratos em **inglês**. Briefing completo: `CLAUDE_MASTER_BBDC_MONITOR_TYPEORM_XP_COMPLETO.md` (seções 0–13 cumulativas).
+
+## Antes de agir (toda sessão)
+1. Ler este arquivo, `specs/README.md`, o ticket ativo em `specs/tickets/` e o último arquivo em `specs/handoffs/`.
+2. Para regra financeira ou de alerta: `specs/030-domain-and-financial-rules.md`, `GLOSSARY.md` e os ADRs da área.
+3. Ao terminar: atualizar ticket, matriz em `specs/README.md`, ADR/glossário se a decisão mudou e o handoff se a fase mudou.
+
+## Prioridade do produto
+O app existe para **cumprir o plano do investidor**, não para copiar o home broker. Default **MANTER**; rótulos `MANTER | AVALIAR_COMPRA | AVALIAR_VENDA | REVISAR_RISCO | DADOS_INSUFICIENTES` são triagem, **nunca ordens**. Decisões de compra/venda usam preço de **fechamento**; intradiário atrasado gera só eventos preliminares.
+
+## Fonte de verdade financeira
+40 BBDC3 · custo total efetivo **R$ 508,40** · custo médio **R$ 12,71** (nunca usar R$ 12,65 da XP) · orçamento R$ 1.000,00 · saldo não aplicado R$ 491,60. Mudanças só por **lançamentos** com confirmação e auditoria (estorno, nunca edição silenciosa). Dinheiro em `decimal.js` + `NUMERIC`; JSON com string decimal; nunca `float`.
+
+## Decisões imutáveis
+- **TypeORM + PostgreSQL. Prisma é proibido** (ADR-0002). `synchronize: false`; migrations revisadas; TypeORM só em `infrastructure`.
+- Fastify + Zod + OpenAPI; pnpm workspaces + Turborepo; React + Vite (Preact só após prova — ADR-0001).
+- Cotações sempre com fonte, `marketTimestamp`, idade e `dataQuality` (ADR-0006). **Proibido rotular como “ao vivo/tempo real” qualquer dado sem contrato e medição** (`isRealtimeVerified` é `false` no MVP). Timestamp ausente ⇒ “NÃO INFORMADO”, nunca “0s”.
+- Provedores: brapi Gratuito (~30 min), B3 COTAHIST (fechamento oficial), entrada manual (ADR-0005). **Nenhuma integração com a XP.**
+
+## Proibições e aprovação humana
+- Nunca: credenciais XP, ordens automáticas, scraping/engenharia reversa/captura de tráfego da XP, reutilização de tokens/cookies, bypass de licença.
+- **Pedir aprovação antes de:** criar repositório remoto ou fazer push, deploy, contratar ou cadastrar em serviços (inclui token brapi), gastos, instalar pacotes/binários de fonte desconhecida, ações destrutivas (drop, reset, `rm -rf`, force push).
+- Segredos só em `.env` do servidor (nunca `VITE_*`, nunca no Git). Logs e evidências sem tokens, cookies ou PII.
+
+## Mapa do monorepo (planejado — Fase 2)
+```
+apps/web        React + Vite + PWA (vite-plugin-pwa), TanStack Query, shadcn/ui + Radix, Recharts (lazy)
+apps/api        Fastify: presentation → application → infrastructure (TypeORM, providers, push)
+apps/worker     coleta de cotações, avaliação do plano, entrega de push (advisory locks)
+packages/domain     regras puras (portfolio math, freshness, plan evaluation, dedup) — sem ORM
+packages/contracts  schemas Zod, DTOs, erros públicos
+packages/ui         tokens Atlas Finance + componentes
+packages/config     presets TS/ESLint/Tailwind
+packages/testing    fixtures (inclui specs/research/fixtures)
+infra/          docker-compose (PostgreSQL), scripts
+specs/          specs, ADRs, tickets, handoffs, evidence
+docs/           brief/spec (síntese), docs/agents (config das skills)
+```
+
+## Comandos
+Ainda **não existem** (repositório sem código na Fase 0). Planejados no ticket 04: `pnpm dev`, `pnpm db:up`, `db:migrate`, `db:revert`, `db:seed`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `build`. Atualizar esta seção com os comandos **validados nesta máquina** (Windows, Node v22.13.0, pnpm 9.12.0, Docker 29.6.1) quando o ticket 04 for concluído.
+
+## Qualidade
+- **TDD** (skill `tdd`) nos seams acordados para cálculo financeiro, frescor, alertas, dedup, contratos e autorização. Valores esperados vêm da tabela DR-19 e de exemplos independentes, nunca recalculados como o código faz.
+- Revisão com a skill `code-review` antes de concluir cada ticket.
+- **Não declarar comandos, testes ou ferramentas como executados sem saída real.** Se algo falhou ou foi pulado, dizer.
+- Commits: Conventional Commits em inglês (`feat(portfolio): …`), somente quando o investidor pedir; nunca push sem autorização.
+- Nomes: `camelCase` em TS, `snake_case` no banco, termos do `GLOSSARY.md`.
+
+## Subagentes (`.claude/agents/`)
+`product-analyst`, `solution-architect`, `frontend-ui-engineer`, `backend-domain-engineer`, `market-data-engineer`, `qa-e2e-engineer`, `security-reviewer`, `devops-engineer`. O agente principal decide e integra; dois agentes nunca editam o mesmo arquivo ao mesmo tempo; implementador e revisor são agentes diferentes; subagentes não substituem testes reais.
+
+## Fluxo de skills
+`find-skills` → `grill-me`/`grilling` (só bloqueios) → `to-spec` → `ui-ux-pro-max` + `impeccable` → `to-tickets` → `tdd` + `implement` → `code-review` → `handoff`.
+
+## Agent skills
+
+### Issue tracker
+
+Markdown local em `specs/` (spec de síntese em `docs/spec.md`; tickets em `specs/tickets/`). See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` na raiz e ADRs em `specs/adr/`. See `docs/agents/domain.md`.

@@ -1,0 +1,14 @@
+# ADRs — Architecture Decision Records
+
+Formato: Contexto → Opções → Decisão → Consequências → Critérios de revisão. Status: `Proposto` | `Aceito` | `Substituído por NNNN`.
+
+| ADR | Título | Status |
+|---|---|---|
+| [0001](0001-react-preact.md) | React como baseline; Preact/compat só com prova | Aceito (baseline) / Experimento adiado |
+| [0002](0002-typeorm-postgresql.md) | TypeORM + PostgreSQL (Prisma proibido) | Aceito (decisão mandatória) |
+| [0003](0003-fetch-sse-websocket.md) | fetch + TanStack Query no MVP; SSE depois; WebSocket rejeitado | Proposto |
+| [0004](0004-web-push-vapid.md) | Web Push padrão com VAPID (`web-push`) | Proposto |
+| [0005](0005-market-data-provider.md) | brapi Gratuito + B3 COTAHIST + entrada manual | Proposto |
+| [ADR-market-data-provenance](ADR-market-data-provenance.md) | Proveniência e frescor obrigatórios em toda cotação (ADR-0006) | Proposto |
+
+Toda divergência de um ADR deve ser explicitada no PR/ticket (“contradiz ADR-000X porque…”).

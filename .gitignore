@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.vite/
+*.log
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+specs/evidence/e2e/*
+!specs/evidence/e2e/.gitkeep
+.DS_Store
+Thumbs.db

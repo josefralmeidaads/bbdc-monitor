@@ -1,0 +1,71 @@
+{
+  "_comment": "Fixture sintetica derivada de capturas publicas fornecidas pelo investidor. Sem nome, conta ou identificadores pessoais. Uso: testes de calculo e de comparacao de proveniencia.",
+  "capturedAtLocal": "2026-11-09T11:25:00-03:00",
+  "capturedAtSemantics": "DEVICE_CLOCK_SCREENSHOT_NOT_TRADE_TIME",
+  "observations": [
+    {
+      "id": "O2-BBDC3F",
+      "screen": "XP_BOLSA",
+      "symbol": "BBDC3F",
+      "price": "13.30",
+      "changePercentDisplayed": "2.07",
+      "declaredDelayLabel": "Cotações com atraso de 15 minutos",
+      "marketTimestamp": null
+    },
+    {
+      "id": "O2-BBDC3",
+      "screen": "XP_BOLSA",
+      "symbol": "BBDC3",
+      "price": "13.30",
+      "changePercentDisplayed": "2.07",
+      "declaredDelayLabel": "Cotações com atraso de 15 minutos",
+      "marketTimestamp": null
+    },
+    {
+      "id": "O4-BBDC3",
+      "screen": "XP_CARTEIRA",
+      "symbol": "BBDC3",
+      "price": "13.28",
+      "declaredDelayLabel": null,
+      "marketTimestamp": null,
+      "position": {
+        "quantity": 40,
+        "averageCostDisplayed": "12.71",
+        "investedTotal": "508.40",
+        "marketValue": "531.20",
+        "grossPnl": "22.80",
+        "grossPnlPercentDisplayed": "4.48",
+        "dayResult": "10.00",
+        "dayResultPercentDisplayed": "1.97"
+      }
+    },
+    {
+      "id": "O6-BBDC3",
+      "screen": "XP_CARTEIRA",
+      "capturedAtLocal": "2026-11-09T11:01:00-03:00",
+      "symbol": "BBDC3",
+      "price": "13.32",
+      "position": {
+        "quantity": 40,
+        "marketValue": "532.80",
+        "grossPnl": "24.40",
+        "grossPnlPercentDisplayed": "4.80"
+      },
+      "source": "relato do investidor; print nao anexado nesta sessao"
+    }
+  ],
+  "referenceUnofficial": {
+    "_comment": "brapi pagina EOD, acesso 2026-11-09. Nao oficial; validar com B3 COTAHIST (ticket R-01).",
+    "tradingDate": "2026-11-06",
+    "BBDC3": { "close": "13.03" },
+    "BBDC3F": { "close": "13.06" }
+  },
+  "expectedDerivations": {
+    "grossPnlAt13_28": "22.80",
+    "grossPnlPercentAt13_28_roundedHalfUp2": "4.48",
+    "impliedPreviousCloseFromBolsa": "13.03",
+    "dayResultAt13_28_prevClose13_03": "10.00",
+    "dayPercentOnInvestedBase": "1.97",
+    "dayPercentOnPreviousCloseValueBase": "1.92"
+  }
+}

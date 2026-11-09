@@ -1,0 +1,55 @@
+# specs/ — índice, status e rastreabilidade
+
+**Fase atual:** 0 — Descoberta concluída; aguardando gate da Fase 1 (aprovação de UX, critérios de aceite e backlog).
+
+## Documentos
+| Arquivo | Conteúdo | Status |
+|---|---|---|
+| [000-product-brief](000-product-brief.md) | Objetivo, fonte de verdade, escopo | Rascunho |
+| [010-functional-requirements](010-functional-requirements.md) | RF-01..16 com critérios de aceite | Rascunho |
+| [015-risk-register](015-risk-register.md) | RK-01..14 | Rascunho |
+| [020-non-functional-requirements](020-non-functional-requirements.md) | RNF-01..13 | Rascunho |
+| [030-domain-and-financial-rules](030-domain-and-financial-rules.md) | DR-01..19, cenários conferidos | Rascunho |
+| [040-data-sources-and-freshness](040-data-sources-and-freshness.md) | Pipeline, calendário, estados de frescor | Rascunho |
+| [050-api-contracts](050-api-contracts.md) | Endpoints e exemplos JSON | Rascunho |
+| [060-pwa-push-and-audio](060-pwa-push-and-audio.md) | PWA, push, áudio | Rascunho |
+| [070-design-system-and-accessibility](070-design-system-and-accessibility.md) | Atlas Finance, tokens, a11y | Rascunho |
+| [080-security-privacy-and-threat-model](080-security-privacy-and-threat-model.md) | STRIDE, headers, LGPD | Rascunho |
+| [090-test-strategy-and-e2e-evidence](090-test-strategy-and-e2e-evidence.md) | TDD, seams, fixtures, evidência | Rascunho (seams a confirmar) |
+| [100-deployment-and-operations](100-deployment-and-operations.md) | Dev local, CI, operação | Rascunho |
+| [research/xp-quote-latency-investigation](research/xp-quote-latency-investigation.md) | Investigação XP Bolsa × Carteira | Concluída (pesquisa documental) |
+| [adr/](adr/README.md) | ADR-0001..0006 | Ver índice |
+| [tickets/](tickets/README.md) | Backlog 01–33 | Proposta aguardando aprovação |
+| [handoffs/](handoffs/README.md) | Passagens de sessão | — |
+| [evidence/](evidence/README.md) | Evidências sanitizadas | Vazio |
+
+Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GLOSSARY.md`](../GLOSSARY.md).
+
+## Matriz requisito → ticket → teste → evidência
+
+| Requisito | Ticket(s) | Teste principal | Evidência |
+|---|---|---|---|
+| RF-01 / critérios finais 2–3 | 06 | domínio DR-19 + E2E Visão geral | — |
+| RF-02 | 14 | `evaluatePlan` + E2E “Entender motivo” | — |
+| RF-03 | 13 | domínio DR-07 | — |
+| RF-04 | 13 | domínio DR-19 | — |
+| RF-05 | 17 | E2E por viewport + axe | — |
+| RF-06 | 14, 15, 16 | dedup/histerese + integração concorrente | — |
+| RF-07 | 11 | domínio custo médio + integração transacional | — |
+| RF-08 / critério final 4 | 07 | `classifyFreshness` (casos 090 §3) | — |
+| RF-09 | 03, 24 | dedup de notícia + allowlist | — |
+| RF-10 / critério final 6 | 21, 22, 30 | integração push fake + checklist manual | — |
+| RF-11 | 23 | E2E consentimento | — |
+| RF-12 | 05, 29 | E2E configurações | — |
+| RF-13 | 12 | integração cash_ledger | — |
+| RF-14 / critério final 9 | 19, 32 | integração 401/403 | — |
+| RF-15 | 25 | E2E experimento | — |
+| RF-16 | 20 | E2E offline | — |
+| Critério final 1 | 04 | onboarding limpo | — |
+| Critério final 5 | 15 | dedup + idempotência | — |
+| Critério final 7 | 01, 05, 17 | Playwright 320/1920 + axe | — |
+| Critério final 8 | 04, 26, 28 | pipeline CI | — |
+| Critério final 10 | 32 + docs | revisão de docs | — |
+| Briefing §11 | 02, 09, 25, 27 | relatórios de pesquisa | — |
+
+A coluna “Evidência” é preenchida com links para `evidence/` conforme cada ticket for concluído.
