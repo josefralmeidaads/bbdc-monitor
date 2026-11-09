@@ -51,6 +51,11 @@ Futuro (não bloqueante agora): cadastro/token na brapi (ticket 09); conta e nom
 ### Respostas do investidor (09/11/2026, via seleção)
 Todas as recomendações foram aceitas: Q-G1 sim (DR-11) · Q-G2 R$ 200,00 (DR-12) · Q-G3 três seams (090) · Q-G4 base no fechamento anterior + explicação (DR-07) · Q-G5 backlog aprovado e publicado · Q-G6 defaults §8 aceitos · Q-G7 `git init` + 1º commit local autorizado · Q-G8 launcher do `impeccable` autorizado **somente para o ticket 01**.
 
+### Decisões posteriores (09/11/2026, tarde)
+- Saldo não aplicado reconciliado para R$ 486,56 (−R$ 5,04, motivo pendente) após captura da XP às 13h02 (DR-02).
+- Mantida a fonte gratuita; adicionado RF-17 “Atualizar agora” honesto. Replicar a Carteira XP (segundos) exigiria feed licenciado.
+- Direção visual do protótipo: **Bula** (impeccable, seed:9fcfbc33329c9bb7); `PRODUCT.md` criado; telemetria do impeccable **não** enviada (`IMPECCABLE_NO_TELEMETRY=1`).
+
 ## 7. Próximos passos
 Frontier: **01** (wireframes/protótipo), **02** (COTAHIST + grade B3), **03** (fonte de notícias). Ticket 04 (código) só após o gate da Fase 1.
 

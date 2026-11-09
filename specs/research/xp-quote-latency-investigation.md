@@ -32,6 +32,25 @@ Dados pessoais (nome do titular, conta) foram **omitidos** deliberadamente.
 
 O relógio do telefone (11:25) é o horário da **captura**, não o horário do negócio.
 
+### 1.1 Segunda rodada de observações (09/11/2026, 13h02–13h03, relato + 6 capturas)
+
+| ID | Tela | Observação | Classe |
+|---|---|---|---|
+| O7 | Investimentos | “Total investido + Conta investimento”, **“Atualizado hoje às 12h17”** (carimbo explícito, ~45 min antes da captura); R$ 1.019,64; rentabilidade R$ 1,64 (0,16%, “161,41% do CDI”). | OBS |
+| O8 | Investimentos | “Saldo conta investimento nacional” **R$ 486,56**, “Atualizado em 09/11/2026” (≠ saldo de referência R$ 491,60; diferença R$ 5,04). | OBS |
+| O9 | Bolsa (13h03) | Rótulo “Cotações com atraso de 15 minutos”; **BBDC3F R$ 13,31 ▲2,15%**; BBDC3 R$ 13,30 ▲2,07% (BBDC3 idêntico ao das 11h25). | OBS |
+| O10 | Carteira (13h03) | Sequência em ~1 min: **13,29** (531,60; 23,20 / 4,56%; dia 10,40 / 2,05%) → *pull-to-refresh com spinner* → **13,27** (530,80; 22,40 / 4,41%; dia 9,60 / 1,89%) → **13,29**. | OBS |
+| O11 | Carteira | Relato do investidor: a tela atualiza sozinha “de segundos em segundos” e, ao puxar a lista para baixo, recarrega a cotação. | OBS (relato) |
+
+| ID | Conta | Resultado | Leitura |
+|---|---|---|---|
+| A9 | 23,20 ÷ 508,40; 22,40 ÷ 508,40 | 4,56%; 4,41% | P&L total da Carteira bate com custo R$ 12,71. ✓ |
+| A10 | Dia: 10,40 ÷ 508,40 = **2,05%** (÷ 521,20 = 2,00%); 9,60 ÷ 508,40 = **1,89%** (÷ 521,20 = 1,84%) | — | Base do “Resultado do dia” = **valor aplicado** em 4 de 4 observações (A6 deixa de ser inferência isolada; segue não documentado pela XP). |
+| A11 | BBDC3F 13,31 ÷ 13,03 − 1 = **2,15%**; ÷ 13,04 (fech. oficial BBDC3F) = 2,07% | — | A variação exibida para BBDC3F usa o fechamento de **BBDC3** como base. Como agora o preço de BBDC3F (13,31) difere do de BBDC3 (13,30), o **preço** do fracionário é próprio. |
+| A12 | 1.019,64 − 486,56 | 533,08 | Não é 40 × preço com tick de R$ 0,01 (533,08 ÷ 40 = 13,327); o total mistura carimbo 12h17 com outros componentes — não inferir. |
+
+**Leitura (INF):** a Carteira usa um mecanismo de atualização bem mais frequente (polling de poucos segundos + pull-to-refresh) que a lista da Bolsa; a sequência não monotônica 13,29 → 13,27 → 13,29 em ~1 min é compatível tanto com negócios reais oscilando (BBDC3 teve ~30 negócios/min em média em 06/11) quanto com respostas de caches diferentes. **Frequência de atualização da tela não é latência da origem**; sem horário de negócio exibido, a latência da Carteira continua não mensurável.
+
 ## 2. Aritmética derivada
 
 | ID | Conta | Resultado | Leitura |
@@ -103,6 +122,8 @@ Nenhuma hipótese é afirmada como fato. Testes possíveis usam **apenas** meios
 | H5 | Diferença de transporte (polling/streaming). | Carteira “mudou” entre 11h01 e 11h25 (O6 → O4). | Transporte não altera latência da **origem**; mudança de valor não prova latência zero. | Fora do escopo — não inspecionamos o app XP. |
 | H6 | Lista da Bolsa exibe cotação de BBDC3 também para BBDC3F. | Mesmo preço e mesmo % (O2); com fechamento **oficial** de BBDC3F = 13,04, o +2,07% só bate com a base de BBDC3 (A8). | Não sabemos se o preço 13,30 é negócio do fracionário; outra referência não documentada é possível. | **R-01 concluído (09/11/2026): parcialmente confirmada** — a variação de BBDC3F usa a base do lote; a origem do preço segue inconclusiva. |
 | H7 | Carteira também é atrasada, com janela/arredondamento distintos. | Nenhum rótulo, mas também nenhum timestamp. | — | R-02 (limitado). |
+| H8 | Carteira faz polling de poucos segundos + pull-to-refresh, possivelmente contra réplicas de cache distintas. | O10/O11: mudanças em segundos, sequência não monotônica. | Oscilação real do mercado explica igualmente. | Observar se valores “voltam” com frequência maior que a de negócios; inconclusivo sem timestamp. |
+| H9 | A lista da Bolsa atualiza em lote (snapshot de 15 min). | BBDC3 13,30 / 2,07% idêntico às 11h25 e 13h03; BBDC3F mudou de 13,30 para 13,31. | Duas amostras. | Mais observações espaçadas (R-02). |
 
 ## 5. Modelo de latência e métricas propostas
 
@@ -144,6 +165,7 @@ Sem engenharia reversa de API privada, captura de tráfego autenticado da XP, in
 3. Os cálculos da Carteira **batem exatamente** com custo R$ 12,71 e P&L bruto deste projeto (A1/A2), o que valida a fonte de verdade da carteira. O % do dia parece usar outra base (A6), e o app deve explicar isso ao usuário.
 4. Para o MVP: **brapi Gratuito (~30 min, rotulado ATRASADO)** para acompanhamento intradiário informativo, **COTAHIST oficial** para fechamento e reconciliação (inclusive fracionário) e **entrada manual** como fallback rotulado. Decisões do plano usam preço de **fechamento**, coerente com revisão diária pós-pregão.
 5. O PWA pode oferecer **atualização visual rápida de dados atrasados**, mas sempre exibindo a idade real. WebSocket/SSE não transformam dado atrasado em tempo real. Nunca prometer latência menor que a contratada.
+6. (13h03) Replicar o comportamento da Carteira XP — preço mudando a cada poucos segundos — **exige feed licenciado de baixa latência**; com a brapi Gratuita, polling de segundos ou pull-to-refresh só repetiriam o mesmo dado de ~30 min. O app oferecerá “Atualizar agora” honesto (ver RF-17), mostrando quando o dado realmente mudou.
 
 ## 9. Questões em aberto
 

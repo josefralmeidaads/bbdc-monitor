@@ -1,0 +1,299 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T16:24:19+00:00",
+  "title": "Design System: BBDC Monitor — Atlas Finance",
+  "extensions": {
+    "colorMeta": {
+      "ground-night": {
+        "role": "neutral",
+        "displayName": "Tinta azul-noite",
+        "canonical": "oklch(19.9% 0.027 260.9)",
+        "tonalRamp": [
+          "#090b0e",
+          "#22252b",
+          "#3d424c",
+          "#5a626f",
+          "#7a8391",
+          "#9fa5b1",
+          "#c4c9d2",
+          "#eceff3"
+        ]
+      },
+      "paper-ink": {
+        "role": "primary",
+        "displayName": "Papel",
+        "canonical": "oklch(93.2% 0.013 86.8)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#262522",
+          "#44423d",
+          "#64615a",
+          "#85827b",
+          "#a7a59f",
+          "#cbc9c5",
+          "#efeeec"
+        ]
+      },
+      "ink-day": {
+        "role": "primary",
+        "displayName": "Tinta",
+        "canonical": "oklch(20.5% 0.010 268.2)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242528",
+          "#404246",
+          "#5f6167",
+          "#808288",
+          "#a3a5aa",
+          "#c8c9cc",
+          "#edeef0"
+        ]
+      },
+      "ground-paper": {
+        "role": "neutral",
+        "displayName": "Papel de bula",
+        "canonical": "oklch(96.7% 0.008 91.5)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#262523",
+          "#43423f",
+          "#63615d",
+          "#84827d",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeed"
+        ]
+      },
+      "link-night": {
+        "role": "accent",
+        "displayName": "Link noturno",
+        "canonical": "oklch(81.5% 0.092 268.0)",
+        "tonalRamp": [
+          "#070b16",
+          "#1c243b",
+          "#334064",
+          "#4d5f90",
+          "#6d81b4",
+          "#94a4ce",
+          "#bdc9e7",
+          "#e7eeff"
+        ]
+      },
+      "gain-night": {
+        "role": "state",
+        "displayName": "Alta",
+        "canonical": "oklch(80.7% 0.100 158.4)",
+        "tonalRamp": [
+          "#020f07",
+          "#0c2c1c",
+          "#1c4d34",
+          "#2c704e",
+          "#4f936e",
+          "#80b395",
+          "#b0d3be",
+          "#e0f4e8"
+        ]
+      },
+      "loss-night": {
+        "role": "state",
+        "displayName": "Queda",
+        "canonical": "oklch(79.5% 0.118 27.0)",
+        "tonalRamp": [
+          "#170605",
+          "#3c1916",
+          "#662f2a",
+          "#944740",
+          "#b9685f",
+          "#d3928a",
+          "#ecbcb5",
+          "#ffe7e3"
+        ]
+      },
+      "tarja-ambar": {
+        "role": "state",
+        "displayName": "Tarja âmbar",
+        "canonical": "oklch(76.8% 0.156 79.2)",
+        "tonalRamp": [
+          "#140800",
+          "#381f00",
+          "#5f3800",
+          "#8a5400",
+          "#ae7600",
+          "#c99d51",
+          "#e4c492",
+          "#feeccf"
+        ]
+      },
+      "tarja-vermelha": {
+        "role": "state",
+        "displayName": "Tarja vermelha",
+        "canonical": "oklch(54.2% 0.186 27.4)",
+        "tonalRamp": [
+          "#1c0202",
+          "#470c0a",
+          "#771b17",
+          "#ac2b26",
+          "#d35147",
+          "#ea8478",
+          "#feb3a9",
+          "#ffe2dc"
+        ]
+      },
+      "tarja-preta": {
+        "role": "state",
+        "displayName": "Tarja preta",
+        "canonical": "oklch(12.1% 0.012 258.7)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232528",
+          "#3f4246",
+          "#5e6167",
+          "#7e8389",
+          "#a2a5aa",
+          "#c7c9cd",
+          "#edeef1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "verdict": {
+        "displayName": "Veredito",
+        "purpose": "Rótulo do plano no topo do Início."
+      },
+      "question": {
+        "displayName": "Pergunta da bula",
+        "purpose": "Título de seção em forma de pergunta."
+      },
+      "answer": {
+        "displayName": "Resposta",
+        "purpose": "Frase que responde à pergunta do plano."
+      },
+      "note": {
+        "displayName": "Nota",
+        "purpose": "Procedência, base de cálculo e avisos."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 8px 24px rgba(0,0,0,.35)",
+        "purpose": "Somente diálogos; no tema claro rgba(20,20,30,.12)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Transições de estado (180 ms); zero com prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "2xl",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal da tela (ex.: Entender motivo).",
+      "html": "<button class=\"ds-btn-primary\">Entender motivo</button>",
+      "css": ".ds-btn-primary{background:#ece8df;color:#0f1622;border:1px solid #ece8df;min-height:44px;padding:0 24px;border-radius:10px;font:650 16px Archivo,system-ui,sans-serif;cursor:pointer;transition:transform .18s cubic-bezier(.16,1,.3,1)}.ds-btn-primary:hover{transform:translateY(-1px)}.ds-btn-primary:focus-visible{outline:2px solid #a9c1ff;outline-offset:3px}"
+    },
+    {
+      "name": "Botão secundário",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ações de apoio.",
+      "html": "<button class=\"ds-btn-secondary\">Ver o plano</button>",
+      "css": ".ds-btn-secondary{background:transparent;color:#ece8df;border:1px solid #3d4b63;min-height:44px;padding:0 24px;border-radius:10px;font:650 16px Archivo,system-ui,sans-serif;cursor:pointer}.ds-btn-secondary:hover{background:#1b2638}.ds-btn-secondary:focus-visible{outline:2px solid #a9c1ff;outline-offset:3px}"
+    },
+    {
+      "name": "Tarja vermelha",
+      "kind": "custom",
+      "refersTo": "tarja-vermelha",
+      "description": "Estado REVISAR RISCO: faixa de ponta a ponta, sempre com texto.",
+      "html": "<div class=\"ds-tarja\" role=\"status\">Revisar risco · nível 1<small>Fechamento de R$ 12,35, abaixo de R$ 12,40.</small></div>",
+      "css": ".ds-tarja{background:#c4302b;color:#fff;padding:12px 16px;font:700 15px/1.3 Archivo,system-ui,sans-serif;font-stretch:78%;text-transform:uppercase;letter-spacing:.03em}.ds-tarja small{display:block;text-transform:none;font-weight:450;font-stretch:100%;letter-spacing:0;font-size:14px}"
+    },
+    {
+      "name": "Pergunta da bula",
+      "kind": "custom",
+      "refersTo": "question",
+      "description": "Título de seção em forma de pergunta.",
+      "html": "<h2 class=\"ds-q\">De onde vem este preço?</h2>",
+      "css": ".ds-q{margin:0;font:750 18px/1.2 Archivo,system-ui,sans-serif;font-stretch:72%;text-transform:uppercase;letter-spacing:.05em;color:#ece8df}"
+    },
+    {
+      "name": "Linha com pontilhado-guia",
+      "kind": "custom",
+      "description": "Rótulo com base de cálculo, pontilhado e valor tabular.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-k\">Custo real<small>40 × R$ 12,71</small></span><span class=\"ds-lead\"></span><span class=\"ds-v\">R$ 508,40</span></div>",
+      "css": ".ds-row{display:flex;align-items:baseline;gap:8px;font:16px Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#ece8df}.ds-k{color:#b6bdca}.ds-k small{display:block;font-size:13px;color:#8e98a8}.ds-lead{flex:1;border-bottom:1px dotted #3d4b63;transform:translateY(-4px)}.ds-v{font-weight:600}"
+    },
+    {
+      "name": "Selo de qualidade",
+      "kind": "chip",
+      "description": "Qualidade do dado ao lado da procedência.",
+      "html": "<span class=\"ds-quality\">Atrasado · há 30 min</span>",
+      "css": ".ds-quality{font:700 13px Archivo,system-ui,sans-serif;font-stretch:78%;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border:1px solid #3d4b63;border-radius:999px;color:#ece8df}"
+    },
+    {
+      "name": "Carimbo",
+      "kind": "chip",
+      "description": "Selo de histórico: nada some, é carimbado.",
+      "html": "<span class=\"ds-stamp\">Motivo a identificar</span>",
+      "css": ".ds-stamp{display:inline-block;font:750 12px Archivo,system-ui,sans-serif;font-stretch:70%;text-transform:uppercase;letter-spacing:.08em;padding:1px 8px;border:1.5px solid currentColor;border-radius:4px;color:#e8a614;transform:rotate(-2deg)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A bula do plano",
+    "overview": "Revisão noturna de um plano de investimento de meses, lida como uma bula: perguntas diretas, respostas curtas, contraindicações à vista. A tarja aparece só quando há algo a revisar; a régua mostra onde o preço está no plano e de onde ele veio.",
+    "keyCharacteristics": [
+      "Veredito antes dos números",
+      "Procedência em todo preço",
+      "Estado na tarja, não em cartões",
+      "Uma família tipográfica com eixo de largura",
+      "Escuro por padrão (uso noturno)"
+    ],
+    "rules": [
+      {
+        "name": "Regra da tarja",
+        "body": "Cor saturada de estado só na tarja de ponta a ponta, sempre com texto.",
+        "section": "colors"
+      },
+      {
+        "name": "Regra do sinal",
+        "body": "Ganho/perda com sinal, ícone e texto; a cor é reforço.",
+        "section": "colors"
+      },
+      {
+        "name": "Regra da pergunta",
+        "body": "Títulos de seção são perguntas da bula; nada acima deles.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Responder primeiro se é preciso agir",
+      "Mostrar fonte, horário do negócio e qualidade",
+      "Rotular dados sintéticos e cenários"
+    ],
+    "donts": [
+      "Estética de home broker",
+      "Bordas laterais coloridas ou cartões para estado",
+      "Kickers acima de títulos",
+      "Animar preço sem dado novo"
+    ]
+  }
+}

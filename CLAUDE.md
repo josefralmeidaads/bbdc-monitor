@@ -11,7 +11,7 @@ PWA **privado, single-user** de apoio à decisão para acompanhar **40 BBDC3** (
 O app existe para **cumprir o plano do investidor**, não para copiar o home broker. Default **MANTER**; rótulos `MANTER | AVALIAR_COMPRA | AVALIAR_VENDA | REVISAR_RISCO | DADOS_INSUFICIENTES` são triagem, **nunca ordens**. Decisões de compra/venda usam preço de **fechamento**; intradiário atrasado gera só eventos preliminares.
 
 ## Fonte de verdade financeira
-40 BBDC3 · custo total efetivo **R$ 508,40** · custo médio **R$ 12,71** (nunca usar R$ 12,65 da XP) · orçamento R$ 1.000,00 · saldo não aplicado R$ 491,60. Mudanças só por **lançamentos** com confirmação e auditoria (estorno, nunca edição silenciosa). Dinheiro em `decimal.js` + `NUMERIC`; JSON com string decimal; nunca `float`.
+40 BBDC3 · custo total efetivo **R$ 508,40** · custo médio **R$ 12,71** (nunca usar R$ 12,65 da XP) · orçamento R$ 1.000,00 · saldo não aplicado inicial R$ 491,60, reconciliado em 09/11/2026 para **R$ 486,56** (−R$ 5,04, motivo a identificar; ver DR-02). Mudanças só por **lançamentos** com confirmação e auditoria (estorno, nunca edição silenciosa). Dinheiro em `decimal.js` + `NUMERIC`; JSON com string decimal; nunca `float`.
 
 ## Decisões imutáveis
 - **TypeORM + PostgreSQL. Prisma é proibido** (ADR-0002). `synchronize: false`; migrations revisadas; TypeORM só em `infrastructure`.

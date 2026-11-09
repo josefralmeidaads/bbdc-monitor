@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BBDC Monitor — protótipo</title>
+<meta name="description" content="Protótipo estático do BBDC Monitor (ticket 01). Dados sintéticos.">
+<meta name="color-scheme" content="dark light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..800;1,100..125,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --font: "Archivo", system-ui, sans-serif;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --radius-sm: 6px; --radius-md: 10px;
+  --dur: 180ms; --ease: cubic-bezier(.16,1,.3,1);
+  --nav-h: 64px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0f1622; --sheet: #151f2e; --sheet-2: #1b2638;
+  --ink: #ece8df; --ink-2: #b6bdca; --ink-3: #8e98a8;
+  --rule: #263247; --rule-strong: #3d4b63;
+  --primary: #ece8df; --on-primary: #0f1622;
+  --link: #a9c1ff;
+  --gain: #86d4a8; --loss: #ff9e93;
+  --tarja-ambar: #e8a614; --on-ambar: #1a1300;
+  --tarja-vermelha: #c4302b; --on-vermelha: #ffffff;
+  --tarja-preta: #04060a; --on-preta: #ece8df;
+  --focus: #a9c1ff;
+  --selection: #2c4170;
+  --shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f6f4ee; --sheet: #ffffff; --sheet-2: #efece4;
+  --ink: #15171c; --ink-2: #474e5c; --ink-3: #5f6673;
+  --rule: #ddd8cc; --rule-strong: #b9b2a3;
+  --primary: #15171c; --on-primary: #f6f4ee;
+  --link: #1f47b8;
+  --gain: #1b6b43; --loss: #a3231b;
+  --tarja-ambar: #f2b01e; --on-ambar: #1a1300;
+  --tarja-vermelha: #b71c1c; --on-vermelha: #ffffff;
+  --tarja-preta: #15171c; --on-preta: #f6f4ee;
+  --focus: #1f47b8;
+  --selection: #cdd9ff;
+  --shadow: 0 8px 24px rgba(20,20,30,.12);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font-family: var(--font); font-size: 16px; line-height: 1.5; font-stretch: 100%;
+  font-variant-numeric: tabular-nums;
+}
+::selection { background: var(--selection); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+a { color: var(--link); text-underline-offset: 3px; }
+button, select, input { font: inherit; color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--primary); color: var(--on-primary); padding: 8px 12px; z-index: 50; }
+.skip:focus { left: 8px; }
+svg.icon { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.icon.sm { width: 18px; height: 18px; }
+
+/* ---------- Shell ---------- */
+.app { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
+.app > div, .cols > *, .view { min-width: 0; }
+td.nw, .nw { white-space: nowrap; }
+.sidebar { display: none; }
+.topbar {
+  position: sticky; top: 0; z-index: 10; background: var(--ground);
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: calc(env(safe-area-inset-top) + var(--space-3)) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+}
+.brand { font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .04em; font-size: 15px; white-space: nowrap; }
+.review-date { color: var(--ink-2); font-size: 13px; line-height: 1.3; }
+.delta.stale, .delta.stale svg { color: var(--ink-2); }
+.topbar .spacer { flex: 1; }
+.icon-btn {
+  min-width: 44px; min-height: 44px; display: inline-grid; place-items: center;
+  background: transparent; border: 1px solid var(--rule); border-radius: var(--radius-md); cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.icon-btn:hover { background: var(--sheet-2); border-color: var(--rule-strong); }
+main { padding: 0 var(--space-4) calc(var(--nav-h) + var(--space-7) + env(safe-area-inset-bottom)); }
+.bottom-nav {
+  position: fixed; inset: auto 0 0 0; z-index: 10; background: var(--sheet);
+  border-top: 1px solid var(--rule); display: grid; grid-template-columns: repeat(5, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-nav a {
+  min-height: var(--nav-h); display: grid; place-items: center; align-content: center; gap: 2px;
+  color: var(--ink-2); text-decoration: none; font-size: 12px; font-stretch: 85%;
+}
+.bottom-nav a[aria-current="page"] { color: var(--ink); font-weight: 650; }
+.bottom-nav a[aria-current="page"] svg { stroke-width: 2.25; }
+
+/* ---------- Proto bar ---------- */
+.proto-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4); background: var(--sheet-2); color: var(--ink-2); font-size: 13px;
+  border-bottom: 1px solid var(--rule);
+}
+.proto-bar select { min-height: 36px; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); padding: 0 var(--space-2); max-width: 100%; }
+
+/* ---------- Tarja ---------- */
+.tarja {
+  margin: 0 calc(var(--space-4) * -1); padding: var(--space-3) var(--space-4);
+  display: flex; gap: var(--space-3); align-items: flex-start;
+  font-weight: 700; font-stretch: 78%; text-transform: uppercase; letter-spacing: .03em; font-size: 15px; line-height: 1.3;
+}
+.tarja[hidden] { display: none; }
+.tarja small { display: block; text-transform: none; font-weight: 450; font-stretch: 100%; letter-spacing: 0; font-size: 14px; margin-top: 2px; }
+.tarja.ambar { background: var(--tarja-ambar); color: var(--on-ambar); }
+.tarja.vermelha { background: var(--tarja-vermelha); color: var(--on-vermelha); }
+.tarja.preta { background: var(--tarja-preta); color: var(--on-preta); border-top: 1px solid var(--ink-3); border-bottom: 1px solid var(--ink-3); }
+.offline[hidden] { display: none; }
+.offline { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border: 1px dashed var(--rule-strong); border-radius: var(--radius-sm); color: var(--ink-2); font-size: 14px; display: flex; gap: var(--space-2); align-items: center; }
+
+/* ---------- Leaflet sections ---------- */
+.view { display: none; max-width: 1180px; }
+.view.active { display: block; }
+.leaf { padding: var(--space-5) 0; border-bottom: 1px solid var(--rule); }
+.leaf:last-child { border-bottom: 0; }
+.q {
+  margin: 0 0 var(--space-3); font-size: 18px; line-height: 1.2; font-weight: 750; font-stretch: 72%;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--ink);
+}
+h1.page { font-size: 30px; font-weight: 700; font-stretch: 80%; margin: var(--space-5) 0 var(--space-1); line-height: 1.15; }
+.lede { color: var(--ink-2); margin: 0; max-width: 62ch; }
+.verdict { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-2); }
+.verdict .label { font-size: clamp(40px, 11vw, 64px); line-height: .95; font-weight: 800; font-stretch: 62%; letter-spacing: -.01em; text-transform: uppercase; }
+.verdict .since { color: var(--ink-2); font-size: 14px; }
+.answer { margin: 0 0 var(--space-4); max-width: 60ch; font-size: 17px; }
+.btn {
+  min-height: 44px; padding: 0 var(--space-5); border-radius: var(--radius-md); cursor: pointer;
+  display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 650; text-decoration: none;
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.btn.primary { background: var(--primary); color: var(--on-primary); border: 1px solid var(--primary); }
+.btn.primary:hover { transform: translateY(-1px); }
+.btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); }
+.btn.secondary:hover { background: var(--sheet-2); }
+.btn.danger { background: transparent; color: var(--loss); border: 1px solid var(--loss); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+/* dotted leader rows */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; align-items: baseline; gap: var(--space-2); padding: 7px 0; }
+.rows .k { color: var(--ink-2); }
+.rows .k small { display: block; font-size: 13px; color: var(--ink-3); }
+.rows .lead { flex: 1; border-bottom: 1px dotted var(--rule-strong); transform: translateY(-4px); min-width: 16px; }
+.rows .v { text-align: right; font-weight: 600; white-space: nowrap; }
+.rows li.total .k, .rows li.total .v { color: var(--ink); font-weight: 700; }
+.delta { display: inline-flex; align-items: center; gap: 4px; }
+.delta.up { color: var(--gain); } .delta.down { color: var(--loss); }
+.note { color: var(--ink-3); font-size: 13px; margin: var(--space-2) 0 0; max-width: 64ch; }
+.contra { margin: 0; padding-left: 1.1em; color: var(--ink-2); max-width: 64ch; }
+.contra li { margin: 4px 0; }
+.disclaimer { color: var(--ink-3); font-size: 13px; padding: var(--space-5) 0 0; max-width: 64ch; }
+
+/* Régua */
+.ruler-wrap { margin-top: var(--space-2); }
+.ruler { width: 100%; height: auto; display: block; overflow: visible; }
+.ruler text { fill: var(--ink-2); font-family: var(--font); font-size: 12px; font-stretch: 85%; }
+.ruler .now-label { fill: var(--ink); font-weight: 700; font-size: 14px; }
+.ruler .band-label { fill: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); color: var(--ink-3); font-size: 12px; margin-top: var(--space-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.provenance { display: flex; flex-wrap: wrap; gap: 4px var(--space-3); color: var(--ink-2); font-size: 14px; margin: var(--space-2) 0 var(--space-3); }
+.provenance b { color: var(--ink); font-weight: 650; }
+.quality { font-weight: 700; font-stretch: 78%; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; padding: 2px 8px; border: 1px solid var(--rule-strong); border-radius: 999px; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 650; font-size: 13px; font-stretch: 85%; text-transform: uppercase; letter-spacing: .04em; }
+td.num, th.num { text-align: right; }
+.table-scroll { overflow-x: auto; }
+
+/* tabs */
+.tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--rule); margin-bottom: var(--space-4); overflow-x: auto; }
+.tabs button { min-height: 44px; min-width: 52px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2); cursor: pointer; font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--ink-3); font-size: 11px; font-family: var(--font); }
+
+/* ledger + stamps */
+.ledger { list-style: none; margin: 0; padding: 0; }
+.ledger li { padding: var(--space-4) 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 1fr auto; gap: 4px var(--space-3); }
+.ledger .what { font-weight: 650; }
+.ledger .meta { color: var(--ink-3); font-size: 13px; grid-column: 1 / -1; }
+.stamp { display: inline-block; font-weight: 750; font-stretch: 70%; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; padding: 1px 8px; border: 1.5px solid currentColor; border-radius: 4px; color: var(--ink-2); transform: rotate(-2deg); }
+.stamp.pending { color: var(--tarja-ambar); }
+
+/* settings */
+.setting { display: flex; justify-content: space-between; gap: var(--space-4); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--rule); }
+.setting:last-child { border-bottom: 0; }
+.setting p { margin: 2px 0 0; color: var(--ink-3); font-size: 13px; max-width: 52ch; }
+.switch { appearance: none; width: 52px; height: 32px; border-radius: 999px; background: var(--rule-strong); position: relative; cursor: pointer; flex: none; transition: background var(--dur) var(--ease); }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); transition: transform var(--dur) var(--ease); }
+.switch:checked { background: var(--link); }
+.switch:checked::after { transform: translateX(20px); background: var(--on-primary); }
+fieldset { border: 0; padding: 0; margin: 0; }
+.radio-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.radio-row label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--space-3); border: 1px solid var(--rule-strong); border-radius: var(--radius-md); cursor: pointer; }
+.radio-row input { accent-color: var(--link); }
+.danger-zone { margin-top: var(--space-8); padding-top: var(--space-5); border-top: 1px solid var(--rule); }
+
+/* dialog + toast */
+dialog { border: 1px solid var(--rule-strong); border-radius: var(--radius-md); background: var(--sheet); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 24px)); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(5,8,14,.6); }
+.dlg-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--rule); }
+.dlg-head h2 { margin: 0; font-size: 22px; font-stretch: 80%; }
+.dlg-body h3.q { font-size: 16px; }
+.dlg-body { padding: var(--space-2) var(--space-4) var(--space-4); max-height: 70dvh; overflow: auto; }
+.dlg-body .leaf { padding: var(--space-3) 0; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); opacity: 0; background: var(--primary); color: var(--on-primary); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); max-width: min(92vw, 520px); box-shadow: var(--shadow); transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); pointer-events: none; z-index: 30; font-size: 15px; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Layout grid for wide screens ---------- */
+.cols { display: flex; flex-direction: column; }
+.cols > .col-a, .cols > .col-b { display: contents; }
+.o-1 { order: 1; } .o-2 { order: 2; } .o-3 { order: 3; } .o-4 { order: 4; } .o-5 { order: 5; } .o-6 { order: 6; }
+@media (min-width: 768px) {
+  main { padding-left: var(--space-6); padding-right: var(--space-6); }
+  .tarja { margin: 0 calc(var(--space-6) * -1); padding-left: var(--space-6); padding-right: var(--space-6); }
+  .proto-bar, .topbar { padding-left: var(--space-6); padding-right: var(--space-6); }
+}
+@media (min-width: 1024px) {
+  .app { grid-template-columns: 248px minmax(0, 1fr); }
+  .sidebar { display: flex; flex-direction: column; gap: var(--space-1); position: sticky; top: 0; height: 100dvh; padding: var(--space-5) var(--space-3); border-right: 1px solid var(--rule); background: var(--sheet); }
+  .sidebar .brand { padding: 0 var(--space-3) var(--space-5); }
+  .sidebar a { min-height: 44px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--ink-2); text-decoration: none; font-weight: 550; }
+  .sidebar a:hover { background: var(--sheet-2); color: var(--ink); }
+  .sidebar a[aria-current="page"] { background: var(--sheet-2); color: var(--ink); font-weight: 700; }
+  .sidebar .side-foot { margin-top: auto; color: var(--ink-3); font-size: 12px; padding: 0 var(--space-3); }
+  .topbar .brand { display: none; }
+  .bottom-nav { display: none; }
+  main { padding-bottom: var(--space-8); }
+  .toast { bottom: 32px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--space-7); align-items: start; }
+  .cols > .col-a, .cols > .col-b { display: block; }
+  .cols > .col-b .leaf:first-child { padding-top: var(--space-5); }
+  .view { margin-inline: auto; }
+  .tarja > div, .offline { max-width: 1180px; margin-inline: auto; }
+  .offline { margin-top: var(--space-3); }
+}
+@media (min-width: 1440px) {
+  main { padding-left: var(--space-8); padding-right: var(--space-8); }
+  .tarja { margin: 0 calc(var(--space-8) * -1); padding-left: var(--space-8); padding-right: var(--space-8); }
+}
+.sk { display: inline-block; height: 1em; min-width: 2ch; border-radius: 4px; background: var(--sheet-2); vertical-align: middle; animation: sk 1.4s ease-in-out infinite; }
+@keyframes sk { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-offline" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+</svg>
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<div class="app">
+  <nav class="sidebar" aria-label="Navegação principal">
+    <span class="brand">BBDC Monitor</span>
+    <a href="#inicio" data-nav="inicio"><svg class="icon"><use href="#i-home"/></svg>Início</a>
+    <a href="#ativo" data-nav="ativo"><svg class="icon"><use href="#i-chart"/></svg>Ativo BBDC3</a>
+    <a href="#plano" data-nav="plano"><svg class="icon"><use href="#i-plan"/></svg>Plano e alertas</a>
+    <a href="#noticias" data-nav="noticias"><svg class="icon"><use href="#i-news"/></svg>Notícias</a>
+    <a href="#historico" data-nav="historico"><svg class="icon"><use href="#i-history"/></svg>Histórico</a>
+    <a href="#config" data-nav="config"><svg class="icon"><use href="#i-settings"/></svg>Configurações</a>
+    <p class="side-foot">Apoio à decisão. Não executa ordens.</p>
+  </nav>
+  <div>
+    <div class="proto-bar">
+      <label for="scenario">Protótipo — cenário de exemplo (dados sintéticos):</label>
+      <select id="scenario">
+        <option value="fechamento">Fechamento oficial · MANTER</option>
+        <option value="atrasado">Pregão em andamento · cotação atrasada</option>
+        <option value="desatualizado">Cotação desatualizada · dados insuficientes</option>
+        <option value="indisponivel">Sem cotação · indisponível</option>
+        <option value="risco">Fechamento abaixo de R$ 12,40 · revisar risco</option>
+        <option value="compra">Recuperação confirmada · avaliar compra</option>
+        <option value="offline">Sem conexão · último dado salvo</option>
+        <option value="carregando">Carregando</option>
+        <option value="erro">Erro do servidor</option>
+      </select>
+    </div>
+    <header class="topbar">
+      <span class="brand">BBDC Monitor</span>
+      <span class="review-date" id="reviewDate"></span>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="refreshBtn" type="button" aria-label="Atualizar agora"><svg class="icon"><use href="#i-refresh"/></svg></button>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="tarja" id="tarja" role="status" hidden></div>
+      <p class="offline" id="offlineBanner" hidden><svg class="icon sm"><use href="#i-offline"/></svg><span id="offlineText"></span></p>
+
+      <!-- ================= INÍCIO ================= -->
+      <section class="view" id="view-inicio" aria-labelledby="h-inicio">
+        <h1 class="sr-only" id="h-inicio">Início</h1>
+        <div class="cols">
+          <div class="col-a">
+            <section class="leaf o-1" aria-labelledby="q-plano">
+              <h2 class="q" id="q-plano">O que o plano diz hoje?</h2>
+              <div class="verdict"><span class="label" id="verdictLabel"></span><span class="since" id="verdictBasis"></span></div>
+              <p class="answer" id="verdictText"></p>
+              <div class="actions">
+                <button class="btn primary" type="button" data-open="dlgMotivo">Entender motivo</button>
+                <a class="btn secondary" href="#plano">Ver o plano</a>
+              </div>
+            </section>
+            <section class="leaf o-2" aria-labelledby="q-comp">
+              <h2 class="q" id="q-comp">Composição da carteira</h2>
+              <ul class="rows" id="compRows"></ul>
+              <p class="note">Lucro não realizado é estimativa: só vira dinheiro se você vender. Custos, impostos e proventos ficam fora deste cálculo.</p>
+            </section>
+            <section class="leaf o-4" aria-labelledby="q-cen">
+              <h2 class="q" id="q-cen">E se o preço mudar?</h2>
+              <div class="table-scroll">
+                <table aria-describedby="cenNote">
+                  <thead><tr><th scope="col">Preço</th><th scope="col" class="num">Posição</th><th scope="col" class="num">Resultado</th><th scope="col">Plano</th></tr></thead>
+                  <tbody>
+                    <tr><td class="nw">R$ 11,50</td><td class="num nw">R$ 460,00</td><td class="num">− R$ 48,40 (−9,52%)</td><td>Revisar risco (nível 3)</td></tr>
+                    <tr><td class="nw">R$ 12,40</td><td class="num nw">R$ 496,00</td><td class="num">− R$ 12,40 (−2,44%)</td><td>Revisar risco (nível 1)</td></tr>
+                    <tr><td class="nw">R$ 12,71</td><td class="num nw">R$ 508,40</td><td class="num">R$ 0,00 (0,00%)</td><td>Seu custo</td></tr>
+                    <tr><td class="nw">R$ 13,40</td><td class="num nw">R$ 536,00</td><td class="num">+ R$ 27,60 (+5,43%)</td><td>Avaliar compra, se confirmado</td></tr>
+                    <tr><td class="nw">R$ 14,50</td><td class="num nw">R$ 580,00</td><td class="num">+ R$ 71,60 (+14,08%)</td><td>Avaliar venda parcial</td></tr>
+                    <tr><td class="nw">R$ 20,00</td><td class="num nw">R$ 800,00</td><td class="num">+ R$ 291,60 (+57,36%)</td><td>Cenário hipotético, sem garantia</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="note" id="cenNote">Cenários para 40 ações e custo de R$ 508,40. Não são previsões.</p>
+            </section>
+          </div>
+          <div class="col-b">
+            <section class="leaf o-3" aria-labelledby="q-proc">
+              <h2 class="q" id="q-proc">De onde vem este preço?</h2>
+              <div class="provenance" id="provLine"></div>
+              <div class="ruler-wrap" id="rulerHome"></div>
+              <div class="legend" aria-hidden="true">
+                <span><svg width="14" height="18"><line x1="7" y1="1" x2="7" y2="17" stroke="currentColor" stroke-width="2.5"/></svg>fechamento oficial</span>
+                <span><svg width="14" height="18"><line x1="7" y1="1" x2="7" y2="17" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3"/></svg>atrasado</span>
+                <span><svg width="14" height="18"><line x1="7" y1="9" x2="7" y2="17" stroke="currentColor" stroke-width="2.5"/></svg>desatualizado</span>
+              </div>
+              <div class="actions" style="margin-top: var(--space-4)"><button class="btn secondary" type="button" data-open="dlgTransp">Transparência da cotação</button></div>
+            </section>
+            <section class="leaf o-5" aria-labelledby="q-contra">
+              <h2 class="q" id="q-contra">Contraindicações</h2>
+              <ul class="contra" id="contraList"></ul>
+            </section>
+            <p class="disclaimer o-6">BBDC Monitor é apoio à decisão para uso pessoal. Não é recomendação profissional e não executa ordens. A decisão é sempre sua.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ATIVO ================= -->
+      <section class="view" id="view-ativo" aria-labelledby="h-ativo">
+        <h1 class="page" id="h-ativo">BBDC3 · Bradesco ON</h1>
+        <p class="lede" id="ativoLede"></p>
+        <div class="cols">
+          <div class="col-a">
+            <section class="leaf o-1" aria-labelledby="q-graf">
+              <h2 class="q" id="q-graf">Como o preço andou?</h2>
+              <div class="tabs" role="tablist" aria-label="Período">
+                <button role="tab" aria-selected="false" data-range="1D">1D</button>
+                <button role="tab" aria-selected="false" data-range="1S">1S</button>
+                <button role="tab" aria-selected="true" data-range="1M">1M</button>
+                <button role="tab" aria-selected="false" data-range="3M">3M</button>
+                <button role="tab" aria-selected="false" data-range="6M">6M</button>
+              </div>
+              <div id="chartBox"></div>
+              <p class="note" id="chartNote"></p>
+              <details>
+                <summary>Ver os valores em tabela</summary>
+                <div class="table-scroll"><table id="chartTable"><thead><tr><th scope="col">Data</th><th scope="col" class="num">Fechamento</th></tr></thead><tbody></tbody></table></div>
+              </details>
+            </section>
+          </div>
+          <div class="col-b">
+            <section class="leaf o-2" aria-labelledby="q-faixas">
+              <h2 class="q" id="q-faixas">Onde o preço está no plano?</h2>
+              <div class="ruler-wrap" id="rulerAtivo"></div>
+            </section>
+            <section class="leaf o-3" aria-labelledby="q-frac">
+              <h2 class="q" id="q-frac">E o fracionário BBDC3F?</h2>
+              <ul class="rows">
+                <li><span class="k">Fechamento oficial 06/11</span><span class="lead"></span><span class="v">R$ 13,04</span></li>
+                <li><span class="k">Negócios no dia</span><span class="lead"></span><span class="v">7.136</span></li>
+                <li><span class="k">Ações negociadas</span><span class="lead"></span><span class="v">127.784</span></li>
+              </ul>
+              <p class="note">É a mesma ação, negociada em lotes menores. O preço e a liquidez podem diferir do lote padrão (BBDC3 fechou a R$ 13,03). Sua posição é avaliada pelo BBDC3. Fonte: B3, arquivo oficial COTAHIST.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PLANO ================= -->
+      <section class="view" id="view-plano" aria-labelledby="h-plano">
+        <h1 class="page" id="h-plano">Plano e alertas</h1>
+        <p class="lede">Plano versão 1 · horizonte de 3 a 6 meses · revisão diária após o fechamento e semanal às sextas.</p>
+        <section class="leaf" aria-labelledby="q-poso">
+          <h2 class="q" id="q-poso">Quando o plano pede revisão?</h2>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Faixa</th><th scope="col">Condição</th><th scope="col">Rótulo</th><th scope="col">Avisos</th></tr></thead>
+              <tbody>
+                <tr><td>R$ 11,50</td><td>Fechamento ≤ 11,50</td><td>Revisar risco · nível 3</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 12,00</td><td>Fechamento ≤ 12,00</td><td>Revisar risco · nível 2</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 12,40</td><td>Fechamento &lt; 12,40</td><td>Revisar risco · nível 1</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 13,40</td><td>2 fechamentos oficiais ≥ 13,40 e volume ≥ média de 20 pregões</td><td>Avaliar compra (até 20 ações, mantendo R$ 200,00 em caixa)</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 14,00–14,50</td><td>Fechamento na faixa</td><td>Avaliar venda parcial</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 15,00–16,00</td><td>Fechamento na faixa</td><td>Reavaliar realização</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 17,00–18,00</td><td>Fechamento na faixa</td><td>Reavaliar realização</td><td><button class="btn secondary" type="button" data-toggle-mute>Silenciar</button></td></tr>
+                <tr><td>R$ 18,00–20,00</td><td>—</td><td>Cenário otimista hipotético (sem aviso)</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="actions" style="margin-top: var(--space-4)"><button class="btn primary" type="button" data-open="dlgEditar">Editar faixas</button></div>
+        </section>
+        <section class="leaf" aria-labelledby="q-hist">
+          <h2 class="q" id="q-hist">O que já aconteceu?</h2>
+          <ul class="ledger" id="alertHistory"></ul>
+        </section>
+      </section>
+
+      <!-- ================= NOTÍCIAS ================= -->
+      <section class="view" id="view-noticias" aria-labelledby="h-noticias">
+        <h1 class="page" id="h-noticias">Notícias</h1>
+        <p class="lede">Documentos oficiais do Bradesco na CVM (dados abertos, atualização semanal). Última importação: 08/11/2026 às 07h00.</p>
+        <section class="leaf" aria-labelledby="q-news">
+          <h2 class="q" id="q-news">O que a companhia comunicou?</h2>
+          <ul class="ledger">
+            <li><span class="what">Fato Relevante — Renovação do Programa de Recompra de Ações de própria emissão</span><span class="stamp">CVM</span><span class="meta">Entregue em 22/10/2026 · Relevância: recompra pode sinalizar visão da companhia sobre o preço; não é garantia. <a href="#noticias">Abrir documento oficial</a> · <button class="btn secondary" type="button" data-material>Marcar como material</button></span></li>
+            <li><span class="what">Comunicado ao Mercado — Bradesco 3T26: Apresentação de Resultados</span><span class="stamp">CVM</span><span class="meta">Entregue em 22/10/2026 · Relevância: resultados trimestrais (inadimplência e provisões entram na revisão). <a href="#noticias">Abrir documento oficial</a> · <button class="btn secondary" type="button" data-material>Marcar como material</button></span></li>
+            <li><span class="what">Fato Relevante — Homologação do Aumento de Capital pelo Banco Central do Brasil</span><span class="stamp">CVM</span><span class="meta">Entregue em 08/10/2026 · Relevância: eventos de capital podem alterar quantidade de ações. <a href="#noticias">Abrir documento oficial</a> · <button class="btn secondary" type="button" data-material>Marcar como material</button></span></li>
+            <li><span class="what">Fato Relevante — Pagamento de juros sobre o capital próprio intermediários</span><span class="stamp">CVM</span><span class="meta">Entregue em 30/09/2026 · Relevância: provento; fica fora do P&amp;L bruto. <a href="#noticias">Abrir documento oficial</a> · <button class="btn secondary" type="button" data-material>Marcar como material</button></span></li>
+          </ul>
+          <p class="note">Os links levam ao sistema oficial da CVM no app real. Títulos reais, extraídos dos dados abertos da CVM em 09/11/2026.</p>
+          <div class="actions" style="margin-top: var(--space-4)"><button class="btn secondary" type="button">Adicionar notícia manualmente</button></div>
+        </section>
+      </section>
+
+      <!-- ================= HISTÓRICO ================= -->
+      <section class="view" id="view-historico" aria-labelledby="h-historico">
+        <h1 class="page" id="h-historico">Histórico da carteira</h1>
+        <p class="lede">Nada é apagado: correções viram estorno carimbado, com motivo e data.</p>
+        <section class="leaf" aria-labelledby="q-ledger">
+          <h2 class="q" id="q-ledger">O que foi lançado?</h2>
+          <ul class="ledger">
+            <li><span class="what">Reconciliação de caixa · − R$ 5,04</span><span class="stamp pending">Motivo a identificar</span><span class="meta">09/11/2026 · Saldo passou de R$ 491,60 para R$ 486,56 após conferência na XP.</span></li>
+            <li><span class="what">Compra · 40 BBDC3 (fracionário BBDC3F) · R$ 508,40</span><span class="stamp">Lançado</span><span class="meta">Data da operação a informar · Custo médio R$ 12,71 · Lançamento manual.</span></li>
+            <li><span class="what">Orçamento de referência · R$ 1.000,00</span><span class="stamp">Lançado</span><span class="meta">Saldo não aplicado inicial: R$ 491,60.</span></li>
+          </ul>
+          <div class="actions" style="margin-top: var(--space-4)"><button class="btn primary" type="button" data-open="dlgLanc">Novo lançamento</button></div>
+        </section>
+      </section>
+
+      <!-- ================= CONFIGURAÇÕES ================= -->
+      <section class="view" id="view-config" aria-labelledby="h-config">
+        <h1 class="page" id="h-config">Configurações</h1>
+        <section class="leaf" aria-labelledby="q-install">
+          <h2 class="q" id="q-install">Como instalar no iPhone?</h2>
+          <ol class="contra"><li>Abra o app no Safari.</li><li>Toque em Compartilhar e depois em “Adicionar à Tela de Início”.</li><li>Abra pelo ícone e volte aqui para ativar os avisos.</li></ol>
+        </section>
+        <section class="leaf" aria-labelledby="q-avisos">
+          <h2 class="q" id="q-avisos">Avisos</h2>
+          <div class="setting"><div><label for="sw-push"><strong>Avisos no celular</strong></label><p>Só para revisões importantes do plano. A entrega e o horário dependem do sistema; o histórico no app é a referência.</p></div><input type="checkbox" class="switch" id="sw-push" role="switch"></div>
+          <div class="setting"><div><label for="sw-det"><strong>Mostrar valores na tela bloqueada</strong></label><p>Desligado: o aviso diz apenas “há uma revisão para você”.</p></div><input type="checkbox" class="switch" id="sw-det" role="switch"></div>
+          <div class="setting"><div><label for="sw-som"><strong>Som com o app aberto</strong></label><p>Toca só com o app na tela. Com o app fechado, vale o som padrão do sistema.</p></div><input type="checkbox" class="switch" id="sw-som" role="switch"></div>
+          <div class="setting"><div><strong>Horário silencioso</strong><p>Das 21h às 8h, nenhum aviso.</p></div><span>21h–8h</span></div>
+          <div class="actions" style="margin-top: var(--space-3)"><button class="btn secondary" type="button" id="testPush">Enviar aviso de teste</button></div>
+        </section>
+        <section class="leaf" aria-labelledby="q-tema">
+          <h2 class="q" id="q-tema">Aparência</h2>
+          <fieldset><legend class="sr-only">Tema</legend>
+            <div class="radio-row">
+              <label><input type="radio" name="theme" value="dark" checked> Escuro</label>
+              <label><input type="radio" name="theme" value="light"> Claro</label>
+              <label><input type="radio" name="theme" value="system"> Seguir o sistema</label>
+            </div>
+          </fieldset>
+        </section>
+        <section class="leaf" aria-labelledby="q-dados">
+          <h2 class="q" id="q-dados">Seus dados</h2>
+          <p class="lede">Ficam só no seu servidor. Nenhuma senha ou dado de corretora é pedido.</p>
+          <div class="actions" style="margin-top: var(--space-3)"><button class="btn secondary" type="button">Exportar tudo (JSON)</button></div>
+          <div class="danger-zone">
+            <p class="note">Apagar remove posição, histórico, plano e avisos. Não pode ser desfeito.</p>
+            <button class="btn danger" type="button">Apagar todos os dados…</button>
+          </div>
+        </section>
+      </section>
+    </main>
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <a href="#inicio" data-nav="inicio"><svg class="icon"><use href="#i-home"/></svg>Início</a>
+      <a href="#ativo" data-nav="ativo"><svg class="icon"><use href="#i-chart"/></svg>Ativo</a>
+      <a href="#plano" data-nav="plano"><svg class="icon"><use href="#i-plan"/></svg>Plano</a>
+      <a href="#noticias" data-nav="noticias"><svg class="icon"><use href="#i-news"/></svg>Notícias</a>
+      <a href="#mais" data-nav="mais" id="navMais"><svg class="icon"><use href="#i-more"/></svg>Mais</a>
+    </nav>
+  </div>
+</div>
+
+<dialog id="dlgMotivo" aria-labelledby="dm-t">
+  <div class="dlg-head"><h2 id="dm-t">Entender motivo</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body" id="motivoBody"></div>
+</dialog>
+<dialog id="dlgTransp" aria-labelledby="dt-t">
+  <div class="dlg-head"><h2 id="dt-t">Transparência da cotação</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body"><table id="transpTable"><tbody></tbody></table>
+    <section class="leaf"><h3 class="q">Por que difere da XP?</h3><p class="note" style="color:var(--ink-2)">A XP usa outra fonte e outra frequência, e não mostra o horário do negócio na Carteira. Ela também calcula o “resultado do dia” sobre o valor aplicado; aqui usamos o valor no fechamento anterior.</p></section>
+  </div>
+</dialog>
+<dialog id="dlgEditar" aria-labelledby="de-t">
+  <div class="dlg-head"><h2 id="de-t">Confirmar alteração do plano</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <p>Exemplo de alteração: <strong>Revisar risco · nível 1</strong> de <s>R$ 12,40</s> para <strong>R$ 12,30</strong>.</p>
+    <p class="note">Cria a versão 2 do plano. Alertas antigos continuam ligados à versão 1.</p>
+    <label for="motivoEd"><strong>Motivo (obrigatório)</strong></label>
+    <input id="motivoEd" type="text" style="width:100%;min-height:44px;margin:6px 0 16px;padding:0 10px;background:var(--ground);border:1px solid var(--rule-strong);border-radius:var(--radius-sm)">
+    <div class="actions"><button class="btn primary" type="button" data-close>Confirmar nova versão</button><button class="btn secondary" type="button" data-close>Cancelar</button></div>
+  </div>
+</dialog>
+<dialog id="dlgLanc" aria-labelledby="dl-t">
+  <div class="dlg-head"><h2 id="dl-t">Novo lançamento</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <p class="note" style="color:var(--ink-2)">Registre aqui o que você já fez na XP. O app nunca envia ordens.</p>
+    <fieldset><legend><strong>Tipo</strong></legend><div class="radio-row"><label><input type="radio" name="tipo" checked> Compra</label><label><input type="radio" name="tipo"> Venda</label><label><input type="radio" name="tipo"> Provento</label><label><input type="radio" name="tipo"> Ajuste de caixa</label></div></fieldset>
+    <p class="note">Antes de salvar, o app mostra como ficam quantidade, custo médio e caixa, e pede confirmação.</p>
+    <div class="actions"><button class="btn primary" type="button" data-close>Revisar e confirmar</button><button class="btn secondary" type="button" data-close>Cancelar</button></div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const COST = 508.40, QTY = 40, CASH = 486.56;
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+const sbrl = v => (v > 0 ? '+ ' : v < 0 ? '− ' : '') + brl(Math.abs(v));
+const S = {
+  fechamento: { date: 'sex, 06/11/2026 · 21h30', price: 13.03, prev: 12.69, prevNote: 'fechamento anterior via provedor (não oficial)', q: 'ULTIMO_FECHAMENTO', ql: 'Fechamento oficial', form: 'solid',
+    src: 'B3 · arquivo oficial COTAHIST', plan: 'gratuito, oficial', mts: '06/11/2026 18h00 (fechamento)', rcv: '06/11/2026 21h05', delay: 'fim de dia', label: 'Manter', tarja: null,
+    text: 'Nenhuma condição do plano pede ação. O fechamento de R$ 13,03 está entre o seu custo (R$ 12,71) e a faixa de avaliação de compra (R$ 13,40).', basis: 'com base no fechamento de 06/11',
+    rule: 'Nenhuma faixa atingida (padrão: manter).', conf: 'Média: fechamento oficial da B3.', lim: ['O plano olha o fechamento do dia, não o sobe e desce de cada minuto.'], act: 'Nada a fazer. Próxima revisão: segunda, 09/11, após o fechamento.' },
+  atrasado: { date: 'seg, 09/11/2026 · 11h25', price: 13.28, prev: 13.03, prevNote: 'fechamento oficial de 06/11', q: 'ATRASADO', ql: 'Atrasado · há 30 min', form: 'dashed',
+    src: 'brapi · plano gratuito', plan: 'atraso declarado de ~30 min', mts: '09/11/2026 10h55', rcv: '09/11/2026 11h00', delay: '30 min (normal para esta fonte)', label: 'Manter', tarja: null,
+    text: 'Pregão em andamento. O plano só é reavaliado após o fechamento; até lá, o preço abaixo é informativo e tem cerca de 30 minutos.', basis: 'decisão pelo fechamento de 06/11',
+    rule: 'Avaliação intradiária não gera recomendação de compra ou venda.', conf: 'Informativa: dado atrasado ~30 min.', lim: ['Preço com cerca de 30 minutos de atraso.', 'A XP pode mostrar outro valor agora.'], act: 'Aguarde o fechamento das 18h.' },
+  desatualizado: { date: 'seg, 09/11/2026 · 11h25', price: 13.30, prev: 13.03, prevNote: 'fechamento oficial de 06/11', q: 'DESATUALIZADO', ql: 'Desatualizado · há 1h20', form: 'half',
+    src: 'brapi · plano gratuito (último dado salvo)', plan: 'atraso declarado de ~30 min', mts: '09/11/2026 10h05', rcv: '09/11/2026 10h10', delay: '1h20 — acima do esperado', label: 'Dados insuficientes', tarja: { cls: 'preta', t: 'Dados insuficientes', s: 'A fonte não responde desde 10h10. O plano não será avaliado com dado velho.' },
+    text: 'A cotação está mais velha do que o esperado para esta fonte. O app mostra o último valor salvo, mas não sugere nenhuma revisão com ele.', basis: 'fonte sem resposta desde 10h10',
+    rule: 'Gate de dados: cotação desatualizada bloqueia avaliações.', conf: 'Baixa.', lim: ['Último preço válido tem 1h20.', 'Tentaremos de novo a cada 15 min.'], act: 'Nada a fazer pelo app. Se quiser, confira o preço na sua corretora.' },
+  indisponivel: { date: 'seg, 09/11/2026 · 11h25', price: null, prev: 13.03, q: 'INDISPONIVEL', ql: 'Indisponível', form: 'none',
+    src: 'nenhuma fonte respondeu', plan: '—', mts: 'NÃO INFORMADO', rcv: '—', delay: 'NÃO INFORMADO', label: 'Dados insuficientes', tarja: { cls: 'preta', t: 'Dados insuficientes', s: 'Sem cotação válida. Nenhum preço é estimado ou inventado.' },
+    text: 'Não há cotação válida agora. Por isso o valor da posição e o resultado não são mostrados.', basis: 'sem cotação válida',
+    rule: 'Gate de dados: sem preço com horário, nada é avaliado.', conf: '—', lim: ['Valores de posição ocultos por falta de preço.'], act: 'Nada a fazer pelo app.' },
+  risco: { date: 'qua, 18/11/2026 · 19h40', price: 12.35, prev: 12.52, prevNote: 'fechamento oficial de 17/11 (exemplo)', q: 'ULTIMO_FECHAMENTO', ql: 'Fechamento oficial', form: 'solid',
+    src: 'B3 · arquivo oficial COTAHIST', plan: 'gratuito, oficial', mts: '18/11/2026 18h00 (fechamento)', rcv: '18/11/2026 21h05', delay: 'fim de dia', label: 'Revisar risco', tarja: { cls: 'vermelha', t: 'Revisar risco · nível 1', s: 'Fechamento de R$ 12,35, abaixo de R$ 12,40. Revise notícias e fundamentos antes de decidir.' },
+    text: 'O fechamento ficou abaixo do limite de atenção do seu plano. Isso não é ordem de venda e vender não garante proteção. É um convite a revisar.', basis: 'fechamento de 18/11 (exemplo)',
+    rule: 'Revisar risco · nível 1 (fechamento < R$ 12,40), plano versão 1.', conf: 'Média: fechamento oficial; volume dentro da média.', lim: ['Um único fechamento abaixo do limite.', 'Não considera notícias da semana (CVM atualiza semanalmente).'], act: 'Leia as notícias recentes. Decida com calma; o próximo nível de atenção é R$ 12,00.' },
+  compra: { date: 'ter, 24/11/2026 · 19h40', price: 13.45, prev: 13.42, prevNote: 'fechamento oficial de 23/11 (exemplo)', q: 'ULTIMO_FECHAMENTO', ql: 'Fechamento oficial', form: 'solid',
+    src: 'B3 · arquivo oficial COTAHIST', plan: 'gratuito, oficial', mts: '24/11/2026 18h00 (fechamento)', rcv: '24/11/2026 21h05', delay: 'fim de dia', label: 'Avaliar compra', tarja: { cls: 'ambar', t: 'Avaliar compra', s: 'Dois fechamentos acima de R$ 13,40 (13,42 e 13,45) com volume 1,3× a média.' },
+    text: 'A recuperação definida no seu plano foi confirmada. Se fizer sentido para você, o plano permite avaliar até 20 ações a mais, mantendo pelo menos R$ 200,00 em caixa.', basis: 'fechamentos de 23 e 24/11 (exemplo)',
+    rule: 'Avaliar compra (2 fechamentos ≥ R$ 13,40 + volume), plano versão 1.', conf: 'Média.', lim: ['20 × R$ 13,45 = R$ 269,00; sobrariam R$ 217,56 em caixa (acima do mínimo de R$ 200,00).'], act: 'Se decidir comprar, faça isso na sua corretora e depois registre aqui em Histórico.' },
+  offline: null
+};
+S.carregando = { loading: true };
+S.erro = Object.assign({}, S.indisponivel, { label: 'Sem resposta', tarja: null, basis: 'erro do servidor (HTTP 503)',
+  text: 'O servidor do BBDC Monitor não respondeu. Nada foi alterado na sua carteira. Tente de novo em instantes.',
+  offline: 'Erro do servidor (HTTP 503). Código para suporte: 7f3a-91c2. Use o botão de atualizar para tentar de novo.' });
+S.offline = Object.assign({}, S.fechamento, { date: 'sáb, 07/11/2026 · 09h10', offline: 'Sem conexão. Mostrando o último dado salvo, de 06/11/2026 às 21h05.' });
+
+const $ = id => document.getElementById(id);
+function rows(s) {
+  const out = [];
+  if (s.price == null) {
+    out.push(['Posição estimada', '40 BBDC3 × —', '—']);
+  } else {
+    const v = QTY * s.price, pnl = v - COST;
+    const day = QTY * (s.price - s.prev), dayPct = day / (QTY * s.prev) * 100;
+    out.push(['Posição estimada', `40 BBDC3 × ${brl(s.price)}`, brl(v)]);
+    out.push(['Lucro não realizado', 'desde a compra', delta(pnl, `${sbrl(pnl)} (${pct(pnl / COST * 100)})`)]);
+    out.push(['Resultado do dia', `sobre o ${s.prevNote}`, delta(day, `${sbrl(day)} (${pct(dayPct)})`)]);
+  }
+  out.push(['Custo real', '40 × R$ 12,71', brl(COST)]);
+  out.push(['Em caixa', 'reconciliado em 09/11', brl(CASH)]);
+  return out.map(([k, small, v], i) => `<li${i === 0 ? ' class="total"' : ''}><span class="k">${k}<small>${small}</small></span><span class="lead"></span><span class="v">${v}</span></li>`).join('');
+}
+function delta(v, txt) {
+  if (v === 0) return txt;
+  const up = v > 0, stale = S[$('scenario').value].q === 'DESATUALIZADO';
+  return `<span class="delta ${up ? 'up' : 'down'}${stale ? ' stale' : ''}"><svg class="icon sm" aria-hidden="true"><use href="#i-${up ? 'up' : 'down'}"/></svg><span class="sr-only">${up ? 'alta' : 'queda'}</span>${txt}</span>`;
+}
+function ruler(s, el) {
+  const W = Math.max(280, Math.round(el.clientWidth || 360)), narrow = W < 460;
+  const min = 11.3, max = 14.7, H = 112, x = p => 20 + (p - min) / (max - min) * (W - 40);
+  const bands = narrow ? [[11.3, 12.4, 'risco'], [14.0, 14.5, 'venda']] : [[11.3, 12.4, 'risco'], [12.6, 12.9, 'entrada'], [14.0, 14.5, 'venda parcial']];
+  const ticks = narrow ? [[11.5, '11,50'], [12.4, '12,40'], [12.71, 'custo'], [13.4, '13,40'], [14.5, '14,50']]
+    : [[11.5, '11,50'], [12.0, '12,00'], [12.4, '12,40'], [12.71, 'custo 12,71'], [13.4, '13,40'], [14.0, '14,00'], [14.5, '14,50']];
+  let g = `<line x1="16" x2="${W - 16}" y1="60" y2="60" stroke="var(--rule-strong)" stroke-width="1"/>`;
+  bands.forEach(([a, b, l]) => { if (b > a) g += `<rect x="${x(a)}" y="52" width="${x(b) - x(a)}" height="16" fill="var(--sheet-2)" stroke="var(--rule)"/><text class="band-label" x="${(x(a) + x(b)) / 2}" y="86" text-anchor="middle">${l}</text>`; });
+  ticks.forEach(([p, l], i) => { g += `<line x1="${x(p)}" x2="${x(p)}" y1="48" y2="72" stroke="var(--ink-3)" stroke-width="1"/><text x="${x(p)}" y="${i % 2 ? 106 : 40}" text-anchor="middle">${l}</text>`; });
+  let aria = 'Régua do plano de R$ 11,30 a R$ 14,70. ';
+  if (s.price != null) {
+    const px = x(s.price);
+    const dash = s.form === 'dashed' ? ' stroke-dasharray="5 4"' : '';
+    const y1 = s.form === 'half' ? 44 : 22;
+    g += `<line x1="${px}" x2="${px}" y1="${y1}" y2="76" stroke="var(--ink)" stroke-width="3"${dash}/>`;
+    g += `<text class="now-label" x="${px}" y="16" text-anchor="middle">${brl(s.price)}</text>`;
+    aria += `Preço ${brl(s.price)}, qualidade ${s.ql}.`;
+  } else {
+    g += `<text class="now-label" x="${W / 2}" y="16" text-anchor="middle">sem preço válido</text>`;
+    aria += 'Sem preço válido.';
+  }
+  return `<svg class="ruler" viewBox="0 0 ${W} ${H}" role="img" aria-label="${aria}">${g}</svg>`;
+}
+const sk = w => `<span class="sk" style="width:${w}"></span>`;
+function renderLoading() {
+  $('reviewDate').textContent = 'Carregando…';
+  $('tarja').hidden = true; $('offlineBanner').hidden = true;
+  $('verdictLabel').innerHTML = sk('6ch'); $('verdictBasis').textContent = '';
+  $('verdictText').innerHTML = sk('100%') + '<br>' + sk('70%');
+  $('compRows').innerHTML = ['Posição estimada', 'Lucro não realizado', 'Resultado do dia', 'Custo real', 'Em caixa'].map(k => `<li><span class="k">${k}</span><span class="lead"></span><span class="v">${sk('9ch')}</span></li>`).join('');
+  $('provLine').innerHTML = sk('22ch');
+  ['rulerHome', 'rulerAtivo'].forEach(id => $(id).innerHTML = `<div class="sk" style="width:100%;height:96px"></div>`);
+  $('contraList').innerHTML = `<li>${sk('30ch')}</li>`;
+  $('main').setAttribute('aria-busy', 'true');
+  document.querySelector('[data-open="dlgMotivo"]').disabled = true;
+}
+function render() {
+  const key = $('scenario').value, s = S[key];
+  $('main').removeAttribute('aria-busy');
+  document.querySelector('[data-open="dlgMotivo"]').disabled = false;
+  if (s.loading) return renderLoading();
+  $('reviewDate').textContent = 'Revisão · ' + s.date;
+  const t = $('tarja');
+  if (s.tarja) { t.className = 'tarja ' + s.tarja.cls; t.innerHTML = `<div>${s.tarja.t}<small>${s.tarja.s}</small></div>`; t.hidden = false; } else { t.hidden = true; }
+  $('offlineBanner').hidden = !s.offline; if (s.offline) $('offlineText').textContent = s.offline;
+  $('verdictLabel').textContent = s.label;
+  $('verdictBasis').textContent = s.basis;
+  $('verdictText').textContent = s.text;
+  $('compRows').innerHTML = rows(s);
+  $('provLine').innerHTML = `<span><b>${s.src}</b></span><span>Negócio: ${s.mts}</span><span class="quality">${s.ql}</span>`;
+  drawRulers();
+  $('ativoLede').textContent = s.price != null ? `${brl(s.price)} · ${s.ql} · ${s.src}` : 'Sem cotação válida no momento.';
+  const contra = ['Concentração: 100% do valor investido está em um único ativo.', ...s.lim];
+  $('contraList').innerHTML = contra.map(c => `<li>${c}</li>`).join('');
+  $('motivoBody').innerHTML = [
+    ['Qual regra foi avaliada?', s.rule], ['Com qual preço?', s.price != null ? `${brl(s.price)} · ${s.src} · negócio ${s.mts}` : 'Nenhum preço válido.'],
+    ['Quão confiável é?', s.conf], ['Quais as limitações?', s.lim.join(' ')], ['O que você pode fazer?', s.act]
+  ].map(([q, a]) => `<section class="leaf"><h3 class="q">${q}</h3><p style="margin:0">${a}</p></section>`).join('') + '<p class="note">Rótulo de triagem, não ordem de negociação.</p>';
+  $('transpTable').querySelector('tbody').innerHTML = [
+    ['Fonte', s.src], ['Plano da fonte', s.plan], ['Ativo', 'BBDC3 · lote padrão (B3)'], ['Tipo de preço', s.price != null ? 'Último negócio' : '—'],
+    ['Horário do negócio', s.mts], ['Horário da coleta', s.rcv], ['Atualização da tela', s.date.split('· ')[1] || '—'], ['Atraso estimado', s.delay], ['Qualidade', s.ql], ['Tempo real verificado', 'Não']
+  ].map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
+  history(key);
+}
+function drawRulers() {
+  const s = S[$('scenario').value];
+  if (s.loading) return;
+  ['rulerHome', 'rulerAtivo'].forEach(id => { const el = $(id); if (el.offsetParent !== null) el.innerHTML = ruler(s, el); });
+}
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawRulers, 120); });
+function history(key) {
+  const items = [];
+  if (key === 'risco') items.push(['Revisar risco · nível 1 · fechamento R$ 12,35', '18/11/2026 · plano v1 · aviso enviado às 19h35', 'Novo']);
+  if (key === 'compra') items.push(['Avaliar compra · fechamentos R$ 13,42 e R$ 13,45', '24/11/2026 · plano v1 · aviso enviado às 19h35', 'Novo']);
+  items.push(['Nenhuma revisão disparada desde a criação do plano', '09/11/2026 · plano v1', 'Registro']);
+  $('alertHistory').innerHTML = items.map(([w, m, st]) => `<li><span class="what">${w}</span><span class="stamp${st === 'Novo' ? ' pending' : ''}">${st}</span><span class="meta">${m}</span></li>`).join('');
+}
+const closes = [12.62,12.70,12.66,12.74,12.81,12.77,12.69,12.73,12.80,12.88,12.84,12.79,12.86,12.93,12.90,12.85,12.91,12.97,12.94,12.69,13.03];
+const days = ['09/10','10/10','13/10','14/10','15/10','16/10','17/10','20/10','21/10','22/10','23/10','24/10','27/10','28/10','29/10','30/10','31/10','03/11','04/11','05/11','06/11'];
+function chart(range) {
+  const box = $('chartBox'), tb = $('chartTable').querySelector('tbody');
+  if (range === '1D') { box.innerHTML = '<p class="lede" style="padding:24px 0">Intraday indisponível no plano gratuito da fonte. Nada é interpolado.</p>'; $('chartNote').textContent = ''; tb.innerHTML = ''; return; }
+  const W = 600, H = 220, lo = 12.3, hi = 13.6, n = closes.length;
+  const x = i => 40 + i * (W - 56) / (n - 1), y = p => 12 + (hi - p) / (hi - lo) * (H - 40);
+  let g = '';
+  [[12.4, 'risco 12,40'], [12.71, 'custo 12,71'], [13.4, 'compra? 13,40']].forEach(([p, l]) => { g += `<line x1="40" x2="${W - 16}" y1="${y(p)}" y2="${y(p)}" stroke="var(--rule-strong)" stroke-dasharray="4 4"/><text x="${W - 16}" y="${y(p) - 4}" text-anchor="end">${l}</text>`; });
+  g += `<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${closes.map((c, i) => x(i) + ',' + y(c)).join(' ')}"/>`;
+  g += `<circle cx="${x(n - 1)}" cy="${y(closes[n - 1])}" r="4" fill="var(--ink)"/>`;
+  g += `<text x="40" y="${H - 6}">${days[0]}</text><text x="${W - 16}" y="${H - 6}" text-anchor="end">${days[n - 1]}</text>`;
+  box.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fechamentos diários de ${days[0]} a ${days[n - 1]}, de R$ 12,62 a R$ 13,03. Série ilustrativa.">${g}</svg>`;
+  $('chartNote').textContent = range === '1M' ? 'Série ilustrativa (sintética), exceto o fechamento oficial de 06/11 (R$ 13,03). Fonte no app real: B3 COTAHIST.' : `Período ${range}: no protótipo, mesma série ilustrativa.`;
+  tb.innerHTML = closes.map((c, i) => `<tr><td>${days[i]}</td><td class="num">${brl(c)}</td></tr>`).join('');
+}
+function route() {
+  let h = (location.hash || '#inicio').slice(1);
+  if (h === 'mais') h = 'historico';
+  if (!document.getElementById('view-' + h)) h = 'inicio';
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + h));
+  drawRulers();
+  document.querySelectorAll('[data-nav]').forEach(a => {
+    const on = a.dataset.nav === h || (a.dataset.nav === 'mais' && (h === 'historico' || h === 'config'));
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 4200); }
+function setTheme(v) {
+  const dark = v === 'dark' || (v === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) $(o.dataset.open).showModal();
+  const c = e.target.closest('[data-close]'); if (c) c.closest('dialog').close();
+  const m = e.target.closest('[data-toggle-mute]'); if (m) { const on = m.textContent === 'Silenciar'; m.textContent = on ? 'Reativar' : 'Silenciar'; toast(on ? 'Avisos desta faixa silenciados. A faixa continua no plano e no histórico.' : 'Avisos desta faixa reativados.'); }
+  const mat = e.target.closest('[data-material]'); if (mat) toast('Marcada como material. Uma revisão extraordinária foi registrada no plano.');
+  const tab = e.target.closest('[role="tab"]'); if (tab) { document.querySelectorAll('[role="tab"]').forEach(b => b.setAttribute('aria-selected', b === tab)); chart(tab.dataset.range); }
+});
+$('navMais').addEventListener('click', e => { if (location.hash === '#historico') { e.preventDefault(); location.hash = '#config'; } });
+$('refreshBtn').addEventListener('click', () => {
+  const key = $('scenario').value, s = S[key];
+  if (s.loading) return toast('Carregando sua carteira…');
+  if (key === 'erro') return toast('Tentamos de novo: o servidor ainda não respondeu. Nada foi alterado.');
+  if (s.offline) return toast('Sem conexão. Tentaremos de novo quando a rede voltar.');
+  if (s.q === 'ULTIMO_FECHAMENTO') return toast('Mercado fechado. O último preço é o fechamento oficial; não há negócio novo.');
+  if (s.price == null) return toast('A fonte continua sem responder. Nenhum preço é estimado.');
+  toast(`A fonte ainda não publicou preço novo. Último negócio às ${s.mts.split(' ')[1]}.`);
+});
+$('testPush').addEventListener('click', () => toast('No app real, um aviso de teste chega em segundos, se o sistema permitir.'));
+document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', () => setTheme(r.value)));
+$('scenario').addEventListener('change', render);
+window.addEventListener('hashchange', route);
+const qs = new URLSearchParams(location.search);
+if (qs.get('s') && S[qs.get('s')]) $('scenario').value = qs.get('s');
+if (qs.get('theme')) { setTheme(qs.get('theme')); const r = document.querySelector(`input[name="theme"][value="${qs.get('theme')}"]`); if (r) r.checked = true; }
+render(); chart('1M'); route();
+if (qs.get('open') && $(qs.get('open')) && $(qs.get('open')).showModal) $(qs.get('open')).showModal();
+if (qs.get('measure')) setTimeout(() => { const m = `vw=${innerWidth};sw=${document.documentElement.scrollWidth}`; document.body.dataset.measure = m; if (parent !== window) parent.postMessage(m, '*'); }, 300);
+</script>
+</body>
+</html>

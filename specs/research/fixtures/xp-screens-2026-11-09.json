@@ -54,6 +54,26 @@
       "source": "relato do investidor; print nao anexado nesta sessao"
     }
   ],
+  "observationsRound2": {
+    "capturedAtLocal": "2026-11-09T13:03:00-03:00",
+    "investimentosScreen": { "displayedUpdatedAt": "2026-11-09T12:17:00-03:00", "totalInvestedPlusAccount": "1019.64", "cashAccount": "486.56" },
+    "bolsaList": [
+      { "symbol": "BBDC3F", "price": "13.31", "changePercentDisplayed": "2.15", "impliedBase": "13.03" },
+      { "symbol": "BBDC3", "price": "13.30", "changePercentDisplayed": "2.07", "impliedBase": "13.03" }
+    ],
+    "carteiraSequence": [
+      { "step": 1, "price": "13.29", "marketValue": "531.60", "grossPnl": "23.20", "grossPnlPercentDisplayed": "4.56", "dayResult": "10.40", "dayResultPercentDisplayed": "2.05" },
+      { "step": 2, "event": "PULL_TO_REFRESH_SPINNER", "price": "13.29" },
+      { "step": 3, "price": "13.27", "marketValue": "530.80", "grossPnl": "22.40", "grossPnlPercentDisplayed": "4.41", "dayResult": "9.60", "dayResultPercentDisplayed": "1.89" },
+      { "step": 4, "price": "13.29", "marketValue": "531.60", "grossPnl": "23.20", "grossPnlPercentDisplayed": "4.56", "dayResult": "10.40", "dayResultPercentDisplayed": "2.05" }
+    ],
+    "expectedDerivations": {
+      "dayPercentOnInvestedBaseAt13_29": "2.05",
+      "dayPercentOnPreviousCloseValueBaseAt13_29": "2.00",
+      "dayPercentOnInvestedBaseAt13_27": "1.89",
+      "dayPercentOnPreviousCloseValueBaseAt13_27": "1.84"
+    }
+  },
   "referenceUnofficial": {
     "_comment": "brapi pagina EOD, acesso 2026-11-09. Nao oficial; validar com B3 COTAHIST (ticket R-01).",
     "tradingDate": "2026-11-06",

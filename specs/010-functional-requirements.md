@@ -19,6 +19,7 @@ Prioridade: **P0** (MVP bloqueante), **P1** (MVP), **P2** (pós-MVP). Critérios
 | RF-13 | **Reconciliação de saldo e orçamento** manual. | P1 | CA: alterar saldo exige motivo; histórico preservado. |
 | RF-14 | **Autenticação single-user** antes de qualquer exposição fora do localhost. | P0 (antes de deploy) | CA: rotas `/api/v1/*` exceto `health` exigem sessão; rate limit no login. |
 | RF-15 | **Experimento de observação manual** (registro de preços vistos na XP + snapshot do PWA no mesmo instante). | P2 | CA: nenhum campo pede credencial XP; exporta CSV conforme template. |
+| RF-17 | **Atualizar agora** (botão e, no PWA, gesto de puxar para baixo): rebusca a API; o servidor só consulta o provedor se o último snapshot for mais velho que a cadência da fonte (limite: 1 consulta/5 min). | P1 | CA: sem dado novo ⇒ mensagem “A fonte ainda não publicou preço novo — último negócio às HH:mm (há X min)”; nunca anima o número como se tivesse mudado; respeita cota (RNF-11). |
 | RF-16 | **Offline:** shell + último snapshot claramente datado como “offline — dado de dd/MM/yyyy HH:mm”. | P1 | CA: E2E offline exibe banner e não mostra “ao vivo”. |
 
 Não haverá: endpoint de ordens, campo de credencial XP, scraping, sincronização não oficial.

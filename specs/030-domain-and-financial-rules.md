@@ -6,7 +6,7 @@
 
 **DR-01 — Dinheiro.** `Decimal` (decimal.js, precisão 20). Preço interno até 4 casas; totais com 2 casas. Exibição HALF_UP com 2 casas. Proibido `number` para valores contábeis no domínio.
 
-**DR-02 — Fonte de verdade da posição.** A posição deriva do **livro de transações**. Seed inicial: `BUY 40 BBDC3 (market=FRACIONARIO, ticker de execução BBDC3F) total R$ 508,40, data informada pelo usuário`. Caixa: `cash_ledger` com orçamento R$ 1.000,00 e saldo não aplicado de referência R$ 491,60 (reconciliável). O preço médio R$ 12,65 da XP **não** entra em nenhum cálculo.
+**DR-02 — Fonte de verdade da posição.** A posição deriva do **livro de transações**. Seed inicial: `BUY 40 BBDC3 (market=FRACIONARIO, ticker de execução BBDC3F) total R$ 508,40, data informada pelo usuário`. Caixa: `cash_ledger` com orçamento R$ 1.000,00 e saldo não aplicado de referência R$ 491,60 (reconciliável). O preço médio R$ 12,65 da XP **não** entra em nenhum cálculo. **Reconciliação aprovada em 09/11/2026:** lançamento `CASH_RECONCILIATION −R$ 5,04` com motivo “diferença observada na XP em 09/11/2026 — a identificar” ⇒ saldo não aplicado atual **R$ 486,56**. O seed mantém R$ 491,60 como saldo inicial (critério final 2 do briefing) e o histórico mostra a reconciliação.
 
 **DR-03 — P&L bruto não realizado.** `grossPnl = quantity × latestEligiblePrice − actualTotalCost`; `grossPnlPct = grossPnl ÷ actualTotalCost × 100`. Custo zero ⇒ % indefinido (exibir “—”).
 
