@@ -15,12 +15,12 @@ case "${1:?use shot|measure}" in
     out="${2:?arquivo}"; w="${3:?largura}"; h="${4:?altura}"; url="${5:?url}"
     tmp="$(mktemp --suffix=.png)"
     "$CHROME" --headless=new --disable-gpu --no-first-run --hide-scrollbars --allow-file-access-from-files \
-      --user-data-dir="$PROFILE" --virtual-time-budget=4000 --window-size=$((w > 500 ? w : 500)),"$h" \
+      --user-data-dir="$PROFILE" --virtual-time-budget="${VTB:-4000}" --window-size=$((w > 500 ? w : 500)),"$h" \
       --screenshot="$(cygpath -w "$tmp")" "$HARNESS?w=$w&h=$h&src=$(enc "$url")" >/dev/null 2>&1
     ffmpeg -loglevel error -y -i "$tmp" -vf "crop=$w:$h:0:0" "$out" && rm -f "$tmp" && echo "ok $out" ;;
   measure)
     w="${2:?largura}"; url="${3:?url}"
     "$CHROME" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files --user-data-dir="$PROFILE" \
-      --virtual-time-budget=4000 --window-size=$((w > 500 ? w : 500)),900 --dump-dom "$HARNESS?w=$w&src=$(enc "$url")" 2>/dev/null \
+      --virtual-time-budget="${VTB:-4000}" --window-size=$((w > 500 ? w : 500)),900 --dump-dom "$HARNESS?w=$w&src=$(enc "$url")" 2>/dev/null \
       | grep -o 'data-measure="[^"]*"' || echo "SEM MEDIDA (página não respondeu)" ;;
 esac

@@ -52,7 +52,9 @@ function HealthDetails({ result }: { result: { httpStatus: number; body: HealthR
         <li>
           <span className="k">Último sinal do worker</span>
           <span className="lead" />
-          <span className="v">{formatDate(body.checks.worker.lastHeartbeatAt)}</span>
+          <span className="v">
+            {db.status === "down" ? "não verificável (banco fora)" : formatDate(body.checks.worker.lastHeartbeatAt)}
+          </span>
         </li>
         <li>
           <span className="k">Verificado em</span>

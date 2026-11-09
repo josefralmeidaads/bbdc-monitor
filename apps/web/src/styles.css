@@ -20,7 +20,7 @@ body { margin: 0; background: var(--ground); color: var(--ink); line-height: 1.5
 .brand { font-size: 15px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 8px; }
 .leaf { padding: 24px 0; border-bottom: 1px solid var(--rule); }
 .q { margin: 0 0 12px; font-size: 18px; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase; }
-.verdict { margin: 0 0 12px; font-size: 48px; font-weight: 800; line-height: 1; text-transform: uppercase; }
+.verdict { margin: 0 0 12px; font-size: clamp(32px, 9vw, 48px); font-weight: 800; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
 .answer { font-size: 17px; margin: 0; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; }

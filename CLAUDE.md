@@ -40,9 +40,9 @@ docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
 ## Comandos (Windows, Node 22.13, pnpm 9.12.0)
-Validados em 09/11/2026: `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test`, teste de integração “banco inacessível”.
-Ainda **não validados** (Docker sem virtualização): `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` completo, `pnpm dev`. Ordem e detalhes em `README.md` e no handoff de retomada. Planejados: `db:seed`, `test:e2e`.
-Capturas/medições de layout: `scripts/evidence/capture.sh`.
+Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (sem testes unitários até o ticket 06), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (3/3), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
+Ordem de primeira execução em `README.md`. Planejados: `db:seed`, `test:e2e`.
+Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 
 ## Preferências do investidor
 Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUserQuestion) indicando a opção **recomendada**. Commits locais ao fim de cada ticket são permitidos; remoto/push/deploy/gastos nunca sem aprovação.

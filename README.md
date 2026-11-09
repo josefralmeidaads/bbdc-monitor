@@ -16,7 +16,7 @@ Se o Docker Desktop mostrar *“Virtualization support not detected”*: abra o 
 ```bash
 pnpm install
 cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env  — depois troque a senha local
-pnpm db:up                  # PostgreSQL 17 em Docker, exposto só em 127.0.0.1:5432 (cria também o banco bbdc_test)
+pnpm db:up                  # PostgreSQL 17 em Docker, só em 127.0.0.1:5434 (POSTGRES_PORT; cria também o banco bbdc_test)
 pnpm db:migrate             # aplica as migrations (pnpm db:revert desfaz a última)
 pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.1:3333) + worker
 ```
