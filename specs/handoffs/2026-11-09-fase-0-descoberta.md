@@ -18,7 +18,7 @@ Fase 0 concluída **sem código de produção**. Foram produzidos: investigaçã
 | handoff | `handoff` | bloqueada | habilitada | **Sim** (este arquivo + cópia em `%TEMP%`) |
 | (pré-requisito) | `setup-matt-pocock-skills` | bloqueada | habilitada | **Sim** → `docs/agents/*.md` + bloco no `CLAUDE.md` (sem `triage`: rótulos omitidos) |
 
-Habilitação feita removendo a linha `disable-model-invocation: true` de 6 `SKILL.md` em `~/.claude/skills`. Backup dos originais: `C:\Users\Jose\AppData\Local\Temp\claude\097971985a3613fa\ef8bc0fe-b70e-4f56-bbc1-5f6d7f4cd647\scratchpad\skills-backup\` (pasta temporária da sessão — copiar para local permanente se quiser preservar).
+Habilitação feita removendo a linha `disable-model-invocation: true` de 6 `SKILL.md` em `~/.claude/skills`. Backup dos originais: pasta temporária da sessão de 09/11/2026 (local, não versionada).
 
 ## 3. Comandos realmente executados
 - Ambiente: `node -v` → v22.13.0 · `pnpm -v` → 9.12.0 · `docker --version` → 29.6.1 · `docker compose version` → v5.3.0 · `git --version` → 2.55.0. `claude` e `psql` não estão no PATH.

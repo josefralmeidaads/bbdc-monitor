@@ -1,6 +1,6 @@
 # RETOMADA — ponto de partida de qualquer sessão (sempre atualizado)
 
-**Atualizado:** 09/11/2026 (fim da tarde) · **Branch:** `fase-0-descoberta` (sem remoto) · **Fase:** 2 → 3
+**Atualizado:** 09/11/2026 (fim da tarde) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branches:** `main` (padrão) = `fase-0-descoberta` · **Fase:** 2 → 3
 Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md), [2026-11-09-retomada-ticket-04.md](2026-11-09-retomada-ticket-04.md).
 
 ## 1. Estado
@@ -14,12 +14,20 @@ Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-
 3. Depois do 06: 11, 19, 26 ficam livres.
 
 ## 3. Como começar (copie)
+**Máquina/conta nova** (pré-requisitos: Git, Node 22.13+, pnpm 9.12.0, Docker com virtualização, GitHub CLI autenticado com acesso ao repo privado):
 ```bash
-docker desktop status            # "running"; se "stopped", peça ao investidor para abrir o Docker Desktop
-[ -f .env ] || cp .env.example .env   # máquina/conta nova: troque a senha local
+gh repo clone josefralmeidaads/bbdc-monitor && cd bbdc-monitor   # outra conta GitHub: o dono precisa adicioná-la como colaboradora
+cp .env.example .env                  # troque POSTGRES_PASSWORD e as duas URLs (mesma senha); .env nunca vai pro git
+```
+**Sempre** (mesma ou nova máquina):
+```bash
+git switch main && git pull --ff-only
+docker desktop status                 # "running"; se "stopped", peça ao investidor para abrir o Docker Desktop
 pnpm install --frozen-lockfile && pnpm db:up && pnpm db:migrate
 pnpm test && pnpm test:integration    # esperado 3/3 e 5/5 antes de mexer em qualquer coisa
+git switch -c ticket/05-atlas-finance-base   # um branch por ticket; mesclar na main após code-review
 ```
+**Git remoto:** push para este repositório privado foi aprovado em 09/11/2026. Ao fim de cada ticket, **confirme com o investidor (seleção) antes do push**; nunca force-push, nunca torne o repo público.
 
 ## 4. Armadilhas (já custaram tempo — não repetir)
 | Situação | Faça assim |

@@ -45,7 +45,7 @@ Ordem de primeira execução em `README.md`. Planejados: `db:seed`, `test:e2e`.
 Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 
 ## Preferências do investidor
-Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUserQuestion) indicando a opção **recomendada**. Commits locais ao fim de cada ticket são permitidos; remoto/push/deploy/gastos nunca sem aprovação.
+Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUserQuestion) indicando a opção **recomendada**. Commits locais ao fim de cada ticket são permitidos. Remoto: GitHub **privado** `josefralmeidaads/bbdc-monitor` (criado com aprovação em 09/11/2026); confirmar com o investidor antes de cada push; nunca force-push nem tornar público. Deploy/gastos/cadastros nunca sem aprovação.
 
 ## Qualidade
 - **TDD** (skill `tdd`) nos seams acordados para cálculo financeiro, frescor, alertas, dedup, contratos e autorização. Valores esperados vêm da tabela DR-19 e de exemplos independentes, nunca recalculados como o código faz.
