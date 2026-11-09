@@ -1,6 +1,6 @@
 # RETOMADA — ponto de partida de qualquer sessão (sempre atualizado)
 
-**Atualizado:** 09/11/2026 (noite, ticket 06 **done**) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branch:** ver §2.A (fechamento do 06 commitado em `ticket/06-carteira`; merge/push dependem do investidor) · **Fase:** 3
+**Atualizado:** 09/11/2026 (noite, ticket 06 **done**, mesclado e enviado) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branch:** `main` (próximo: `ticket/09-brapi`) · **Fase:** 3
 Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md), [2026-11-09-retomada-ticket-04.md](2026-11-09-retomada-ticket-04.md).
 
 ## 1. Estado
@@ -11,8 +11,7 @@ Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-
 - **Decisões do investidor em 09/11/2026 (não perguntar de novo):** compra em 06/11/2026; seed 491,60 + reconciliação −5,04 ⇒ tela R$ 486,56; com cotação “Plano ainda não avaliado” até o ticket 14; cotação manual permitida (fonte MANUAL); **depois do 06 vem a brapi já** (ticket 09, puxando só o mínimo de 07/08).
 
 ## 2. Próximo trabalho (frontier) — nesta ordem
-**A. Resto do fechamento do 06 (git):** `git log --oneline -3` mostra se `docs(portfolio): close ticket 06` já existe e `git branch --show-current` se o merge na `main` já foi feito. O que faltar: commit → `git switch main && git merge --ff-only ticket/06-carteira` → **perguntar ao investidor (seleção) antes do push**.
-**Pendência local:** uma API sem recarga da sessão 1 (iniciada 16:38, `tsx src/main.ts`, PIDs 18848/26720) pode estar presa na porta 3333 servindo o contrato antigo (sem `quoteAgeSeconds`). O modo automático bloqueou o `taskkill`: peça ao investidor para encerrá-la (ou para autorizar) antes de `pnpm dev`.
+**A. Ticket 06: concluído.** `docs(portfolio): close ticket 06` (4704c11) está mesclado na `main` e enviado ao GitHub (push aprovado em 09/11/2026). A API velha da porta 3333 foi encerrada com autorização. Criar o branch `ticket/09-brapi` a partir da `main`.
 
 **B. Brapi já (ticket 09, decidido):** pedir ao investidor que **ele** crie a conta gratuita e cole `BRAPI_TOKEN` no `.env` (o agente nunca cria conta nem vê o token). Implementar: schema Zod do token em `packages/config` + `.env.example`; `BrapiProvider` (porta `MarketDataProvider` do domínio; timeout 5 s, 429 com `Retry-After`); coleta no worker a cada 15 min no pregão (10h–18h, grade da spec 040) + 1 pós-fechamento; mínimo do 07 (`classifyFreshness` só com ATRASADO/DESATUALIZADO/ULTIMO_FECHAMENTO, TDD com os casos da spec 040) e do 08 (dia útil + horário; feriados B3 2026 em config). UI: selo “brapi · ~30 min”, **nunca** “ao vivo”. Smoke real manual opcional, respeitando a cota.
 
@@ -24,7 +23,7 @@ cp .env.example .env                  # troque POSTGRES_PASSWORD e as duas URLs 
 ```
 **Sempre** (mesma ou nova máquina):
 ```bash
-git fetch && git switch main && git pull --ff-only   # se o 06 ainda não foi mesclado (§2.A), use ticket/06-carteira
+git fetch && git switch main && git pull --ff-only
 docker desktop status                 # "running"; se "stopped", peça ao investidor para abrir o Docker Desktop
 pnpm install --frozen-lockfile && pnpm db:up && pnpm db:migrate && pnpm db:seed
 pnpm test && pnpm test:integration && pnpm test:e2e   # esperado 108/108, 16/16 e 91 (+1 pulado) antes de mexer
