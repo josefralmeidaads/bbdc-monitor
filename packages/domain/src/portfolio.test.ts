@@ -37,6 +37,12 @@ describe("computePortfolio — posição e P&L bruto (DR-03, DR-19)", () => {
     expect(holding?.valuation).toEqual({ markPrice: "13.42", marketValue: "536.80", grossPnl: "28.40", grossPnlPct: "5.59" });
   });
 
+  it("captura da XP de 09/11/2026 16:51: BBDC3 a R$ 13,43 ⇒ posição R$ 537,20, P&L R$ 28,80 (5,66%)", () => {
+    const [holding] = computePortfolio({ transactions: [initialBuy], cashLedger: [], marks: { BBDC3: "13.43" } }).holdings;
+
+    expect(holding?.valuation).toEqual({ markPrice: "13.43", marketValue: "537.20", grossPnl: "28.80", grossPnlPct: "5.66" });
+  });
+
   it("múltiplas posições: cada uma com seu custo; sem preço elegível, só a afetada fica sem valorização", () => {
     const itub: Transaction = { type: "BUY", symbol: "ITUB4", quantity: 10, totalAmount: "350.00" };
 

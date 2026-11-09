@@ -3,7 +3,7 @@
 Objetivo: carteira correta, auditável e editável sem reescrever história. Requisitos: RF-01, RF-03, RF-04, RF-07, RF-12, RF-13; DR-01..07, DR-17, DR-19; critérios finais 2 e 3.
 
 ## 06 · Carteira inicial ponta a ponta com cotação fake (P-01) — P0 · 5 pts
-**Entrega:** a Visão geral mostra 40 BBDC3, custo R$ 508,40, custo médio R$ 12,71, saldo R$ 491,60, valor da posição e P&L bruto calculados a partir de uma cotação do `FakeProvider`, com selo “Fonte de teste”.
+**Entrega:** a Visão geral mostra 40 BBDC3, custo R$ 508,40, custo médio R$ 12,71, saldo R$ 486,56 (R$ 491,60 − reconciliação R$ 5,04, DR-02), valor da posição e P&L bruto calculados a partir de uma cotação do `FakeProvider`, com selo “Fonte de teste”.
 **Bloqueado por:** 04, 05.
 **Áreas:** domínio (portfolio math), migrations (transactions, cash_ledger, quote_snapshots), seed, `GET /portfolio`, tela Visão geral.
 **CA:**

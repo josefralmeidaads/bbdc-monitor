@@ -77,25 +77,32 @@ Nenhum endpoint de ordem de corretora. `PUT /plan` é o único PUT (substituiç�
 ```
 
 ## Exemplo — `GET /portfolio`
+Fonte da verdade: `packages/contracts/src/portfolio.ts` (`portfolioResponseSchema`). Formato entregue no ticket 06 — cotação manual 13,42 (DR-19 estendida):
 ```json
 {
   "holdings": [{
     "symbol": "BBDC3", "quantity": 40, "actualTotalCost": "508.40", "averageCost": "12.71",
-    "markPrice": "13.28", "markQuoteId": "qs_01J...", "marketValue": "531.20",
-    "grossPnl": "22.80", "grossPnlPct": "4.48",
-    "dayResult": "10.00", "dayResultPct": "1.92", "dayResultPctBasis": "PREVIOUS_CLOSE_VALUE"
+    "mark": {
+      "quoteId": "0f8e5a52-6c1d-4f7e-9a40-2b9d3c1e7a11",
+      "price": "13.42",
+      "marketTimestamp": "2026-11-09T19:39:00.000Z",
+      "receivedAt": "2026-11-09T19:40:12.000Z",
+      "quoteAgeSeconds": 360,
+      "isRealtimeVerified": false,
+      "source": { "name": "MANUAL", "plan": null, "declaredDelaySeconds": null, "termsUrl": null }
+    },
+    "marketValue": "536.80", "grossPnl": "28.40", "grossPnlPct": "5.59"
   }],
-  "cash": { "unappliedBalance": "491.60", "budget": "1000.00", "reconciledAt": "2026-11-09T12:00:00.000Z" },
-  "concentration": [{ "symbol": "BBDC3", "pctOfInvested": "100.00" }],
-  "recommendation": {
-    "label": "MANTER", "ruleId": "default-hold", "planVersion": 1, "basis": "CLOSE",
-    "explanation": "Nenhuma condição do plano exige ação.",
-    "confidence": "MEDIA", "limitations": ["Cotação atrasada ~30 min"],
-    "suggestedManualAction": "Revisar após o fechamento.", "evaluatedAt": "2026-11-09T21:30:00.000Z"
-  },
-  "disclaimer": "Apoio à decisão. Não é recomendação profissional nem ordem de negociação."
+  "cash": { "unappliedBalance": "486.56", "budget": "1000.00", "reconciledAt": "2026-11-09T16:02:00.000Z" },
+  "recommendation": null,
+  "disclaimer": "Apoio à decisão. Não é recomendação profissional nem ordem de negociação.",
+  "servedAt": "2026-11-09T19:45:00.000Z"
 }
 ```
+- `mark.price` é o `latestEligiblePrice` (GLOSSARY): BBDC3 lote padrão, o mais recente por `marketTimestamp`. `quoteAgeSeconds = servedAt − marketTimestamp`; `isRealtimeVerified` é sempre `false` no MVP (ADR-0006).
+- `recommendation: null` ⇒ **plano ainda não avaliado** (faixas DR-08..10 chegam no ticket 14).
+- **Sem cotação elegível:** `mark`, `marketValue`, `grossPnl` e `grossPnlPct` = `null` (UI mostra “—”) e `recommendation = { "label": "DADOS_INSUFICIENTES", "explanation": "Sem cotação válida de BBDC3. Nenhum preço é estimado ou inventado.", "evaluatedAt": "…" }`.
+- **Planejado (não existe ainda):** `mark.dataQuality` (ticket 07); `dayResult`/`dayResultPct`/`dayResultPctBasis` (ticket 13); `concentration`; e na `recommendation` os campos `ruleId`, `planVersion`, `basis`, `confidence`, `limitations`, `suggestedManualAction` (ticket 14). Entram no schema Zod quando implementados.
 
 ## Exemplo — `POST /transactions`
 ```http

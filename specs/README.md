@@ -29,7 +29,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 
 | Requisito | Ticket(s) | Teste principal | Evidência |
 |---|---|---|---|
-| RF-01 / critérios finais 2–3 | 06 | domínio DR-19 + E2E Visão geral | — |
+| RF-01 / critérios finais 2–3 | 06 ✅ | domínio DR-19 + integração `GET /portfolio` + E2E Visão geral | [06-carteira](evidence/06-carteira/README.md) |
 | RF-02 | 14 | `evaluatePlan` + E2E “Entender motivo” | — |
 | RF-03 | 13 | domínio DR-07 | — |
 | RF-04 | 13 | domínio DR-19 | — |

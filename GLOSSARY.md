@@ -8,7 +8,9 @@
 | Tema | `ThemePreference` (`dark` · `light` · `system`) | Preferência visual do aparelho (Escuro, Claro, Automático); não é dado do plano e não vai ao servidor. |
 | Posição | `Holding` | Quantidade e custo de um ativo derivados do livro de transações. |
 | Lançamento | `Transaction` | Compra, venda, provento, ajuste ou evento corporativo registrado manualmente. Imutável; correção = estorno. |
-| Livro de caixa | `CashLedgerEntry` | Movimento de saldo não aplicado/orçamento. |
+| Livro de caixa | `CashLedgerEntry` (`BUDGET_SET` · `OPENING_BALANCE` · `CASH_RECONCILIATION`) | Movimento de saldo não aplicado/orçamento. Reconciliação = ajuste auditável, nunca edição do saldo. |
+| Carteira | `Portfolio` (`computePortfolio`) | Posições + caixa derivados só dos livros e do preço elegível. Preço médio da corretora nunca entra. |
+| Caixa / saldo não aplicado | `CashPosition` (`unappliedBalance`, `budget`, `reconciledAt`) | Dinheiro do orçamento ainda não aplicado (R$ 486,56 após a reconciliação de 09/11/2026, DR-02). |
 | Custo total efetivo | `actualTotalCost` | Valor efetivamente desembolsado (R$ 508,40 no seed). |
 | Custo médio | `averageCost` | `actualTotalCost ÷ quantity` (R$ 12,71). |
 | P&L bruto (não realizado) | `grossPnl` | `quantity × latestEligiblePrice − actualTotalCost`. |
@@ -16,7 +18,8 @@
 | Resultado do dia | `dayResult` | Variação desde o fechamento anterior (DR-07). |
 | Cotação | `Quote` | Preço normalizado com proveniência e frescor. |
 | Snapshot de cotação | `QuoteSnapshot` | Cotação persistida, imutável. |
-| Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). |
+| Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). No contrato de `GET /portfolio` aparece como `mark.price` (e `markPrice` no domínio). |
+| Cotação manual | fonte `MANUAL` (`parseManualQuote`, `pnpm quote:manual`) | Preço de BBDC3 lote padrão digitado pelo investidor com horário obrigatório (São Paulo) que vira o `marketTimestamp` (ADR-0005). Sem atraso declarado; nunca “ao vivo”. |
 | Lote padrão / Fracionário | `MarketSegment.LOTE_PADRAO` / `FRACIONARIO` | BBDC3 / BBDC3F. |
 | Qualidade do dado | `DataQuality` | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. |
 | Horário do negócio | `marketTimestamp` | Horário a que o preço se refere (pode ser `null` ⇒ “NÃO INFORMADO”). |

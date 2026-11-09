@@ -14,3 +14,4 @@
 **Testes:** domínio (DR-07); E2E visual.
 
 ## Comments
+- 09/11/2026 (fechamento do 06): novo caso independente da XP para os testes do DR-07 — captura 16:51, BBDC3 R$ 13,43, fechamento anterior 13,03 ⇒ resultado do dia **R$ 16,00**; app (base fechamento anterior, R$ 521,20) ⇒ **+3,07%**; XP exibiu **3,15%** (= 16,00 ÷ 508,40, base valor aplicado — confirma o INF A6).
