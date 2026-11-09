@@ -1,6 +1,6 @@
 # specs/ — índice, status e rastreabilidade
 
-**Fase atual:** 0 — Descoberta concluída; aguardando gate da Fase 1 (aprovação de UX, critérios de aceite e backlog).
+**Fase atual:** 2 — Monorepo funcional (gate da Fase 1 aprovado em 09/11/2026).
 
 ## Documentos
 | Arquivo | Conteúdo | Status |

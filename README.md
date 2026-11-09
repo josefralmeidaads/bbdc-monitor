@@ -1,0 +1,49 @@
+# BBDC Monitor
+
+PWA privado e single-user de apoio à decisão para acompanhar um plano de investimento em BBDC3. Não executa ordens e não acessa a conta da corretora. Contexto completo: [`CLAUDE.md`](CLAUDE.md), [`specs/README.md`](specs/README.md).
+
+## Pré-requisitos
+| Ferramenta | Versão | Observação |
+|---|---|---|
+| Node.js | 22.13+ (`.nvmrc`) | `nvm use` / `fnm use` |
+| pnpm | 9.12.0 (`packageManager`) | `corepack enable` ou instalação manual |
+| Docker Desktop (Windows/macOS) ou Docker Engine (Linux) | com Compose v2 | **Windows:** precisa da “Plataforma de Máquina Virtual” habilitada (veja abaixo) |
+
+### Windows: habilitar a virtualização para o Docker
+Se o Docker Desktop mostrar *“Virtualization support not detected”*: abra o **PowerShell como Administrador**, rode `wsl.exe --install --no-distribution`, reinicie o computador e abra o Docker Desktop de novo. A virtualização também precisa estar ligada no BIOS/UEFI (Intel VT-x / AMD-V).
+
+## Primeira execução
+```bash
+pnpm install
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env  — depois troque a senha local
+pnpm db:up                  # PostgreSQL 17 em Docker, exposto só em 127.0.0.1:5432 (cria também o banco bbdc_test)
+pnpm db:migrate             # aplica as migrations (pnpm db:revert desfaz a última)
+pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.1:3333) + worker
+```
+Com o banco desligado, `pnpm dev` avisa no terminal e sobe mesmo assim: `GET /api/v1/health` responde **503** com uma mensagem amigável até o PostgreSQL voltar.
+
+## Comandos
+| Comando | O que faz |
+|---|---|
+| `pnpm dev` | Checa Node/.env/PostgreSQL e sobe web, API e worker com recarga automática (Turborepo) |
+| `pnpm typecheck` | TypeScript estrito em todos os pacotes |
+| `pnpm lint` | ESLint com regras de tipo; bloqueia Prisma e TypeORM fora de `packages/database` |
+| `pnpm test` | Testes unitários (sem banco) |
+| `pnpm test:integration` | Testes de integração com o banco `bbdc_test` (exige `pnpm db:up`) |
+| `pnpm build` | Build do web (Vite) |
+| `pnpm db:up` / `pnpm db:down` | Liga/desliga o PostgreSQL em Docker |
+| `pnpm db:migrate` / `pnpm db:revert` | Aplica / desfaz a última migration |
+
+## Estrutura
+```
+apps/web        React + Vite (tela técnica de status por enquanto)
+apps/api        Fastify — GET /api/v1/health
+apps/worker     heartbeat em job_runs (coletas chegam nos próximos tickets)
+packages/config     carregamento do .env (Node nativo) + validação Zod
+packages/contracts  schemas Zod dos contratos HTTP
+packages/database   TypeORM 1.x (EntitySchema), DataSource, migrations, runner
+infra/          docker-compose do PostgreSQL
+prototype/      protótipo estático aprovado (ticket 01)
+specs/          specs, ADRs, tickets, handoffs, evidências
+```
+Decisões de ferramentas: [ADR-0008](specs/adr/0008-toolchain-and-env.md).

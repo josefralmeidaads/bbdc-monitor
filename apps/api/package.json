@@ -1,0 +1,16 @@
+{
+  "name": "@bbdc/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@bbdc/config": "workspace:*",
+    "@bbdc/contracts": "workspace:*",
+    "@bbdc/database": "workspace:*",
+    "fastify": "5.12.8"
+  }
+}

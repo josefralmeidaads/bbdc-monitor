@@ -1,0 +1,60 @@
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { z } from "zod";
+
+/**
+ * Carrega o `.env` da raiz do monorepo com o carregador nativo do Node (sem dotenv)
+ * e valida/tipa as variáveis com Zod. Variáveis já definidas no ambiente têm prioridade.
+ */
+export function loadRootEnvFile(startDir: string = process.cwd()): string | undefined {
+  let dir = resolve(startDir);
+  for (;;) {
+    const candidate = join(dir, ".env");
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) {
+      if (existsSync(candidate)) {
+        process.loadEnvFile(candidate);
+        return candidate;
+      }
+      return undefined;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+const postgresUrl = z
+  .url({ protocol: /^postgres(ql)?$/, error: "precisa ser uma URL postgres://usuario:senha@host:porta/banco" });
+
+export const databaseEnvSchema = z.object({
+  DATABASE_URL: postgresUrl,
+});
+
+export const apiEnvSchema = databaseEnvSchema.extend({
+  API_HOST: z.string().min(1).default("127.0.0.1"),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(3333),
+});
+
+export const workerEnvSchema = databaseEnvSchema.extend({
+  WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+});
+
+export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
+export type ApiEnv = z.infer<typeof apiEnvSchema>;
+export type WorkerEnv = z.infer<typeof workerEnvSchema>;
+
+export class InvalidEnvError extends Error {
+  constructor(public readonly issues: string[]) {
+    super(`Variáveis de ambiente inválidas:\n${issues.map((i) => `  - ${i}`).join("\n")}\nConfira o .env (modelo em .env.example).`);
+    this.name = "InvalidEnvError";
+  }
+}
+
+/** Valida `source` contra o schema; nunca inclui valores (podem ser segredos) na mensagem de erro. */
+export function parseEnv<S extends z.ZodType>(schema: S, source: NodeJS.ProcessEnv = process.env): z.infer<S> {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    throw new InvalidEnvError(result.error.issues.map((issue) => `${issue.path.join(".") || "(raiz)"}: ${issue.message}`));
+  }
+  return result.data;
+}

@@ -11,5 +11,6 @@ Formato: Contexto → Opções → Decisão → Consequências → Critérios de
 | [0005](0005-market-data-provider.md) | brapi Gratuito + B3 COTAHIST + entrada manual | Proposto |
 | [ADR-market-data-provenance](ADR-market-data-provenance.md) | Proveniência e frescor obrigatórios em toda cotação (ADR-0006) | Proposto |
 | [0007](0007-news-sources.md) | Notícias: CVM Dados Abertos IPE + entrada manual | Proposto |
+| [0008](0008-toolchain-and-env.md) | TS 6.0, TypeORM 1.x com EntitySchema, env com Node nativo + Zod | Aceito |
 
 Toda divergência de um ADR deve ser explicitada no PR/ticket (“contradiz ADR-000X porque…”).

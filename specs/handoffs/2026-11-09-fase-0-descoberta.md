@@ -62,6 +62,14 @@ Todas as recomendações foram aceitas: Q-G1 sim (DR-11) · Q-G2 R$ 200,00 (DR-1
 - **Ticket 01 entregue, aguardando aprovação:** `prototype/index.html` (9 cenários, 6 telas), `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`, evidência em `specs/evidence/01-prototype/`. Verificado: sem estouro horizontal (120/120 e 42/42), detector impeccable `[]`, contraste ≥ 4,5:1. **Não** verificado: axe, leitor de tela real, iPhone físico.
 - Git local: branch `fase-0-descoberta`, commits `45f2fed`, `1246c8e`, `ed35593`; **sem remoto**.
 
+### Fase 2 — ticket 04 em andamento (09/11/2026, ~14h)
+- Gate da Fase 1 **aprovado** (ticket 01 `done`).
+- Monorepo criado: `apps/{web,api,worker}`, `packages/{config,contracts,database}`, Turborepo, TS 6.0.3, TypeORM 1.1.2 com EntitySchema, env via Node nativo + Zod ([ADR-0008](../adr/0008-toolchain-and-env.md)), README de onboarding.
+- Verificado de verdade: `pnpm typecheck` 6/6; `pnpm lint` 0 problemas (bans do ADR-0002 testados com arquivo-sonda); `pnpm build` do web; teste de integração “health 503 com banco inacessível” verde, com mutação detectada.
+- **Bloqueio:** Docker Desktop “Virtualization support not detected”. Diagnóstico só de leitura: virtualização ligada no firmware (`VirtualizationFirmwareEnabled=True`), mas `HypervisorPresent=False`; o WSL pede a “Plataforma de Máquina Virtual”. O investidor vai rodar `wsl.exe --install --no-distribution` como Administrador e reiniciar.
+- **Ao retomar:** `docker desktop status` → `pnpm db:up` → `pnpm db:migrate` → `pnpm db:revert` → `pnpm db:migrate` → `pnpm test:integration` (os testes 200 e heartbeat **ainda não rodaram**) → `pnpm dev` e conferir a tela Status em http://127.0.0.1:5173 → skill `code-review` → commit → fechar ticket 04.
+- Nota de TDD: a implementação do health foi escrita antes de o primeiro teste rodar em vermelho (Docker fora); compensado com teste de mutação. Registrar no code-review.
+
 ## 7. Próximos passos
 Gate da Fase 1 depende só da aprovação do protótipo (ticket 01). Depois dele, o frontier passa a ser o **ticket 04** (esqueleto executável: pnpm/Turborepo, PostgreSQL em Docker, TypeORM, `/health`). Skills sugeridas: `tdd`, `implement`, `code-review`, `handoff`.
 

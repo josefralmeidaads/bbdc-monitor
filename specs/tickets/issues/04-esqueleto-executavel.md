@@ -4,7 +4,7 @@
 
 **Blocked by:** gate da Fase 1 (01 aprovado)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - **Alias:** F-01 · **Prioridade/estimativa:** P0 · 5 pts · **Épico:** [EPIC-01-foundation](../EPIC-01-foundation.md)
 
@@ -17,3 +17,4 @@
 **Testes:** integração do `/health` (200 com DB, 503 sem DB).
 
 ## Comments
+- 09/11/2026: implementado e verificado **sem banco**: `pnpm install`, `pnpm typecheck` (6/6), `pnpm lint` (0 problemas; regras ADR-0002 verificadas com arquivo-sonda), `pnpm build` (web), teste de integração “health 503 com banco inacessível” verde + mutação detectada. **Pendente (bloqueado pela virtualização do Windows):** `pnpm db:up`, migration aplicada/revertida, testes de integração com banco real (200 e heartbeat) e `pnpm dev` ponta a ponta. Investidor vai rodar `wsl.exe --install --no-distribution` como Admin e reiniciar.
