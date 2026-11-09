@@ -1,0 +1,202 @@
+/*
+ * Atlas Finance — preset Tailwind 4 compartilhado.
+ * Uso no app (depois de `@import "tailwindcss";`):  @import "@bbdc/ui/styles.css";
+ * Fonte autohospedada (fontsource, eixo de largura 62–125%): nada é baixado de terceiros em runtime (CSP).
+ */
+@import "@fontsource-variable/archivo/wdth.css";
+@import "./tokens.css";
+
+/* Componentes deste pacote usam classes Tailwind: o app precisa escanear este diretório. */
+@source "./";
+
+/* Só tokens do sistema: a paleta padrão do Tailwind é removida de propósito. */
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+  --text-*: initial;
+
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+
+  /* RNF-05 / spec 070. Margens: 16 px < 768, 32 px 768–1439, 64 px ≥ 1440. */
+  --breakpoint-sm: 360px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1440px;
+  --breakpoint-3xl: 1920px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  /* Corpo e notas; papéis com largura/caixa própria ficam nos @utility type-* abaixo. */
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-answer: 17px;
+  --text-answer--line-height: 1.5;
+  --text-note: 13px;
+  --text-note--line-height: 1.5;
+  --text-detail: 14px;
+  --text-detail--line-height: 1.4;
+
+  --ease-calm: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Cores trocam com o tema em runtime: precisam apontar para as variáveis, não para valores. */
+@theme inline {
+  --color-ground: var(--ground);
+  --color-sheet: var(--sheet);
+  --color-sheet-2: var(--sheet-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-link: var(--link);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-tarja-ambar: var(--tarja-ambar);
+  --color-on-ambar: var(--on-ambar);
+  --color-tarja-vermelha: var(--tarja-vermelha);
+  --color-on-vermelha: var(--on-vermelha);
+  --color-tarja-preta: var(--tarja-preta);
+  --color-on-preta: var(--on-preta);
+  --color-focus: var(--focus);
+  --shadow-dialog: var(--shadow-dialog);
+}
+
+/* ---------- Papéis tipográficos (DESIGN.md › Typography) ---------- */
+@utility type-verdict {
+  font-size: clamp(40px, 11vw, 64px);
+  font-weight: 800;
+  font-stretch: 62%;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+@utility type-page-title {
+  font-size: 30px;
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+@utility type-question {
+  font-size: 18px;
+  font-weight: 750;
+  font-stretch: 72%;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+@utility type-dialog-title {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+@utility type-tarja {
+  font-size: 15px;
+  font-weight: 700;
+  font-stretch: 78%;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+@utility type-brand {
+  font-size: 15px;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@utility type-caption {
+  font-size: 12px;
+  font-weight: 600;
+  font-stretch: 85%;
+  line-height: 1.3;
+}
+
+/* Margem lateral do conteúdo e o "sangrar" da tarja até a borda (mesmos degraus). */
+@utility gutter-x {
+  padding-inline: 16px;
+  @media (width >= 768px) { padding-inline: 32px; }
+  @media (width >= 1440px) { padding-inline: 64px; }
+}
+@utility bleed-x {
+  margin-inline: -16px;
+  padding-inline: 16px;
+  @media (width >= 768px) { margin-inline: -32px; padding-inline: 32px; }
+  @media (width >= 1440px) { margin-inline: -64px; padding-inline: 64px; }
+}
+
+@utility transition-calm {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-calm);
+}
+
+/* ---------- Base: o que o navegador desenharia por conta própria também segue o tema ---------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--rule-strong) var(--ground);
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    caret-color: var(--focus);
+  }
+  ::selection {
+    background: var(--selection);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  /* Alvo de foco programático (troca de rota / skip link): não é controle, não leva anel. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+  a {
+    color: var(--link);
+    text-underline-offset: 3px;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  code {
+    font-size: 0.95em;
+  }
+}
+
+/* Sem animação para quem pediu menos movimento — inclusive as de terceiros. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

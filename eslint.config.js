@@ -42,7 +42,7 @@ export default tseslint.config(
     rules: { "no-restricted-imports": ["error", { patterns: [prismaBan] }] },
   },
   {
-    files: ["apps/web/**/*.{ts,tsx}"],
+    files: ["apps/web/**/*.{ts,tsx,js}", "packages/ui/**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser } },
   },
   {

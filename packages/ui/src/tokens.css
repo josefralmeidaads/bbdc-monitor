@@ -1,0 +1,80 @@
+/*
+ * Atlas Finance — tokens semânticos (DESIGN.md). Fonte de verdade das cores do app.
+ * Escuro é o padrão (revisão no iPhone, à noite); claro é o "papel da bula".
+ * O teste `tokens.test.ts` lê ESTE arquivo e exige contraste WCAG AA em todos os pares
+ * declarados lá. Ao mudar uma cor, rode `pnpm test` antes de qualquer outra coisa.
+ * Formato que o teste entende: uma declaração `--nome: #rrggbb;` por cor, dentro dos
+ * blocos `:root[data-theme="dark"]` e `:root[data-theme="light"]`.
+ */
+
+:root {
+  /* Espaço: escala de 4 px do Tailwind (p-1 = 4 px … p-16 = 64 px). Ver DESIGN.md › Layout. */
+  --nav-h: 64px;
+  --sidebar-w: 248px;
+  --content-max: 1180px;
+
+  /* Movimento: curto, só para mudança de estado. `prefers-reduced-motion` zera tudo. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --ease-calm: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+  }
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0f1622;
+  --sheet: #151f2e;
+  --sheet-2: #1b2638;
+  --ink: #ece8df;
+  --ink-2: #b6bdca;
+  --ink-3: #8e98a8;
+  --rule: #263247;
+  --rule-strong: #3d4b63;
+  --primary: #ece8df;
+  --on-primary: #0f1622;
+  --link: #a9c1ff;
+  --gain: #86d4a8;
+  --loss: #ff9e93;
+  --tarja-ambar: #e8a614;
+  --on-ambar: #1a1300;
+  --tarja-vermelha: #c4302b;
+  --on-vermelha: #ffffff;
+  --tarja-preta: #04060a;
+  --on-preta: #ece8df;
+  --focus: #a9c1ff;
+  --selection: #2c4170;
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f6f4ee;
+  --sheet: #ffffff;
+  --sheet-2: #efece4;
+  --ink: #15171c;
+  --ink-2: #474e5c;
+  --ink-3: #5f6673;
+  --rule: #ddd8cc;
+  --rule-strong: #b9b2a3;
+  --primary: #15171c;
+  --on-primary: #f6f4ee;
+  --link: #1f47b8;
+  --gain: #1b6b43;
+  --loss: #a3231b;
+  --tarja-ambar: #f2b01e;
+  --on-ambar: #1a1300;
+  --tarja-vermelha: #b71c1c;
+  --on-vermelha: #ffffff;
+  --tarja-preta: #15171c;
+  --on-preta: #f6f4ee;
+  --focus: #1f47b8;
+  --selection: #cdd9ff;
+  --shadow-dialog: 0 8px 24px rgb(20 20 30 / 0.12);
+}
