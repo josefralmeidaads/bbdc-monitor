@@ -8,7 +8,7 @@
 
 ## Calendário B3 (configuração versionada)
 - `config/market-calendar/b3-2026.json` (e 2027): feriados, pregões especiais, grades horárias com vigência.
-- Grade vigente desde 03/11/2026 até 14/03/2027: negociação 10h00–17h55, call de fechamento até 18h00 (FATO-SEC, confirmar no ofício oficial — R-06). A grade anterior (horário de verão dos EUA) é outra entrada com vigência.
+- Grade vigente desde 03/11/2026 (FATO-DOC, nota oficial B3 e Ofício Circular 050/2026-VNC): pré-abertura 09h45–10h00, negociação 10h00–17h55, call de fechamento 17h55–18h00; o fracionário segue a mesma grade. Data de término (14/03/2027) só em fonte secundária ⇒ `validTo` provisório. A grade anterior (horário de verão dos EUA) é outra entrada com vigência.
 - `marketStatus`: `PRE_ABERTURA` | `ABERTO` | `CALL_FECHAMENTO` | `FECHADO` | `SEM_PREGAO` (fim de semana/feriado).
 
 ## Classificação de frescor (`DataQuality`)
@@ -48,7 +48,7 @@ Exemplos (brapi Gratuito, declaredDelay = 30 min ⇒ tolerância 15 min ⇒ limi
 Ver ADR-0005: ~1.550 req/mês (≈10% de 15.000). Coleta a cada 15 min durante `ABERTO`/`CALL_FECHAMENTO` + 1 pós-fechamento; zero coletas em `SEM_PREGAO`.
 
 ## COTAHIST (oficial)
-Importação diária pós-pregão do arquivo diário (horário de publicação a confirmar — Q3), filtrando BBDC3 (`TPMERC 010`) e BBDC3F (`TPMERC 020`, a confirmar no layout oficial). Gera `ULTIMO_FECHAMENTO` com `source = B3_COTAHIST`, `timestampSemantics = SESSION_CLOSE`. Prevalece sobre o fechamento do provedor em caso de divergência; divergência > R$ 0,01 é registrada.
+Importação diária pós-pregão do arquivo diário (`COTAHIST_DDDMMAAAA.ZIP`; tentativas a partir das 21h00 de D até 08h00 de D+1 — ver [R-01](research/2026-11-09-r01-cotahist-and-b3-schedule.md)), filtrando BBDC3 (`CODBDI 02`, `TPMERC 010`) e BBDC3F (`CODBDI 96`, `TPMERC 020`) — códigos confirmados no layout oficial. Fechamento oficial de 06/11/2026: BBDC3 13,03; BBDC3F 13,04 (a brapi exibia 13,06). Gera `ULTIMO_FECHAMENTO` com `source = B3_COTAHIST`, `timestampSemantics = SESSION_CLOSE`. Prevalece sobre o fechamento do provedor em caso de divergência; divergência > R$ 0,01 é registrada.
 
 ## Entrada manual
 `source = MANUAL`, `marketTimestamp` = horário informado pelo usuário (obrigatório), `declaredDelaySeconds = null`, `dataQuality` calculada normalmente; selo “Manual”.

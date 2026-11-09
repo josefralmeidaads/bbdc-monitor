@@ -10,5 +10,6 @@ Formato: Contexto → Opções → Decisão → Consequências → Critérios de
 | [0004](0004-web-push-vapid.md) | Web Push padrão com VAPID (`web-push`) | Proposto |
 | [0005](0005-market-data-provider.md) | brapi Gratuito + B3 COTAHIST + entrada manual | Proposto |
 | [ADR-market-data-provenance](ADR-market-data-provenance.md) | Proveniência e frescor obrigatórios em toda cotação (ADR-0006) | Proposto |
+| [0007](0007-news-sources.md) | Notícias: CVM Dados Abertos IPE + entrada manual | Proposto |
 
 Toda divergência de um ADR deve ser explicitada no PR/ticket (“contradiz ADR-000X porque…”).

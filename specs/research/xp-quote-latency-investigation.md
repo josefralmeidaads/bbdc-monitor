@@ -43,6 +43,7 @@ O relógio do telefone (11:25) é o horário da **captura**, não o horário do 
 | A5 | 40 × (13,28 − 13,03) | **R$ 10,00** | “Resultado do dia” da Carteira usa fechamento anterior 13,03. ✓ |
 | A6 | 10,00 ÷ 508,40 = 1,967% → **1,97%**; 10,00 ÷ 521,20 = 1,919% → 1,92% | — | **INF:** o percentual do dia na Carteira parece usar o **valor aplicado** como base, não o valor da posição no fechamento anterior. Nosso app definirá a base explicitamente (DR-07). |
 | A7 | brapi (EOD 06/11/2026): BBDC3F R$ 13,06. 13,30 ÷ 13,06 − 1 | +1,84% | Se o fechamento de BBDC3F foi 13,06, os +2,07% exibidos para BBDC3F correspondem à base de **BBDC3** (13,03). Ver H6. |
+| A8 | **COTAHIST oficial 06/11/2026:** BBDC3 13,03; **BBDC3F 13,04** (não 13,06). 13,30 ÷ 13,04 − 1 | +1,99% | O +2,07% exibido para BBDC3F só bate com a base de BBDC3. Ver [R-01](2026-11-09-r01-cotahist-and-b3-schedule.md). |
 
 ## 3. Pesquisa documental
 
@@ -100,7 +101,7 @@ Nenhuma hipótese é afirmada como fato. Testes possíveis usam **apenas** meios
 | H3 | Carteira usa outro **tipo de preço** (último negócio × referência/ajustado). | — | Nada observado. | Comparar com OHLC oficial do dia: se o preço da Carteira cair fora de [mín, máx] da sessão, não é último negócio. |
 | H4 | Sincronização da posição separada da atualização de preço. | Posição consolidada em BBDC3 (O5). | Irrelevante para o preço. | — |
 | H5 | Diferença de transporte (polling/streaming). | Carteira “mudou” entre 11h01 e 11h25 (O6 → O4). | Transporte não altera latência da **origem**; mudança de valor não prova latência zero. | Fora do escopo — não inspecionamos o app XP. |
-| H6 | Lista da Bolsa exibe cotação de BBDC3 também para BBDC3F. | Mesmo preço e mesmo % (O2); % bate com base de BBDC3 (A7). | Base 13,06 de BBDC3F vem da brapi (não oficial). Pode ser coincidência intradiária. | R-01: conferir fechamento oficial BBDC3 × BBDC3F de 06/11/2026 no COTAHIST. |
+| H6 | Lista da Bolsa exibe cotação de BBDC3 também para BBDC3F. | Mesmo preço e mesmo % (O2); com fechamento **oficial** de BBDC3F = 13,04, o +2,07% só bate com a base de BBDC3 (A8). | Não sabemos se o preço 13,30 é negócio do fracionário; outra referência não documentada é possível. | **R-01 concluído (09/11/2026): parcialmente confirmada** — a variação de BBDC3F usa a base do lote; a origem do preço segue inconclusiva. |
 | H7 | Carteira também é atrasada, com janela/arredondamento distintos. | Nenhum rótulo, mas também nenhum timestamp. | — | R-02 (limitado). |
 
 ## 5. Modelo de latência e métricas propostas
@@ -148,5 +149,6 @@ Sem engenharia reversa de API privada, captura de tráfego autenticado da XP, in
 
 - Q1: semântica de `regularMarketTime` na brapi (R-03).
 - Q2: vigência da Política de Market Data B3 e enquadramento de uso **pessoal, não redistribuído** de dado atrasado via provedor (para o MVP, o provedor é o licenciado; o app não redistribui ao público).
-- Q3: horário de publicação do arquivo COTAHIST diário (mesma noite ou D+1?).
+- ~~Q3: horário de publicação do arquivo COTAHIST diário~~ — parcialmente respondida em R-01: arquivo de 06/11 gerado às 20h24 do mesmo dia (timestamp interno); horário exato de disponibilidade será medido no ticket 10.
+- Q5: a brapi mostrou BBDC3F 13,06 como EOD de 06/11, enquanto o oficial foi 13,04 — entender a origem dessa diferença na PoC (ticket 09).
 - Q4: termos de uso da brapi (páginas 404 em 09/11/2026).

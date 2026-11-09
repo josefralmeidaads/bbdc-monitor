@@ -14,3 +14,5 @@
 - [ ] allowlist de domínios (anti-SSRF).
 
 ## Comments
+
+- 09/11/2026: fonte definida pelo ticket 03 — CVM IPE (Código CVM 906), dedup por Protocolo_Entrega+Versao, allowlist dados.cvm.gov.br; entrada manual; UI informa atualização semanal (ADR-0007).

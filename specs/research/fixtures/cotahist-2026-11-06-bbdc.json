@@ -1,0 +1,23 @@
+{
+  "_comment": "Dados públicos oficiais extraídos de COTAHIST_D06112026.ZIP (B3), acesso 2026-11-09. Uso: fixture do parser COTAHIST e testes de fechamento oficial.",
+  "source": "B3_COTAHIST",
+  "sourceUrl": "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D06112026.ZIP",
+  "fileInternalTimestamp": "2026-11-06T20:24:52",
+  "tradingDate": "2026-11-06",
+  "records": [
+    {
+      "symbol": "BBDC3", "codBdi": "02", "tpMerc": "010", "market": "LOTE_PADRAO",
+      "open": "12.77", "high": "13.12", "low": "12.65", "average": "12.99", "close": "13.03",
+      "trades": 14560, "quantity": 9221200, "volume": "119865279.00"
+    },
+    {
+      "symbol": "BBDC3F", "codBdi": "96", "tpMerc": "020", "market": "FRACIONARIO",
+      "open": "12.84", "high": "13.13", "low": "12.65", "average": "12.96", "close": "13.04",
+      "trades": 7136, "quantity": 127784, "volume": "1656320.98"
+    }
+  ],
+  "providerComparison": {
+    "brapiEodPage": { "BBDC3": "13.03", "BBDC3F": "13.06", "accessedAt": "2026-11-09" },
+    "divergence": { "BBDC3": "0.00", "BBDC3F": "0.02" }
+  }
+}
