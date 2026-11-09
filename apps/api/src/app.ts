@@ -1,18 +1,32 @@
-import { describeDatabaseError, lastHeartbeatAt, type DataSource } from "@bbdc/database";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { Problem } from "@bbdc/contracts";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { randomUUID } from "node:crypto";
-import { checkHealth } from "./health.js";
+import { checkHealth, type DatabaseHealthPort } from "./health.js";
 
 export interface AppOptions {
-  dataSource: DataSource;
+  database: DatabaseHealthPort;
   logger?: boolean;
   now?: () => Date;
 }
 
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  // A API só serve JSON: nada pode ser carregado nem embutido a partir dela (spec 080).
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+} as const;
+
+function sendProblem(request: FastifyRequest, reply: FastifyReply, status: number, title: string, detail: string): FastifyReply {
+  const problem: Problem = { type: "about:blank", title, status, detail, correlationId: request.id };
+  return reply.code(status).type("application/problem+json").send(problem);
+}
+
 /** Monta a API sem abrir porta (testável via `inject`). */
-export async function buildApp({ dataSource, logger = false, now = () => new Date() }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ database, logger = false, now = () => new Date() }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger ? { level: "info", redact: ["req.headers.authorization", "req.headers.cookie"] } : false,
+    requestIdLogLabel: "correlationId",
     genReqId: (req) => {
       const incoming = req.headers["x-correlation-id"];
       return typeof incoming === "string" && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID();
@@ -21,20 +35,25 @@ export async function buildApp({ dataSource, logger = false, now = () => new Dat
 
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-correlation-id", request.id);
-    reply.header("x-content-type-options", "nosniff");
-    reply.header("referrer-policy", "no-referrer");
+    reply.headers(SECURITY_HEADERS);
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    sendProblem(request, reply, 404, "Recurso não encontrado", `Não existe a rota ${request.method} ${request.url.split("?")[0]}.`),
+  );
+
+  app.setErrorHandler((error: unknown, request, reply) => {
+    const code = typeof error === "object" && error !== null && "statusCode" in error ? error.statusCode : undefined;
+    const status = typeof code === "number" && code >= 400 && code < 500 ? code : 500;
+    if (status >= 500) {
+      request.log.error({ err: error }, "erro não tratado");
+      return sendProblem(request, reply, 500, "Erro interno", "Tente de novo; se persistir, informe o código de correlação.");
+    }
+    return sendProblem(request, reply, status, "Requisição inválida", error instanceof Error ? error.message : "Requisição inválida.");
   });
 
   app.get("/api/v1/health", async (_request, reply) => {
-    const result = await checkHealth({
-      pingDatabase: async () => {
-        if (!dataSource.isInitialized) await dataSource.initialize();
-        await dataSource.query("SELECT 1");
-      },
-      lastHeartbeatAt: () => lastHeartbeatAt(dataSource),
-      describeDatabaseError,
-      now,
-    });
+    const result = await checkHealth(database, now());
     reply.header("cache-control", "no-store");
     return reply.code(result.httpStatus).send(result.body);
   });

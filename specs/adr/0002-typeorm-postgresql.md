@@ -15,6 +15,11 @@
 - Locks de job: `pg_try_advisory_lock` (sem Redis no MVP).
 - Testes de integração: PostgreSQL descartável (Docker) com migrations aplicadas do zero e rollback testado; `synchronize: true` permitido **apenas** nesse banco efêmero, se útil.
 
+## Emenda 1 — 09/11/2026 (ticket 04, code-review)
+- A camada de infraestrutura de banco é o **pacote `packages/database`** (compartilhado por API e worker), não `apps/api/src/infrastructure/database`. Migrations ficam em `packages/database/src/migrations`.
+- O pacote **não exporta nada do TypeORM**: expõe a fachada `Database` (`ping`, `lastHeartbeatAt`, `recordHeartbeat`, `close`) e `prepareTestDatabase` (recusa qualquer banco que não seja `bbdc_test`). O ESLint barra `typeorm`/`pg` fora do pacote.
+- Mapeamento com `EntitySchema`, sem decorators (ver ADR-0008).
+
 ## Alternativas consideradas
 SQLite (só com ADR mostrando ganho relevante; não há), Drizzle/Kysely (fora da decisão do investidor), Prisma (proibido).
 

@@ -1,10 +1,7 @@
-import { loadRootEnvFile } from "@bbdc/config";
+import { loadRootEnvFile, parseEnv, testDatabaseEnvSchema } from "@bbdc/config";
 
-/** URL do banco descartável de testes; nunca o banco de desenvolvimento. */
+/** URL do banco descartável de testes (validada pelo schema: só bbdc_test). */
 export function testDatabaseUrl(): string {
   loadRootEnvFile();
-  const url = process.env.TEST_DATABASE_URL;
-  if (!url) throw new Error("TEST_DATABASE_URL ausente no .env (modelo em .env.example).");
-  if (!/\/bbdc_test(\?|$)/.test(url)) throw new Error("TEST_DATABASE_URL precisa apontar para o banco bbdc_test.");
-  return url;
+  return parseEnv(testDatabaseEnvSchema).TEST_DATABASE_URL;
 }

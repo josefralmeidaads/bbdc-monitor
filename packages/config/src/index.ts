@@ -30,16 +30,27 @@ export const databaseEnvSchema = z.object({
   DATABASE_URL: postgresUrl,
 });
 
-export const apiEnvSchema = databaseEnvSchema.extend({
+export const testDatabaseEnvSchema = z.object({
+  TEST_DATABASE_URL: postgresUrl.refine((url) => /\/bbdc_test(\?|$)/.test(url), {
+    error: "precisa apontar para o banco descartável bbdc_test",
+  }),
+});
+
+/** Endereço da API (também usado pelo proxy do Vite). */
+export const apiAddressEnvSchema = z.object({
   API_HOST: z.string().min(1).default("127.0.0.1"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3333),
 });
+
+export const apiEnvSchema = databaseEnvSchema.extend(apiAddressEnvSchema.shape);
 
 export const workerEnvSchema = databaseEnvSchema.extend({
   WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
 });
 
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
+export type TestDatabaseEnv = z.infer<typeof testDatabaseEnvSchema>;
+export type ApiAddressEnv = z.infer<typeof apiAddressEnvSchema>;
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 

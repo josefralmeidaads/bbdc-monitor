@@ -1,11 +1,9 @@
 import type { HealthResponse } from "@bbdc/contracts";
 
-/** Portas que o caso de uso de health precisa; a infraestrutura (TypeORM) fica do lado de fora. */
-export interface HealthDependencies {
-  pingDatabase(): Promise<void>;
+/** Porta mínima de que o health precisa; o `Database` de @bbdc/database a satisfaz estruturalmente. */
+export interface DatabaseHealthPort {
+  ping(): Promise<{ status: "up"; latencyMs: number } | { status: "down"; message: string }>;
   lastHeartbeatAt(): Promise<Date | null>;
-  describeDatabaseError(error: unknown): string;
-  now(): Date;
 }
 
 export interface HealthResult {
@@ -13,32 +11,29 @@ export interface HealthResult {
   body: HealthResponse;
 }
 
-export async function checkHealth(deps: HealthDependencies): Promise<HealthResult> {
-  const started = performance.now();
-  try {
-    await deps.pingDatabase();
-  } catch (error) {
+export async function checkHealth(database: DatabaseHealthPort, now: Date): Promise<HealthResult> {
+  const ping = await database.ping();
+  if (ping.status === "down") {
     return {
       httpStatus: 503,
       body: {
         status: "degraded",
-        checkedAt: deps.now().toISOString(),
+        checkedAt: now.toISOString(),
         checks: {
-          database: { status: "down", latencyMs: null, message: deps.describeDatabaseError(error) },
+          database: { status: "down", latencyMs: null, message: ping.message },
           worker: { lastHeartbeatAt: null },
         },
       },
     };
   }
-  const latencyMs = Math.round(performance.now() - started);
-  const heartbeat = await deps.lastHeartbeatAt();
+  const heartbeat = await database.lastHeartbeatAt();
   return {
     httpStatus: 200,
     body: {
       status: "ok",
-      checkedAt: deps.now().toISOString(),
+      checkedAt: now.toISOString(),
       checks: {
-        database: { status: "up", latencyMs, message: null },
+        database: { status: "up", latencyMs: ping.latencyMs, message: null },
         worker: { lastHeartbeatAt: heartbeat?.toISOString() ?? null },
       },
     },

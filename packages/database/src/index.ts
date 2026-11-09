@@ -1,4 +1,2 @@
-export { createDataSource, type CreateDataSourceOptions } from "./data-source.js";
-export { lastHeartbeatAt, recordHeartbeat, WORKER_HEARTBEAT_JOB } from "./job-runs.js";
-export { describeDatabaseError } from "./errors.js";
-export type { DataSource } from "typeorm";
+// API pública da infraestrutura de banco. Nada do TypeORM é exportado (ADR-0002).
+export { createDatabase, prepareTestDatabase, type CreateDatabaseOptions, type Database, type DatabasePing } from "./database.js";

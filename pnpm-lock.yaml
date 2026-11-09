@@ -66,6 +66,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@bbdc/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@types/react':
         specifier: 19.3.0
         version: 19.3.0
@@ -87,6 +90,9 @@ importers:
       '@bbdc/database':
         specifier: workspace:*
         version: link:../../packages/database
+      pino:
+        specifier: 10.4.0
+        version: 10.4.0
 
   packages/config:
     dependencies:

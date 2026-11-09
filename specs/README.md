@@ -45,10 +45,10 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-14 / critério final 9 | 19, 32 | integração 401/403 | — |
 | RF-15 | 25 | E2E experimento | — |
 | RF-16 | 20 | E2E offline | — |
-| Critério final 1 | 04 | onboarding limpo | — |
+| Critério final 1 | 04 ✅ | onboarding + `pnpm dev` ponta a ponta | [04-skeleton](evidence/04-skeleton/README.md) |
 | Critério final 5 | 15 | dedup + idempotência | — |
 | Critério final 7 | 01, 05, 17 | Playwright 320/1920 + axe | — |
-| Critério final 8 | 04, 26, 28 | pipeline CI | — |
+| Critério final 8 | 04 (local ✅), 26, 28 | lint/typecheck/unit/integration/build/audit locais | [04-skeleton](evidence/04-skeleton/README.md) |
 | Critério final 10 | 32 + docs | revisão de docs | — |
 | Briefing §11 | 02, 09, 25, 27 | relatórios de pesquisa | — |
 

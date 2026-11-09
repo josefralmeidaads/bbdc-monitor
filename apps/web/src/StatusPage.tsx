@@ -1,15 +1,23 @@
 import { healthResponseSchema, type HealthResponse } from "@bbdc/contracts";
 import { useQuery } from "@tanstack/react-query";
 
-async function fetchHealth(): Promise<{ httpStatus: number; body: HealthResponse }> {
+interface HealthFetchResult {
+  httpStatus: number;
+  body: HealthResponse;
+}
+
+async function fetchHealth(): Promise<HealthFetchResult> {
   const response = await fetch("/api/v1/health", { headers: { accept: "application/json" } });
   // 503 também traz corpo válido (banco fora do ar); só falha se a API não responder ou mandar algo inesperado.
   const body = healthResponseSchema.parse(await response.json());
   return { httpStatus: response.status, body };
 }
 
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "medium", timeZone: "America/Sao_Paulo" });
-const formatDate = (iso: string | null): string => (iso ? dateTime.format(new Date(iso)) : "nenhum registro ainda");
+// RNF-02: dd/MM/yyyy HH:mm no fuso de São Paulo.
+const dateTime = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo",
+});
+const formatDate = (iso: string | null): string => (iso ? dateTime.format(new Date(iso)).replace(", ", " ") : "nenhum registro ainda");
 
 export function StatusPage() {
   const query = useQuery({ queryKey: ["health"], queryFn: fetchHealth, refetchInterval: 15_000 });
@@ -32,7 +40,7 @@ export function StatusPage() {
   );
 }
 
-function HealthDetails({ result }: { result: { httpStatus: number; body: HealthResponse } }) {
+function HealthDetails({ result }: { result: HealthFetchResult }) {
   const { body } = result;
   const db = body.checks.database;
   return (

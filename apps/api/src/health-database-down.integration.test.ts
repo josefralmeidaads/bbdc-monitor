@@ -1,13 +1,13 @@
 import { healthResponseSchema } from "@bbdc/contracts";
-import { createDataSource } from "@bbdc/database";
+import { createDatabase } from "@bbdc/database";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 
 describe("GET /api/v1/health com PostgreSQL inacessível", () => {
   it("responde 503, banco 'down' e mensagem amigável sem vazar a URL de conexão", async () => {
     const unreachableUrl = "postgres://bbdc:senha-que-nao-pode-vazar@127.0.0.1:1/bbdc_inexistente";
-    const dataSource = createDataSource({ url: unreachableUrl, connectTimeoutMs: 500 });
-    const app = await buildApp({ dataSource });
+    const database = createDatabase({ url: unreachableUrl, connectTimeoutMs: 500 });
+    const app = await buildApp({ database });
 
     const response = await app.inject({ method: "GET", url: "/api/v1/health" });
 
@@ -23,5 +23,6 @@ describe("GET /api/v1/health com PostgreSQL inacessível", () => {
     expect(response.body).not.toContain("127.0.0.1:1");
     expect(response.headers["cache-control"]).toBe("no-store");
     await app.close();
+    await database.close();
   });
 });

@@ -1,25 +1,22 @@
 import { healthResponseSchema } from "@bbdc/contracts";
-import { createDataSource, recordHeartbeat, type DataSource } from "@bbdc/database";
+import { prepareTestDatabase, type Database } from "@bbdc/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { testDatabaseUrl } from "./test-support.js";
 
 describe("GET /api/v1/health", () => {
-  let dataSource: DataSource;
+  let database: Database;
 
   beforeAll(async () => {
-    dataSource = createDataSource({ url: testDatabaseUrl() });
-    await dataSource.initialize();
-    await dataSource.runMigrations({ transaction: "each" });
-    await dataSource.query(`TRUNCATE TABLE "job_runs"`);
+    database = await prepareTestDatabase(testDatabaseUrl());
   });
 
   afterAll(async () => {
-    await dataSource?.destroy();
+    await database?.close();
   });
 
   it("responde 200 e banco 'up' quando o PostgreSQL atende", async () => {
-    const app = await buildApp({ dataSource });
+    const app = await buildApp({ database });
 
     const response = await app.inject({ method: "GET", url: "/api/v1/health" });
 
@@ -32,9 +29,9 @@ describe("GET /api/v1/health", () => {
   });
 
   it("mostra o último sinal (heartbeat) registrado pelo worker", async () => {
-    await recordHeartbeat(dataSource, new Date("2026-11-09T21:00:00.000Z"));
-    await recordHeartbeat(dataSource, new Date("2026-11-09T21:30:00.000Z"));
-    const app = await buildApp({ dataSource });
+    await database.recordHeartbeat(new Date("2026-11-09T21:00:00.000Z"));
+    await database.recordHeartbeat(new Date("2026-11-09T21:30:00.000Z"));
+    const app = await buildApp({ database });
 
     const response = await app.inject({ method: "GET", url: "/api/v1/health" });
 

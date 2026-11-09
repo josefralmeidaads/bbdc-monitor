@@ -1,5 +1,6 @@
 import { loadRootEnvFile, parseEnv, workerEnvSchema } from "@bbdc/config";
-import { createDataSource, describeDatabaseError, recordHeartbeat } from "@bbdc/database";
+import { createDatabase } from "@bbdc/database";
+import { pino } from "pino";
 
 /**
  * Worker do MVP (ticket 04): só registra um heartbeat em `job_runs`, provando o caminho
@@ -7,30 +8,34 @@ import { createDataSource, describeDatabaseError, recordHeartbeat } from "@bbdc/
  */
 loadRootEnvFile();
 const env = parseEnv(workerEnvSchema);
-const dataSource = createDataSource({ url: env.DATABASE_URL });
-const intervalMs = env.WORKER_HEARTBEAT_SECONDS * 1000;
-let lastErrorMessage: string | null = null;
+const log = pino({ name: "worker" });
+const database = createDatabase({ url: env.DATABASE_URL });
+let lastProblem: string | null = null;
 
 async function tick(): Promise<void> {
+  const ping = await database.ping();
+  if (ping.status === "down") {
+    // Loga só quando a situação muda, para não inundar o terminal a cada tentativa.
+    if (ping.message !== lastProblem) log.error({ check: "database", retryInSeconds: env.WORKER_HEARTBEAT_SECONDS }, ping.message);
+    lastProblem = ping.message;
+    return;
+  }
   try {
-    if (!dataSource.isInitialized) await dataSource.initialize();
-    await recordHeartbeat(dataSource);
-    if (lastErrorMessage) console.log("✔ worker: conexão com o PostgreSQL restabelecida.");
-    lastErrorMessage = null;
+    await database.recordHeartbeat();
+    if (lastProblem) log.info({ check: "database" }, "conexão com o PostgreSQL restabelecida");
+    lastProblem = null;
   } catch (error) {
-    const message = describeDatabaseError(error);
-    if (message !== lastErrorMessage) console.error(`✖ worker: ${message} Nova tentativa em ${env.WORKER_HEARTBEAT_SECONDS}s.`);
-    lastErrorMessage = message;
+    log.error({ err: error }, "falha ao registrar heartbeat");
   }
 }
 
 await tick();
-const timer = setInterval(() => void tick(), intervalMs);
-console.log(`worker no ar · heartbeat a cada ${env.WORKER_HEARTBEAT_SECONDS}s`);
+const timer = setInterval(() => void tick(), env.WORKER_HEARTBEAT_SECONDS * 1000);
+log.info({ heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS }, "worker no ar");
 
 const shutdown = async (): Promise<void> => {
   clearInterval(timer);
-  if (dataSource.isInitialized) await dataSource.destroy();
+  await database.close();
   process.exit(0);
 };
 process.once("SIGINT", () => void shutdown());

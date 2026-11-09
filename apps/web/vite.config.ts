@@ -1,7 +1,10 @@
+import { apiAddressEnvSchema, loadRootEnvFile, parseEnv } from "@bbdc/config";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const apiTarget = `http://${process.env.API_HOST ?? "127.0.0.1"}:${process.env.API_PORT ?? "3333"}`;
+// Mesmo .env e mesmo schema da API: se API_PORT mudar, o proxy acompanha.
+loadRootEnvFile();
+const api = parseEnv(apiAddressEnvSchema);
 
 export default defineConfig({
   plugins: [react()],
@@ -9,6 +12,6 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: apiTarget, changeOrigin: false } },
+    proxy: { "/api": { target: `http://${api.API_HOST}:${api.API_PORT}`, changeOrigin: false } },
   },
 });

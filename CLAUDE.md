@@ -3,7 +3,7 @@
 PWA **privado, single-user** de apoio à decisão para acompanhar **40 BBDC3** (compradas via fracionário BBDC3F) dentro de um plano de 3–6 meses. UI e documentação funcional em **pt-BR**; código, identificadores e contratos em **inglês**. Briefing completo: `CLAUDE_MASTER_BBDC_MONITOR_TYPEORM_XP_COMPLETO.md` (seções 0–13 cumulativas).
 
 ## Antes de agir (toda sessão)
-1. Ler este arquivo e **`specs/handoffs/2026-11-09-retomada-ticket-04.md`** (estado atual, passos e armadilhas); depois só o ticket ativo em `specs/tickets/issues/` e o que ele citar.
+1. Ler este arquivo e **`specs/handoffs/RETOMADA.md`** (estado atual, próximo ticket e armadilhas; sempre atualizado); depois só o ticket ativo em `specs/tickets/issues/` e o que ele citar.
 2. Para regra financeira ou de alerta: `specs/030-domain-and-financial-rules.md`, `GLOSSARY.md` e os ADRs da área.
 3. Ao terminar: atualizar ticket, matriz em `specs/README.md`, ADR/glossário se a decisão mudou e o handoff se a fase mudou.
 
@@ -40,7 +40,7 @@ docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
 ## Comandos (Windows, Node 22.13, pnpm 9.12.0)
-Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (sem testes unitários até o ticket 06), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (3/3), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
+Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (3/3), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (5/5), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
 Ordem de primeira execução em `README.md`. Planejados: `db:seed`, `test:e2e`.
 Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 

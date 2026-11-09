@@ -1,4 +1,4 @@
-# Retomada — ticket 04 (leia só isto + CLAUDE.md para começar)
+# Retomada — ticket 04 (SUPERADO: ticket 04 concluído; use RETOMADA.md)
 
 **Atualizado:** 09/11/2026 · **Branch:** `fase-0-descoberta` (sem remoto) · **Fase:** 2 (gate da Fase 1 aprovado)
 Histórico completo (não reler sem necessidade): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md).

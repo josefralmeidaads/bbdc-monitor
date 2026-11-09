@@ -4,9 +4,9 @@
 
 ## Ambiente local (Fase 2)
 - Pré-requisitos verificados nesta máquina em 09/11/2026: Node v22.13.0, pnpm 9.12.0, Docker 29.6.1, Docker Compose v5.3.0, Git 2.55.0. `psql` não instalado (não necessário: usar o container).
-- `infra/docker-compose.yml`: `postgres:17` (versão a fixar), volume nomeado, healthcheck `pg_isready`.
-- `pnpm dev` (Turborepo) sobe web, api e worker; o script de bootstrap verifica a conexão com o banco e falha com mensagem clara (“PostgreSQL indisponível em localhost:5432 — rode `pnpm db:up`”), sem esconder o erro.
-- Scripts planejados: `pnpm db:up`, `db:migrate`, `db:revert`, `db:seed`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `build`.
+- `infra/docker-compose.yml`: `postgres:17.11-alpine` (tag fixada), volume nomeado, healthcheck `pg_isready`, porta do host `POSTGRES_PORT` (padrão **5434**; 5432/5433 são usadas por outros projetos nesta máquina).
+- `pnpm dev` (Turborepo) sobe web, api e worker; o preflight (`scripts/dev-preflight.mjs`) checa Node, `.env` e a porta do PostgreSQL e, se o banco estiver fora, **avisa em destaque e sobe mesmo assim** (decisão do ticket 04: a falha não é escondida; o `/health` responde 503 com mensagem clara e a API/worker registram o erro em log JSON).
+- Scripts existentes: `pnpm db:up`, `db:down`, `db:migrate`, `db:revert`, `lint`, `typecheck`, `test`, `test:integration`, `build`. Planejados: `db:seed`, `test:e2e`.
 
 ## CI (local primeiro; GitHub Actions só quando houver repositório aprovado)
 lint → typecheck → unit → integration (PostgreSQL service) → e2e smoke → `pnpm audit --prod` + scanner de segredos → build → Lighthouse CI.

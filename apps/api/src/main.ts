@@ -1,24 +1,22 @@
 import { apiEnvSchema, loadRootEnvFile, parseEnv } from "@bbdc/config";
-import { createDataSource, describeDatabaseError } from "@bbdc/database";
+import { createDatabase } from "@bbdc/database";
 import { buildApp } from "./app.js";
 
 loadRootEnvFile();
 const env = parseEnv(apiEnvSchema);
-const dataSource = createDataSource({ url: env.DATABASE_URL });
+const database = createDatabase({ url: env.DATABASE_URL });
+const app = await buildApp({ database, logger: true });
 
-try {
-  await dataSource.initialize();
-} catch (error) {
-  // Não esconde a falha: avisa claramente e segue no ar para o /health responder 503.
-  console.error(`\n✖ API: ${describeDatabaseError(error)}\n  GET /api/v1/health responderá 503 até o banco voltar.\n`);
+const ping = await database.ping();
+if (ping.status === "down") {
+  // Não esconde a falha: registra claramente e segue no ar para o /health responder 503.
+  app.log.error({ check: "database" }, `${ping.message} GET /api/v1/health responderá 503 até o banco voltar.`);
 }
-
-const app = await buildApp({ dataSource, logger: true });
 
 const shutdown = async (signal: string): Promise<void> => {
   app.log.info({ signal }, "encerrando API");
   await app.close();
-  if (dataSource.isInitialized) await dataSource.destroy();
+  await database.close();
   process.exit(0);
 };
 process.once("SIGINT", () => void shutdown("SIGINT"));

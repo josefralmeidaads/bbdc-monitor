@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "migrate": "tsx src/cli.ts run",
     "revert": "tsx src/cli.ts revert",
-    "status": "tsx src/cli.ts show"
+    "status": "tsx src/cli.ts status"
   },
   "dependencies": {
     "@bbdc/config": "workspace:*",
