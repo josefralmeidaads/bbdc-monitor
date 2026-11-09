@@ -1,0 +1,9 @@
+<!doctype html>
+<!-- Harness de captura: o Chrome headless não renderiza viewport < 500 px; o iframe garante a largura exata.
+     Uso: harness.html?w=390&h=900&src=<URL codificada da página com ?measure=1 se quiser medir overflow> -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}iframe{border:0;display:block}</style></head>
+<body><iframe id="f"></iframe><script>
+const q = new URLSearchParams(location.search), f = document.getElementById('f');
+f.width = q.get('w'); f.height = q.get('h') || 900; f.src = q.get('src');
+addEventListener('message', e => { document.body.setAttribute('data-measure', e.data); });
+</script></body></html>

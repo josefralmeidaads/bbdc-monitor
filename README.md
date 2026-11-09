@@ -43,6 +43,7 @@ packages/config     carregamento do .env (Node nativo) + validação Zod
 packages/contracts  schemas Zod dos contratos HTTP
 packages/database   TypeORM 1.x (EntitySchema), DataSource, migrations, runner
 infra/          docker-compose do PostgreSQL
+scripts/        preflight do dev e ferramentas de evidência (capture.sh)
 prototype/      protótipo estático aprovado (ticket 01)
 specs/          specs, ADRs, tickets, handoffs, evidências
 ```

@@ -3,7 +3,7 @@
 PWA **privado, single-user** de apoio à decisão para acompanhar **40 BBDC3** (compradas via fracionário BBDC3F) dentro de um plano de 3–6 meses. UI e documentação funcional em **pt-BR**; código, identificadores e contratos em **inglês**. Briefing completo: `CLAUDE_MASTER_BBDC_MONITOR_TYPEORM_XP_COMPLETO.md` (seções 0–13 cumulativas).
 
 ## Antes de agir (toda sessão)
-1. Ler este arquivo, `specs/README.md`, o ticket ativo em `specs/tickets/` e o último arquivo em `specs/handoffs/`.
+1. Ler este arquivo e **`specs/handoffs/2026-11-09-retomada-ticket-04.md`** (estado atual, passos e armadilhas); depois só o ticket ativo em `specs/tickets/issues/` e o que ele citar.
 2. Para regra financeira ou de alerta: `specs/030-domain-and-financial-rules.md`, `GLOSSARY.md` e os ADRs da área.
 3. Ao terminar: atualizar ticket, matriz em `specs/README.md`, ADR/glossário se a decisão mudou e o handoff se a fase mudou.
 
@@ -24,7 +24,7 @@ O app existe para **cumprir o plano do investidor**, não para copiar o home bro
 - **Pedir aprovação antes de:** criar repositório remoto ou fazer push, deploy, contratar ou cadastrar em serviços (inclui token brapi), gastos, instalar pacotes/binários de fonte desconhecida, ações destrutivas (drop, reset, `rm -rf`, force push).
 - Segredos só em `.env` do servidor (nunca `VITE_*`, nunca no Git). Logs e evidências sem tokens, cookies ou PII.
 
-## Mapa do monorepo (planejado — Fase 2)
+## Mapa do monorepo (existem hoje: apps/web, apps/api, apps/worker, packages/config, packages/contracts, packages/database; o resto é planejado)
 ```
 apps/web        React + Vite + PWA (vite-plugin-pwa), TanStack Query, shadcn/ui + Radix, Recharts (lazy)
 apps/api        Fastify: presentation → application → infrastructure (TypeORM, providers, push)
@@ -39,8 +39,13 @@ specs/          specs, ADRs, tickets, handoffs, evidence
 docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
-## Comandos
-Ainda **não existem** (repositório sem código na Fase 0). Planejados no ticket 04: `pnpm dev`, `pnpm db:up`, `db:migrate`, `db:revert`, `db:seed`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `build`. Atualizar esta seção com os comandos **validados nesta máquina** (Windows, Node v22.13.0, pnpm 9.12.0, Docker 29.6.1) quando o ticket 04 for concluído.
+## Comandos (Windows, Node 22.13, pnpm 9.12.0)
+Validados em 09/11/2026: `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test`, teste de integração “banco inacessível”.
+Ainda **não validados** (Docker sem virtualização): `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` completo, `pnpm dev`. Ordem e detalhes em `README.md` e no handoff de retomada. Planejados: `db:seed`, `test:e2e`.
+Capturas/medições de layout: `scripts/evidence/capture.sh`.
+
+## Preferências do investidor
+Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUserQuestion) indicando a opção **recomendada**. Commits locais ao fim de cada ticket são permitidos; remoto/push/deploy/gastos nunca sem aprovação.
 
 ## Qualidade
 - **TDD** (skill `tdd`) nos seams acordados para cálculo financeiro, frescor, alertas, dedup, contratos e autorização. Valores esperados vêm da tabela DR-19 e de exemplos independentes, nunca recalculados como o código faz.

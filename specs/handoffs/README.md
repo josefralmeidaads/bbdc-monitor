@@ -4,4 +4,5 @@ Um arquivo por fase ou sessão relevante: `YYYY-MM-DD-<fase>.md`. Conteúdo: o q
 
 | Data | Arquivo | Fase |
 |---|---|---|
-| 09/11/2026 | [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md) | 0 — Descoberta |
+| 09/11/2026 | [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md) | 0–2 — histórico completo |
+| 09/11/2026 | **[2026-11-09-retomada-ticket-04.md](2026-11-09-retomada-ticket-04.md)** | **Ponto de retomada atual** |
