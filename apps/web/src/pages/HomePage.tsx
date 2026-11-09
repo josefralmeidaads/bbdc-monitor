@@ -1,6 +1,7 @@
 import { healthResponseSchema, type HealthResponse } from "@bbdc/contracts";
-import { Button, EmptyState, ErrorState, Fact, FactList, Page, Section, Skeleton, Tarja } from "@bbdc/ui";
+import { Button, EmptyState, ErrorState, Fact, FactList, Page, Section, Skeleton } from "@bbdc/ui";
 import { useQuery } from "@tanstack/react-query";
+import { formatDateTime } from "../format.js";
 
 interface HealthFetchResult {
   httpStatus: number;
@@ -14,11 +15,7 @@ async function fetchHealth(): Promise<HealthFetchResult> {
   return { httpStatus: response.status, body };
 }
 
-// RNF-02: dd/MM/yyyy HH:mm no fuso de São Paulo.
-const dateTime = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo",
-});
-const formatDate = (iso: string | null): string => (iso ? dateTime.format(new Date(iso)).replace(", ", " ") : "nenhum registro ainda");
+const formatHeartbeat = (iso: string | null): string => (iso ? formatDateTime(iso) : "nenhum registro ainda");
 
 export function HomePage() {
   const query = useQuery({ queryKey: ["health"], queryFn: fetchHealth, refetchInterval: 15_000 });
@@ -62,20 +59,19 @@ function HealthDetails({ result }: { result: HealthFetchResult }) {
   const db = body.checks.database;
   return (
     <>
-      <p className="type-verdict mt-0 mb-3">{body.status === "ok" ? "Sim" : "Parcialmente"}</p>
+      {/* Saúde técnica, não sinal do plano: nada de veredito nem tarja aqui (DESIGN.md reserva os dois ao plano). */}
+      <p className="mt-0 mb-2 text-answer font-bold">{body.status === "ok" ? "Sim" : "Parcialmente"}</p>
       <FactList>
         <Fact label="API">no ar · HTTP {result.httpStatus}</Fact>
         <Fact label="PostgreSQL">{db.status === "up" ? `conectado · ${db.latencyMs ?? "?"} ms` : "indisponível"}</Fact>
         <Fact label="Último sinal do worker">
-          {db.status === "down" ? "não verificável (banco fora)" : formatDate(body.checks.worker.lastHeartbeatAt)}
+          {db.status === "down" ? "não verificável (banco fora)" : formatHeartbeat(body.checks.worker.lastHeartbeatAt)}
         </Fact>
-        <Fact label="Verificado em">{formatDate(body.checkedAt)}</Fact>
+        <Fact label="Verificado em">{formatDateTime(body.checkedAt)}</Fact>
       </FactList>
       {db.message && (
         <div className="mt-4">
-          <Tarja tone="preta" title="Banco de dados indisponível">
-            {db.message}
-          </Tarja>
+          <ErrorState title="Banco de dados indisponível.">{db.message}</ErrorState>
         </div>
       )}
     </>

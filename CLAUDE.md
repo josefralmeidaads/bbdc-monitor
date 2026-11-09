@@ -24,24 +24,25 @@ O app existe para **cumprir o plano do investidor**, não para copiar o home bro
 - **Pedir aprovação antes de:** criar repositório remoto ou fazer push, deploy, contratar ou cadastrar em serviços (inclui token brapi), gastos, instalar pacotes/binários de fonte desconhecida, ações destrutivas (drop, reset, `rm -rf`, force push).
 - Segredos só em `.env` do servidor (nunca `VITE_*`, nunca no Git). Logs e evidências sem tokens, cookies ou PII.
 
-## Mapa do monorepo (existem hoje: apps/web, apps/api, apps/worker, packages/config, packages/contracts, packages/database; o resto é planejado)
+## Mapa do monorepo (existem hoje: apps/web, apps/api, apps/worker, packages/config, packages/contracts, packages/database, packages/ui, e2e; o resto é planejado)
 ```
 apps/web        React + Vite + PWA (vite-plugin-pwa), TanStack Query, shadcn/ui + Radix, Recharts (lazy)
 apps/api        Fastify: presentation → application → infrastructure (TypeORM, providers, push)
 apps/worker     coleta de cotações, avaliação do plano, entrega de push (advisory locks)
 packages/domain     regras puras (portfolio math, freshness, plan evaluation, dedup) — sem ORM
 packages/contracts  schemas Zod, DTOs, erros públicos
-packages/ui         tokens Atlas Finance + componentes
-packages/config     presets TS/ESLint/Tailwind
+packages/ui         tokens Atlas Finance + preset Tailwind 4 + componentes (ADR-0009)
+packages/config     env (Node nativo + Zod); presets TS/ESLint
 packages/testing    fixtures (inclui specs/research/fixtures)
+e2e/            Playwright (Chrome local) + axe — `pnpm test:e2e`
 infra/          docker-compose (PostgreSQL), scripts
 specs/          specs, ADRs, tickets, handoffs, evidence
 docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
 ## Comandos (Windows, Node 22.13, pnpm 9.12.0)
-Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (3/3), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (5/5), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
-Ordem de primeira execução em `README.md`. Planejados: `db:seed`, `test:e2e`.
+Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (70/70 após o ticket 05), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (5/5), `pnpm test:e2e` (67 + 1 pulado, ticket 05; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
+Ordem de primeira execução em `README.md`. Planejado: `db:seed`.
 Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 
 ## Preferências do investidor

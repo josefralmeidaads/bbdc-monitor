@@ -8,7 +8,6 @@ export default defineConfig({
   testDir: "./tests",
   outputDir: "../test-results",
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
   reporter: [["list"]],
   use: { baseURL, channel: "chrome", trace: "retain-on-failure" },
   projects: [

@@ -1,6 +1,6 @@
 import { EmptyState, Page } from "@bbdc/ui";
 import { Link } from "react-router";
-import { paths } from "../navigation.js";
+import { paths, sidebarItems } from "../navigation.js";
 
 // Telas que ainda não existem: dizem o que vão mostrar e quando chegam, sem números de mentira.
 
@@ -46,10 +46,12 @@ export function HistoryPage() {
 }
 
 export function MorePage() {
-  const links = [
-    { to: paths.history, label: "Histórico", hint: "Lançamentos e auditoria" },
-    { to: paths.settings, label: "Configurações", hint: "Tema e, depois, avisos" },
-  ];
+  const hints: Partial<Record<string, string>> = {
+    [paths.history]: "Lançamentos e auditoria",
+    [paths.settings]: "Tema e, depois, avisos",
+  };
+  // Mesmos rótulos e caminhos da sidebar: só o que não cabe na barra inferior.
+  const links = sidebarItems.filter((item) => hints[item.href]).map((item) => ({ to: item.href, label: item.label, hint: hints[item.href] }));
   return (
     <Page title="Mais">
       <ul className="m-0 mt-4 list-none p-0">

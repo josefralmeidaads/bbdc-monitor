@@ -28,15 +28,18 @@ Com o banco desligado, `pnpm dev` avisa no terminal e sobe mesmo assim: `GET /ap
 | `pnpm dev` | Checa Node/.env/PostgreSQL e sobe web, API e worker com recarga automática (Turborepo) |
 | `pnpm typecheck` | TypeScript estrito em todos os pacotes |
 | `pnpm lint` | ESLint com regras de tipo; bloqueia Prisma e TypeORM fora de `packages/database` |
+packages/ui         design system Atlas Finance (tokens, preset Tailwind 4, componentes)
+e2e/            testes Playwright + axe
 | `pnpm test` | Testes unitários (sem banco) |
 | `pnpm test:integration` | Testes de integração com o banco `bbdc_test` (exige `pnpm db:up`) |
+| `pnpm test:e2e` | E2E Playwright + axe no Google Chrome instalado (sobe só o web; API mockada) |
 | `pnpm build` | Build do web (Vite) |
 | `pnpm db:up` / `pnpm db:down` | Liga/desliga o PostgreSQL em Docker |
 | `pnpm db:migrate` / `pnpm db:revert` | Aplica / desfaz a última migration |
 
 ## Estrutura
 ```
-apps/web        React + Vite (tela técnica de status por enquanto)
+apps/web        React + Vite + React Router 7 (AppShell; Início com status técnico, demais telas provisórias)
 apps/api        Fastify — GET /api/v1/health
 apps/worker     heartbeat em job_runs (coletas chegam nos próximos tickets)
 packages/config     carregamento do .env (Node nativo) + validação Zod

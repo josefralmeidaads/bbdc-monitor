@@ -40,14 +40,14 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-09 | 03, 24 | dedup de notícia + allowlist | — |
 | RF-10 / critério final 6 | 21, 22, 30 | integração push fake + checklist manual | — |
 | RF-11 | 23 | E2E consentimento | — |
-| RF-12 | 05, 29 | E2E configurações | — |
+| RF-12 | 05 ✅ (tema), 29 | E2E configurações | [05-atlas-finance](evidence/05-atlas-finance/README.md) |
 | RF-13 | 12 | integração cash_ledger | — |
 | RF-14 / critério final 9 | 19, 32 | integração 401/403 | — |
 | RF-15 | 25 | E2E experimento | — |
 | RF-16 | 20 | E2E offline | — |
 | Critério final 1 | 04 ✅ | onboarding + `pnpm dev` ponta a ponta | [04-skeleton](evidence/04-skeleton/README.md) |
 | Critério final 5 | 15 | dedup + idempotência | — |
-| Critério final 7 | 01, 05, 17 | Playwright 320/1920 + axe | — |
+| Critério final 7 | 01, 05 ✅ (shell), 17 | Playwright 320–1920 + axe | [05-atlas-finance](evidence/05-atlas-finance/README.md) |
 | Critério final 8 | 04 (local ✅), 26, 28 | lint/typecheck/unit/integration/build/audit locais | [04-skeleton](evidence/04-skeleton/README.md) |
 | Critério final 10 | 32 + docs | revisão de docs | — |
 | Briefing §11 | 02, 09, 25, 27 | relatórios de pesquisa | — |

@@ -2,6 +2,10 @@
 
 | Termo (UI, pt-BR) | Identificador (código) | Definição |
 |---|---|---|
+| Tarja | `Tarja` (`tone`: `ambar` · `vermelha` · `preta`) | Faixa de ponta a ponta que aparece só quando o plano pede revisão: âmbar = avaliar, vermelha = revisar risco, preta = dados insuficientes. Termo do design (DESIGN.md), mantido em pt-BR no código por ser nome próprio do sistema visual. |
+| Pergunta da bula | `Section.question` | Título de seção em forma de pergunta (“O que o plano diz hoje?”); nunca há rótulo acima. |
+| Linha de bula | `Fact` / `FactList` | Rótulo · pontilhado-guia · valor, com subtítulo opcional explicando a base do número. |
+| Tema | `ThemePreference` (`dark` · `light` · `system`) | Preferência visual do aparelho (Escuro, Claro, Automático); não é dado do plano e não vai ao servidor. |
 | Posição | `Holding` | Quantidade e custo de um ativo derivados do livro de transações. |
 | Lançamento | `Transaction` | Compra, venda, provento, ajuste ou evento corporativo registrado manualmente. Imutável; correção = estorno. |
 | Livro de caixa | `CashLedgerEntry` | Movimento de saldo não aplicado/orçamento. |

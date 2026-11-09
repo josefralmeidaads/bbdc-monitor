@@ -29,6 +29,14 @@ colors:
   tarja-vermelha: "#c4302b"
   on-tarja-vermelha: "#ffffff"
   tarja-preta: "#04060a"
+  focus-night: "#a9c1ff"
+  selection-night: "#2c4170"
+  focus-day: "#1f47b8"
+  selection-day: "#cdd9ff"
+  tarja-ambar-day: "#f2b01e"
+  tarja-vermelha-day: "#b71c1c"
+  tarja-preta-day: "#15171c"
+  on-tarja-preta-day: "#f6f4ee"
 typography:
   verdict:
     fontFamily: "Archivo, system-ui, sans-serif"
@@ -161,11 +169,12 @@ Estratégia: **contida, com cor fazendo trabalho**. Fundo tingido de azul-noite,
 ### Named Rules
 - **Regra da tarja:** cor saturada de estado vive só na tarja, de ponta a ponta, sempre com texto. Nunca como borda lateral de cartão.
 - **Regra do sinal:** ganho/perda sempre com sinal (+/−), ícone de tendência e texto para leitor de tela; a cor (`gain`/`loss`) é reforço. Dado desatualizado tira a cor dos deltas (tons neutros).
-- **Contraste verificado (09/11/2026):** todos os pares texto/fundo ≥ 4,5:1 nos dois temas (menor: texto branco na tarja vermelha, 5,52:1; `ink-3` claro sobre folha elevada, 4,89:1).
+- **Contraste verificado automaticamente (`pnpm test`, `packages/ui/src/tokens.test.ts`):** todos os pares texto/fundo ≥ 4,5:1 e o anel de foco ≥ 3:1 nos dois temas. Menores em 09/11/2026: `ink-3` sobre folha elevada — 4,89:1 (claro) e 5,22:1 (escuro); anel de foco ≥ 6,71:1.
+- **Tema claro das tarjas:** âmbar `#f2b01e`, vermelha `#b71c1c`, preta `#15171c` com texto `#f6f4ee` (a preta clara não tem filete). Foco `#a9c1ff` / `#1f47b8`; seleção de texto `#2c4170` / `#cdd9ff`.
 
 ## Typography
 
-Uma família só: **Archivo** (eixo de largura 62–125), carregada do Google Fonts no protótipo; **autohospedar na Fase 2** (CSP). Algarismos tabulares em tudo (`font-variant-numeric: tabular-nums`).
+Uma família só: **Archivo** (eixo de largura 62–125). **Autohospedada** desde o ticket 05 (`@fontsource-variable/archivo`, eixos de peso e largura, `font-display: swap`); nada de Google Fonts em runtime (CSP). O protótipo ainda usa o Google Fonts. Algarismos tabulares em tudo (`font-variant-numeric: tabular-nums`).
 
 ### Hierarchy
 - **Veredito** (o rótulo do plano: MANTER, AVALIAR COMPRA…): 40–64 px, peso 800, largura 62%, caixa-alta.
@@ -181,10 +190,16 @@ Uma família só: **Archivo** (eixo de largura 62–125), carregada do Google Fo
 - Ordem de leitura no celular (Início): veredito → composição → procedência/régua → cenários → contraindicações → aviso.
 - Margens laterais: 16 px (< 768), 32 px (768–1439), 64 px (≥ 1440). Sem rolagem horizontal de 320 a 1920 px (verificado em 120 combinações).
 - Seções separadas por filete de 1 px, nunca por cartões.
+- Espaço: escala de 4 px do Tailwind. Os passos 1–8 deste arquivo (4, 8, 12, 16, 24, 32, 48, 64 px) são as classes `1, 2, 3, 4, 6, 8, 12, 16` (ex.: passo 5 = 24 px = `p-6`).
+- Breakpoints do preset: `sm 360`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1440`, `3xl 1920`.
 
 ## Elevation & Depth
 
 Plano. Profundidade só em diálogos (`0 8px 24px` com desfoque suave). No escuro, a separação vem de filetes e de um degrau de folha, não de sombra.
+
+## Motion
+
+Só para mudança de estado (cor, fundo, 1 px de elevação no hover do primário): `--motion-fast` 120 ms, `--motion-base` 180 ms, curva `cubic-bezier(.16, 1, .3, 1)`. Com `prefers-reduced-motion: reduce`, transições e animações vão a **0 s** (o estado continua mudando, só sem animação). Nunca animar preço sem dado novo.
 
 ## Shapes
 
@@ -209,8 +224,22 @@ Faixa full-bleed, título em caixa-alta condensada 15 px + frase de 14 px; `role
 ### Régua do plano (signature)
 SVG desenhado na largura real do contêiner; menos rótulos abaixo de 460 px; o preço é um traço de 3 px cuja forma codifica a qualidade do dado; legenda textual sempre presente; `aria-label` com preço e qualidade.
 
+### Estados
+- **Vazio:** frase curta em negrito (17 px, caixa normal) + o que vai aparecer ali e quando. Nunca caixa-alta: a pergunta da bula acima já é o título.
+- **Erro:** ícone de alerta em tinta (sem cor de estado), problema + o que fazer, `role="alert"`, ação “Verificar de novo”.
+- **Sem conexão:** linha tracejada com ícone e o horário do último dado salvo, `role="status"`.
+- **Carregando:** esqueleto na largura do texto que vem, contêiner com `aria-busy` e texto para leitor de tela.
+- Veredito e tarja são **do plano**: saúde técnica (API, banco) usa estados comuns, nunca veredito nem tarja.
+
+### Seletor de tema
+Grupo de rádios nativo (setas trocam, Tab sai): **Escuro** (padrão) · **Claro** · **Automático** (segue o aparelho, termo do iOS). Vale só no aparelho; aplicado antes da primeira pintura.
+
 ### Carimbo
 Selos de histórico (“Lançado”, “Motivo a identificar”, “CVM”) em caixa-alta condensada, contorno de 1,5 px, leve rotação de −2°. Nada some: estornos e pendências são carimbados.
+
+## Implementação
+
+`packages/ui` (`@bbdc/ui`, ADR-0009): `tokens.css` (cores por tema — fonte de verdade), `styles.css` (preset Tailwind 4: remove a paleta padrão; papéis `type-verdict`, `type-page-title`, `type-question`, `type-tarja`, `type-brand`, `type-caption`, `type-dialog-title`; `gutter-x`/`bleed-x` para margens e tarja de ponta a ponta; base que tematiza seleção, cursor, scrollbar e foco). Componentes: `AppShell`, `Page`, `Section`, `FactList`/`Fact`, `Tarja`, `EmptyState`, `ErrorState`, `OfflineBanner`, `Skeleton`, `Button`, `ThemeSelector`.
 
 ## Do's and Don'ts
 

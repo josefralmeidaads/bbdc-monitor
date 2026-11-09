@@ -10,6 +10,8 @@
 Uma régua horizontal de preço com as faixas do plano (risco 11,50/12,00/12,40 · entrada 12,60–12,90 · custo 12,71 · recuperação 13,40 · venda parcial 14,00–14,50 · realização 15–16 / 17–18 · cenário 18–20) e um marcador do preço atual cujo **contorno indica o frescor** (sólido = fechamento oficial; tracejado = atrasado; vazado = desatualizado), com rótulo textual de idade. Aparece compacta na Visão geral e completa na tela do Ativo. Cor nunca é o único código: cada faixa tem rótulo e padrão.
 
 ## Tokens (primitivos → semânticos)
+> **Substituída pelo [DESIGN.md](../DESIGN.md) (ticket 05, ADR-0009).** A tabela abaixo é anterior ao protótipo aprovado (ticket 01) e fica só como histórico. Valores vigentes: `packages/ui/src/tokens.css` (cores, verificadas por `tokens.test.ts`) e `packages/ui/src/styles.css` (preset Tailwind 4: tipo Archivo autohospedada, raios 4/6/10/pílula, breakpoints, movimento 120/180 ms com `cubic-bezier(.16,1,.3,1)`).
+
 | Grupo | Tokens semânticos (exemplos) | Claro | Escuro |
 |---|---|---|---|
 | color | `surface`, `surface-raised`, `rail` (shell), `text`, `text-muted`, `border`, `accent`, `focus-ring` | `#FAFAFA`, `#FFFFFF`, `#14213D`, `#09090B`, `#52525B`, `#E4E4E7`, `#2563EB`, `#1D4ED8` | `#0B0F17`, `#121826`, `#0E1A33`, `#F4F4F5`, `#A1A1AA`, `#27303F`, `#60A5FA`, `#93C5FD` |
@@ -24,6 +26,8 @@ Uma régua horizontal de preço com as faixas do plano (risco 11,50/12,00/12,40 
 Contraste de cada par texto/fundo a validar automaticamente (ticket D-01); valores podem ser ajustados para atingir AA.
 
 ## Componentes base (shadcn/ui + Radix, Lucide)
+> **Ticket 05:** base feita com elementos nativos + Tailwind + Lucide (`packages/ui`), sem shadcn/Radix: nada ainda precisa de diálogo, menu ou popover. shadcn/ui + Radix entram no primeiro componente que precise de foco preso (`ExplainDialog`, ticket 14).
+
 `AppShell` (bottom nav < 1024, sidebar ≥ 1024), `MoneyValue` (pt-BR, sinal textual “+”/“−” e ícone ▲▼), `FreshnessBadge`, `QuoteTransparencyPanel`, `PlanRuler`, `RecommendationCard` + `ExplainDialog`, `ScenarioTable`, `TransactionForm` com confirmação, `AlertHistoryList`, `EmptyState`, `ErrorState`, `OfflineBanner`, `Skeleton`, `ChartWithTable` (Recharts lazy + tabela alternativa).
 
 ## Estados obrigatórios por tela

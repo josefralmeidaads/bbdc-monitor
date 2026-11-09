@@ -24,8 +24,6 @@ export interface AppShellProps {
   /** Adaptador do roteador do app (o pacote de UI não conhece o roteador). */
   linkComponent: ComponentType<ShellLinkProps>;
   sidebarFoot?: ReactNode;
-  /** Conteúdo à direita da barra superior; sem ele, a barra some no desktop. */
-  topbarEnd?: ReactNode;
   children: ReactNode;
 }
 
@@ -38,7 +36,6 @@ export function AppShell({
   pathname,
   linkComponent: Link,
   sidebarFoot,
-  topbarEnd,
   children,
 }: AppShellProps) {
   const current = (item: NavItem) => (isNavItemActive(item, pathname) ? ("page" as const) : undefined);
@@ -68,16 +65,13 @@ export function AppShell({
               {item.label}
             </Link>
           ))}
-          {sidebarFoot && <div className="mt-auto px-3 text-[12px] leading-snug text-ink-3">{sidebarFoot}</div>}
+          {sidebarFoot && <div className="type-caption mt-auto px-3 font-normal text-ink-3">{sidebarFoot}</div>}
         </nav>
 
         <div className="min-w-0">
-          <header
-            className={`gutter-x sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-rule bg-ground pt-[calc(env(safe-area-inset-top)+12px)] pb-3 ${topbarEnd ? "" : "lg:hidden"}`}
-          >
-            <span className="type-brand lg:hidden">{brand}</span>
-            <span className="flex-1" />
-            {topbarEnd}
+          {/* Barra superior só no celular/tablet; no desktop a marca está na sidebar. */}
+          <header className="gutter-x sticky top-0 z-10 flex min-h-14 items-center border-b border-rule bg-ground pt-[calc(env(safe-area-inset-top)+12px)] pb-3 lg:hidden">
+            <span className="type-brand">{brand}</span>
           </header>
 
           <main

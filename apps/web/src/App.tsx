@@ -1,4 +1,4 @@
-import { AppShell, type ShellLinkProps } from "@bbdc/ui";
+import { APP_NAME, AppShell, type ShellLinkProps } from "@bbdc/ui";
 import { useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { bottomItems, paths, sidebarItems } from "./navigation.js";
@@ -28,7 +28,7 @@ export function App() {
 
   return (
     <AppShell
-      brand="BBDC Monitor"
+      brand={APP_NAME}
       sidebarItems={sidebarItems}
       bottomItems={bottomItems}
       pathname={pathname}

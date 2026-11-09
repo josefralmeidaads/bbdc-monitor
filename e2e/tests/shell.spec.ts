@@ -104,7 +104,17 @@ test.describe("AppShell", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configurações");
   });
 
-  for (const width of [320, 1920]) {
+  test("fronteira do RNF-05: barra inferior até 1023 px, sidebar a partir de 1024 px", async ({ page }) => {
+    const shown = async () => (await visibleNav(page)).getByRole("link").count();
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await page.goto("/");
+    expect(await shown()).toBe(5);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect.poll(shown).toBe(6);
+  });
+
+  // RNF-05: todas as larguras listadas, todas as telas.
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     test(`sem rolagem horizontal em ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       for (const route of routes) {
@@ -136,7 +146,7 @@ test.describe("tema", () => {
     await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
   });
 
-  test("'Do aparelho' segue o sistema e reage à mudança", async ({ page }) => {
+  test("'Automático' segue o sistema e reage à mudança", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });
     await setStoredTheme(page, "system");
     await page.goto("/configuracoes");

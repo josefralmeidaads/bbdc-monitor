@@ -56,7 +56,8 @@ export interface ErrorStateProps {
 export function ErrorState({ title, children, action }: ErrorStateProps) {
   return (
     <div role="alert" className="flex max-w-[65ch] gap-3 py-2">
-      <TriangleAlert aria-hidden size={22} strokeWidth={1.75} className="mt-0.5 shrink-0 text-loss" />
+      {/* Sem cor de estado: cor saturada vive só na tarja (DESIGN.md); ícone + texto + role="alert" bastam. */}
+      <TriangleAlert aria-hidden size={22} strokeWidth={1.75} className="mt-0.5 shrink-0 text-ink" />
       <div>
         <p className="m-0 text-answer font-semibold">{title}</p>
         <div className="text-ink-2">{children}</div>
@@ -88,17 +89,16 @@ export function OfflineBanner({ children }: OfflineBannerProps) {
 export interface SkeletonProps {
   /** Largura em caracteres do texto que vai substituir. */
   chars?: number;
-  className?: string;
 }
 
 /** Marca de carregamento; o contêiner deve ter `aria-busy` e um texto para leitor de tela. */
-export function Skeleton({ chars = 8, className = "" }: SkeletonProps) {
+export function Skeleton({ chars = 8 }: SkeletonProps) {
   const style: CSSProperties = { width: `${chars}ch` };
   return (
     <span
       aria-hidden
       style={style}
-      className={`inline-block h-[1em] animate-pulse rounded-xs bg-sheet-2 align-middle ${className}`}
+      className="inline-block h-[1em] animate-pulse rounded-xs bg-sheet-2 align-middle"
     />
   );
 }

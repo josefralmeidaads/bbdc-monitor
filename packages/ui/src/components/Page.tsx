@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { APP_NAME } from "../brand.js";
 
 export interface PageProps {
-  /** Título da tela: vira o h1 e o título da aba ("<título> · BBDC Monitor"). */
+  /** Título da tela: vira o h1 e o título da aba ("<título> · <APP_NAME>"). */
   title: string;
   children: ReactNode;
 }
@@ -9,7 +10,7 @@ export interface PageProps {
 export function Page({ title, children }: PageProps) {
   return (
     <div className="mx-auto max-w-(--content-max)">
-      <title>{`${title} · BBDC Monitor`}</title>
+      <title>{`${title} · ${APP_NAME}`}</title>
       <h1 className="type-page-title mt-6 mb-2">{title}</h1>
       {children}
     </div>
