@@ -53,10 +53,30 @@ describe("GET /api/v1/health", () => {
     const after = healthResponseSchema.parse((await app.inject({ method: "GET", url: "/api/v1/health" })).json());
 
     expect(after.status).toBe("ok"); // coleta parada não derruba a API: é aviso, não indisponibilidade
+    expect(after.checks.quotes.realtime).toBeNull(); // MT5 nunca ligado
     expect(after.checks.quotes.lastCollection).toEqual({
       status: "failed",
       at: "2026-11-09T21:00:01.000Z",
       message: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada.",
+    });
+    await app.close();
+  });
+
+  it("mostra o último estado do MT5 (ADR-0010), separado da coleta da brapi", async () => {
+    await database.recordRealtimeCollection({
+      status: "failed",
+      startedAt: new Date("2026-11-10T14:00:05.000Z"),
+      finishedAt: new Date("2026-11-10T14:00:05.000Z"),
+      error: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva.",
+    });
+    const app = await buildApp({ database });
+
+    const body = healthResponseSchema.parse((await app.inject({ method: "GET", url: "/api/v1/health" })).json());
+
+    expect(body.checks.quotes.realtime).toEqual({
+      status: "failed",
+      at: "2026-11-10T14:00:05.000Z",
+      message: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva.",
     });
     await app.close();
   });

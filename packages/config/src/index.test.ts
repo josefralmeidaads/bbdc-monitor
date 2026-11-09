@@ -38,6 +38,17 @@ describe("parseEnv", () => {
     );
   });
 
+  it("MT5 desligado por padrão; ponte só em 127.0.0.1; servidor da corretora em UTC−3 (ADR-0010)", () => {
+    const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
+
+    expect(parseEnv(workerEnvSchema, base)).toMatchObject({ MT5_ENABLED: false, MT5_BRIDGE_URL: "http://127.0.0.1:3340", MT5_SERVER_UTC_OFFSET_HOURS: -3 });
+    expect(parseEnv(workerEnvSchema, { ...base, MT5_ENABLED: "true", MT5_SERVER_UTC_OFFSET_HOURS: "0" })).toMatchObject({
+      MT5_ENABLED: true,
+      MT5_SERVER_UTC_OFFSET_HOURS: 0,
+    });
+    expect(() => parseEnv(workerEnvSchema, { ...base, MT5_BRIDGE_URL: "http://192.168.0.10:3340" })).toThrow(/MT5_BRIDGE_URL/);
+  });
+
   it("recusa banco de testes que não seja o bbdc_test", () => {
     expect(() => parseEnv(testDatabaseEnvSchema, { TEST_DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" })).toThrow(
       /TEST_DATABASE_URL: precisa apontar para o banco descartável bbdc_test/,

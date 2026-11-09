@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, healthWithoutToken, mockHealth, mockPortfolio, portfolioWithBrapiQuote, portfolioWithManualQuote, portfolioWithoutQuote, setStoredTheme, test } from "./fixtures.js";
+import { expect, healthWithoutToken, mockHealth, mockPortfolio, portfolioWithBrapiQuote, portfolioWithManualQuote, portfolioWithMt5Quote, portfolioWithoutQuote, setStoredTheme, test } from "./fixtures.js";
 
 // Dinheiro aparece como "R$ 531,20" (espaço inquebrável); \s cobre os dois espaços.
 const brl = (text: string) => new RegExp(text.replace("R$ ", "R\\$\\s").replace(/[+−]/, (s) => `\\${s}`));
@@ -46,6 +46,18 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
   });
 
+  test("cotação do MT5 da corretora ⇒ selo “MT5 · corretora”, horário do tick em segundos, sem “ao vivo” antes da verificação", async ({ page }) => {
+    await mockPortfolio(page, portfolioWithMt5Quote);
+    await page.goto("/");
+
+    const position = section(page, "Quanto vale a posição?");
+    await expect(position).toContainText("R$ 536,00");
+    await expect(position).toContainText("+R$ 27,60 (+5,43%)");
+    await expect(position.getByText("MT5 · corretora", { exact: true })).toBeVisible();
+    await expect(position).toContainText("horário do tick: 09/11/2026 17:19:39 · há 2 s");
+    await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
+  });
+
   test("cotação desatualizada ⇒ aviso explícito junto do valor (DR-04)", async ({ page }) => {
     await page.goto("/"); // fixture padrão: negócio das 11h30 visto às 18h30
 
@@ -61,6 +73,8 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     const status = section(page, "O sistema está funcionando?");
     await expect(status).toContainText("Coleta de cotações");
     await expect(status).toContainText("BRAPI_TOKEN ausente no .env: coleta de cotações desligada.");
+    await expect(status).toContainText("MetaTrader 5");
+    await expect(status).toContainText("MT5 sem resposta (terminal fechado, deslogado ou ponte desligada)");
   });
 
   test("com cotação, o plano ainda não é avaliado: nenhum rótulo de triagem nem tarja", async ({ page }) => {

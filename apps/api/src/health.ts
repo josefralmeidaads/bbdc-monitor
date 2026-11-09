@@ -4,8 +4,17 @@ import type { HealthResponse } from "@bbdc/contracts";
 export interface DatabaseHealthPort {
   ping(): Promise<{ status: "up"; latencyMs: number } | { status: "down"; message: string }>;
   lastHeartbeatAt(): Promise<Date | null>;
-  lastQuoteCollection(): Promise<{ status: "succeeded" | "failed"; finishedAt: Date; error: string | null } | null>;
+  lastQuoteCollection(): Promise<CollectionRun | null>;
+  lastRealtimeCollection(): Promise<CollectionRun | null>;
 }
+
+interface CollectionRun {
+  status: "succeeded" | "failed";
+  finishedAt: Date;
+  error: string | null;
+}
+
+const toDto = (run: CollectionRun | null) => (run ? { status: run.status, at: run.finishedAt.toISOString(), message: run.error } : null);
 
 export interface HealthResult {
   httpStatus: 200 | 503;
@@ -23,12 +32,16 @@ export async function checkHealth(database: DatabaseHealthPort, now: Date): Prom
         checks: {
           database: { status: "down", latencyMs: null, message: ping.message },
           worker: { lastHeartbeatAt: null },
-          quotes: { lastCollection: null },
+          quotes: { lastCollection: null, realtime: null },
         },
       },
     };
   }
-  const [heartbeat, collection] = await Promise.all([database.lastHeartbeatAt(), database.lastQuoteCollection()]);
+  const [heartbeat, collection, realtime] = await Promise.all([
+    database.lastHeartbeatAt(),
+    database.lastQuoteCollection(),
+    database.lastRealtimeCollection(),
+  ]);
   return {
     httpStatus: 200,
     body: {
@@ -37,11 +50,7 @@ export async function checkHealth(database: DatabaseHealthPort, now: Date): Prom
       checks: {
         database: { status: "up", latencyMs: ping.latencyMs, message: null },
         worker: { lastHeartbeatAt: heartbeat?.toISOString() ?? null },
-        quotes: {
-          lastCollection: collection
-            ? { status: collection.status, at: collection.finishedAt.toISOString(), message: collection.error }
-            : null,
-        },
+        quotes: { lastCollection: toDto(collection), realtime: toDto(realtime) },
       },
     },
   };

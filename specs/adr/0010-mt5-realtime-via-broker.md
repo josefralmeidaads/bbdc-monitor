@@ -1,0 +1,25 @@
+# ADR-0010 — Cotação em segundos via MetaTrader 5 da corretora do investidor
+
+- **Status:** Aceito pelo investidor em 09/11/2026 (seleção: “MT5 via corretora”, atualização a cada 5 s). Ligação real pendente do login do MT5 numa corretora com B3.
+- **Complementa:** [ADR-0005](0005-market-data-provider.md) (brapi, COTAHIST, manual) e [ADR-0006](ADR-market-data-provenance.md) (proveniência).
+- **Base:** [R-03](../research/2026-11-09-r03-brapi-poc.md) e pesquisa da sessão de 09/11/2026.
+
+## Contexto
+O investidor quer acompanhar BBDC3 “como na XP”, em segundos. Pesquisa de 09/11/2026:
+- brapi Gratuito declara ~30 min (medido hoje: 35 s a ~5 min, sem garantia); Yahoo/`yfinance` = 15 min (medido: 17:05 às 17:20); páginas da B3 e TradingView grátis = 15 min.
+- B3 em tempo real é dado licenciado. De graça e dentro da licença, só pela **plataforma da corretora para o próprio cliente**. O MetaTrader 5 é oferecido por corretoras B3 (Clear: conta real com MT5 gratuita; Genial: “custo zero” com condições; Rico: isento para clientes — termos a confirmar).
+- Websockets internos de portais (TradingView, Investing) = engenharia reversa e bypass de licença ⇒ **proibido** (CLAUDE.md) e, no plano grátis, nem é tempo real. XP ⇒ proibida (sem integração, sem credenciais).
+
+## Decisão
+1. Nova fonte `MT5` (`plan: "CORRETORA"`, atraso declarado `null`): terminal MetaTrader 5 **de corretora que não seja a XP**, aberto e logado pelo investidor no próprio PC.
+2. **Ponte local** `apps/mt5-bridge/bridge.py` (Python 3.12, pacote oficial `MetaTrader5==5.0.6231`): HTTP **só em 127.0.0.1**, só `BBDC3`/`BBDC3F`, `GET /tick` e `GET /health`. Nunca lê, guarda ou devolve login, senha, conta, saldo ou ordens; não chama nada de negociação. Sem negócio no dia ⇒ 404 (nunca usa bid/ask como preço).
+3. **Worker:** `Mt5Provider` (porta `MarketDataProvider`, timeout 2 s) + `RealtimeCollector` a cada **5 s** só em `ABERTO`/`CALL_FECHAMENTO`; grava snapshots (unique por horário ⇒ repetição é no-op); `/health` `checks.quotes.realtime` registra só mudanças de estado. A **brapi segue a cada 15 min como reserva**; o preço elegível continua sendo o mais recente por `marketTimestamp`.
+4. **Horário:** o MT5 entrega o horário do **servidor da corretora** “como se fosse UTC”. `MT5_SERVER_UTC_OFFSET_HOURS` (padrão −3) converte; offset errado aparece como 3 h de idade ou horário no futuro, nunca silencioso. `timestampSemantics = UNKNOWN` (MQL5: “time of the last prices update”).
+5. **Rótulo:** selo “MT5 · corretora”, “horário do tick” com segundos. **Nada de “ao vivo/tempo real” ainda**: `isRealtimeVerified` continua `false` e a qualidade segue `classifyFreshness` (atraso declarado `null` ⇒ limite de 10 min). Habilitar `AO_VIVO_VERIFICADO` exige (a) confirmar com a corretora que o feed B3 do MT5 é tempo real e (b) medir contra a XP; será outro ADR.
+6. Desligado por padrão: `MT5_ENABLED=false`. Variáveis em `packages/config` (`MT5_BRIDGE_URL` só aceita `http://127.0.0.1:<porta>`).
+
+## Consequências
+- Depende do PC do investidor ligado com o MT5 aberto e logado durante o pregão (Windows; o pacote Python só fala com terminal Windows/Wine).
+- Plano de 3–6 meses continua decidindo por **fechamento** (DR-08..10): o intradiário em segundos é informativo.
+- Teste real feito em 09/11/2026 com o terminal **sem login**: `initialize` ⇒ `IPC timeout` (10–65 s); a ponte foi ajustada para reconectar no máximo a cada 30 s com limite de 5 s.
+- Chaves/credenciais da MetaQuotes ou da corretora **não** são usadas pelo app; se coladas em chat, revogar.

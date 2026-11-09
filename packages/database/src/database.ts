@@ -2,7 +2,7 @@ import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } fro
 import type { DataSource } from "typeorm";
 import { createDataSource } from "./data-source.js";
 import { describeDatabaseError } from "./errors.js";
-import { lastHeartbeatAt, lastJobRun, QUOTE_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
+import { lastHeartbeatAt, lastJobRun, QUOTE_COLLECTION_JOB, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
 import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
 
@@ -19,6 +19,9 @@ export interface Database {
   /** Execução da coleta de cotações (sucesso ou motivo de não coletar), lida pelo /health. */
   recordQuoteCollection(run: JobRunRecord): Promise<void>;
   lastQuoteCollection(): Promise<JobRunRecord | null>;
+  /** Estado da leitura do MT5 (ADR-0010). */
+  recordRealtimeCollection(run: JobRunRecord): Promise<void>;
+  lastRealtimeCollection(): Promise<JobRunRecord | null>;
   /** Livro de transações completo, em ordem de lançamento. */
   listTransactions(): Promise<Transaction[]>;
   /** Livro de caixa completo, em ordem de ocorrência. */
@@ -67,6 +70,14 @@ class TypeOrmDatabase implements Database {
 
   async lastQuoteCollection(): Promise<JobRunRecord | null> {
     return lastJobRun(await this.connected(), QUOTE_COLLECTION_JOB);
+  }
+
+  async recordRealtimeCollection(run: JobRunRecord): Promise<void> {
+    await recordJobRun(await this.connected(), REALTIME_COLLECTION_JOB, run);
+  }
+
+  async lastRealtimeCollection(): Promise<JobRunRecord | null> {
+    return lastJobRun(await this.connected(), REALTIME_COLLECTION_JOB);
   }
 
   async listTransactions(): Promise<Transaction[]> {

@@ -1,0 +1,21 @@
+# 34: Cotação em segundos via MetaTrader 5 da corretora
+
+**What to build:** com o MT5 de uma corretora B3 (não a XP) aberto e logado, a Início mostra a cotação de BBDC3 atualizada a cada 5 s com selo “MT5 · corretora” e horário do tick em segundos; a brapi segue como reserva.
+
+**Blocked by:** 09 · login do investidor no MT5 de uma corretora com B3
+
+**Status:** in-progress (código pronto; falta ligar no terminal logado)
+
+- **Prioridade/estimativa:** P1 · 5 pts · **ADR:** [0010](../../adr/0010-mt5-realtime-via-broker.md)
+
+**CA:**
+- [x] Ponte só em 127.0.0.1, só BBDC3/BBDC3F, sem dados de conta; sem negócio ⇒ 404 (nunca bid/ask como preço).
+- [x] Worker consulta a cada 5 s só no pregão; repetição é no-op; `/health` mostra conectado/caiu sem uma linha a cada 5 s.
+- [x] Terminal fechado/deslogado ⇒ aviso e brapi como reserva; reconexão no máximo a cada 30 s (5 s de limite).
+- [x] UI: selo “MT5 · corretora”, “horário do tick” com segundos, sem “ao vivo/tempo real”.
+- [ ] Ligação real: `GET /tick?symbol=BBDC3` com o MT5 logado; fuso do servidor conferido (`MT5_SERVER_UTC_OFFSET_HOURS`).
+- [ ] Medição contra a XP (3 capturas) antes de qualquer rótulo “ao vivo” (novo ADR).
+**Testes:** ponte (unittest, 8), `Mt5Provider` (10), `RealtimeCollector` (8), config, integração (`/health` + migration `AddMt5QuoteSource`), E2E (selo MT5 e status).
+
+## Comments
+- 09/11/2026: decidido pelo investidor (seleção) depois de pedir tempo real grátis. Pesquisa: nenhuma API pública gratuita entrega B3 em tempo real; Yahoo medido em 15 min; brapi medida entre 35 s e ~5 min (sem garantia). Saídas reais: `pnpm test` 206/206 · `test:integration` 23/23 · `test:mt5-bridge` 8/8 · `test:e2e` 99 + 1 pulado · typecheck 10/10 · lint 0 · build ok · audit 0 · `db:migrate` aplicou `AddMt5QuoteSource1794400000000`. Smoke com o MT5 aberto **sem login** (servidor demo MetaQuotes, sem B3): `initialize` ⇒ `(-10005, 'IPC timeout')` em 10,8 s e 64,8 s (com `path`); motivou o `TerminalLink`.

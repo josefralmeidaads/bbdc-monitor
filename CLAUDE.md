@@ -17,7 +17,7 @@ O app existe para **cumprir o plano do investidor**, não para copiar o home bro
 - **TypeORM + PostgreSQL. Prisma é proibido** (ADR-0002). `synchronize: false`; migrations revisadas; TypeORM só em `infrastructure`.
 - Fastify + Zod + OpenAPI; pnpm workspaces + Turborepo; React + Vite (Preact só após prova — ADR-0001).
 - Cotações sempre com fonte, `marketTimestamp`, idade e `dataQuality` (ADR-0006). **Proibido rotular como “ao vivo/tempo real” qualquer dado sem contrato e medição** (`isRealtimeVerified` é `false` no MVP). Timestamp ausente ⇒ “NÃO INFORMADO”, nunca “0s”.
-- Provedores: brapi Gratuito (~30 min), B3 COTAHIST (fechamento oficial), entrada manual (ADR-0005). **Nenhuma integração com a XP.**
+- Provedores: brapi Gratuito (~30 min), B3 COTAHIST (fechamento oficial), entrada manual (ADR-0005) e **MetaTrader 5 da corretora do investidor, nunca a XP** (ADR-0010: ponte local `apps/mt5-bridge`, só leitura, só 127.0.0.1). **Nenhuma integração com a XP.**
 
 ## Proibições e aprovação humana
 - Nunca: credenciais XP, ordens automáticas, scraping/engenharia reversa/captura de tráfego da XP, reutilização de tokens/cookies, bypass de licença.
@@ -41,8 +41,8 @@ docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
 ## Comandos (Windows, Node 22.13, pnpm 9.12.0)
-Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (187/187, ticket 09), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (21/21, ticket 09), `pnpm test:e2e` (97 + 1 pulado, ticket 09; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
-Carteira (ticket 06): `pnpm db:seed` (idempotente), `pnpm quote:manual 13,43 "09/11/2026 16:51"` (fonte MANUAL, horário de São Paulo), `pnpm quote:fake [13.28]` (só dev; exige `ALLOW_FAKE_QUOTES=true`). Coleta brapi no worker com `BRAPI_TOKEN` no `.env` (ticket 09). Ordem de primeira execução em `README.md`.
+Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (206/206, ticket 34), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (23/23, ticket 34), `pnpm test:e2e` (99 + 1 pulado, ticket 34; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
+Carteira (ticket 06): `pnpm db:seed` (idempotente), `pnpm quote:manual 13,43 "09/11/2026 16:51"` (fonte MANUAL, horário de São Paulo), `pnpm quote:fake [13.28]` (só dev; exige `ALLOW_FAKE_QUOTES=true`). Coleta brapi no worker com `BRAPI_TOKEN` no `.env` (ticket 09). MT5 (ADR-0010): `pnpm mt5:setup` (venv Python), `pnpm mt5:bridge`, `pnpm test:mt5-bridge` (8/8), `MT5_ENABLED=true` no `.env`. Ordem de primeira execução em `README.md`.
 Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 
 ## Preferências do investidor

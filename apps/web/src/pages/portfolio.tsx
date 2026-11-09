@@ -1,7 +1,7 @@
 import { PLAN_SYMBOL, portfolioResponseSchema, type DataQualityDto, type HoldingDto, type PortfolioResponse, type QuoteSourceDto, type RecommendationLabel } from "@bbdc/contracts";
 import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { directionOf, formatAge, formatBrl, formatDateTime, formatSignedBrl, formatSignedPct } from "../format.js";
+import { directionOf, formatAge, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrl, formatSignedPct } from "../format.js";
 
 async function fetchPortfolio(): Promise<PortfolioResponse> {
   const response = await fetch("/api/v1/portfolio", { headers: { accept: "application/json" } });
@@ -10,7 +10,8 @@ async function fetchPortfolio(): Promise<PortfolioResponse> {
 }
 
 export function usePortfolio(): UseQueryResult<PortfolioResponse> {
-  return useQuery({ queryKey: ["portfolio"], queryFn: fetchPortfolio, refetchInterval: 60_000 });
+  // 5 s: com o MT5 ligado a cotação muda em segundos (ADR-0010); a API é local e a resposta é pequena.
+  return useQuery({ queryKey: ["portfolio"], queryFn: fetchPortfolio, refetchInterval: 5_000 });
 }
 
 const LABEL_TEXT: Record<RecommendationLabel, string> = {
@@ -26,6 +27,7 @@ const SOURCE_TEXT: Record<QuoteSourceDto["name"], string> = {
   BRAPI: "brapi",
   B3_COTAHIST: "B3 · COTAHIST",
   MANUAL: "Manual",
+  MT5: "MT5 · corretora",
 };
 
 /** Selo da fonte com o atraso **declarado** (nunca medido, nunca “ao vivo”): “brapi · ~30 min”. */
@@ -40,6 +42,8 @@ const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
   BRAPI: "horário informado pela brapi: ",
   B3_COTAHIST: "pregão de ",
   MANUAL: "informado por você: ",
+  // MQL5: horário da última atualização de preços do tick, não necessariamente do negócio.
+  MT5: "horário do tick: ",
 };
 
 const QUALITY_TEXT: Record<DataQualityDto, string> = {
@@ -163,7 +167,8 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
             mark ? (
               <>
                 <Seal>{sourceSeal(mark.source)}</Seal> {TIMESTAMP_PREFIX[mark.source.name]}
-                {formatDateTime(mark.marketTimestamp)} · {formatAge(mark.quoteAgeSeconds)} · {QUALITY_TEXT[mark.dataQuality]}
+                {mark.source.name === "MT5" ? formatDateTimeSeconds(mark.marketTimestamp) : formatDateTime(mark.marketTimestamp)} ·{" "}
+                {formatAge(mark.quoteAgeSeconds)} · {QUALITY_TEXT[mark.dataQuality]}
               </>
             ) : (
               "nenhuma cotação válida"

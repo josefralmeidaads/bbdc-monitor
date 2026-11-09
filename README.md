@@ -25,6 +25,14 @@ pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.
 ```
 Com o banco desligado, `pnpm dev` avisa no terminal e sobe mesmo assim: `GET /api/v1/health` responde **503** com uma mensagem amigável até o PostgreSQL voltar.
 
+## Cotação em segundos com o MetaTrader 5 (opcional, ADR-0010)
+Precisa de conta numa corretora B3 com MT5 (**nunca a XP**) e do MT5 aberto e logado neste PC durante o pregão.
+1. MT5: **Arquivo → Abrir uma conta** → busque a corretora → “Conectar-se a uma conta de negociação existente” → login/senha/servidor enviados pela corretora. A senha fica só no MT5.
+2. Confira na aba **Diário** a linha “authorized on …” e adicione **BBDC3** e **BBDC3F** em *Observação do Mercado → Símbolos*. O botão **Algotrading não é necessário** (o app só lê).
+3. Uma vez: `pnpm mt5:setup` (cria `apps/mt5-bridge/.venv` com `MetaTrader5==5.0.6231`).
+4. A cada pregão: `pnpm mt5:bridge` (porta 3340, só 127.0.0.1) e, no `.env`, `MT5_ENABLED=true`; depois `pnpm dev`.
+5. A Início mostra “MT5 · corretora” e o status “MetaTrader 5: conectado”. Se o horário do tick aparecer 3 h errado, ajuste `MT5_SERVER_UTC_OFFSET_HOURS`.
+
 ## Comandos
 | Comando | O que faz |
 |---|---|

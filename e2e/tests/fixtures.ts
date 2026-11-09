@@ -18,7 +18,7 @@ const health: HealthResponse = {
   checks: {
     database: { status: "up", latencyMs: 3, message: null },
     worker: { lastHeartbeatAt: "2026-11-09T20:59:30.000Z" },
-    quotes: { lastCollection: { status: "succeeded", at: "2026-11-09T20:06:35.000Z", message: null } },
+    quotes: { lastCollection: { status: "succeeded", at: "2026-11-09T20:06:35.000Z", message: null }, realtime: null },
   },
 };
 
@@ -27,7 +27,10 @@ export const healthWithoutToken: HealthResponse = {
   ...health,
   checks: {
     ...health.checks,
-    quotes: { lastCollection: { status: "failed", at: "2026-11-09T21:00:00.000Z", message: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada." } },
+    quotes: {
+      lastCollection: { status: "failed", at: "2026-11-09T21:00:00.000Z", message: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada." },
+      realtime: { status: "failed", at: "2026-11-09T20:00:05.000Z", message: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva." },
+    },
   },
 };
 
@@ -105,6 +108,30 @@ export const portfolioWithBrapiQuote: PortfolioResponse = portfolioResponseSchem
     },
   ],
   servedAt: "2026-11-09T20:06:34.000Z",
+});
+
+/** Tick do MT5 da corretora (ADR-0010): captura XP 17:19 a R$ 13,40, recebido 2 s depois. */
+export const portfolioWithMt5Quote: PortfolioResponse = portfolioResponseSchema.parse({
+  ...portfolioWithManualQuote,
+  holdings: [
+    {
+      ...portfolioWithManualQuote.holdings[0],
+      mark: {
+        quoteId: "9c8b7a6f-5e4d-4c3b-8a2f-1e0d9c8b7a6f",
+        price: "13.40",
+        marketTimestamp: "2026-11-09T20:19:39.000Z",
+        receivedAt: "2026-11-09T20:19:41.000Z",
+        quoteAgeSeconds: 2,
+        dataQuality: "ATRASADO",
+        isRealtimeVerified: false,
+        source: { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null },
+      },
+      marketValue: "536.00",
+      grossPnl: "27.60",
+      grossPnlPct: "5.43",
+    },
+  ],
+  servedAt: "2026-11-09T20:19:41.000Z",
 });
 
 export async function mockHealth(page: Page, body: HealthResponse): Promise<void> {

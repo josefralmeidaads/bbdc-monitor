@@ -13,5 +13,6 @@ Formato: Contexto → Opções → Decisão → Consequências → Critérios de
 | [0007](0007-news-sources.md) | Notícias: CVM Dados Abertos IPE + entrada manual | Proposto |
 | [0008](0008-toolchain-and-env.md) | TS 6.0, TypeORM 1.x com EntitySchema, env com Node nativo + Zod | Aceito |
 | [0009](0009-web-ui-foundation.md) | React Router 7, design system em `packages/ui` (preset Tailwind 4), E2E Playwright com Chrome local | Aceito |
+| [0010](0010-mt5-realtime-via-broker.md) | Cotação em segundos via MetaTrader 5 da corretora (não XP), ponte local 127.0.0.1, brapi como reserva | Aceito (ligação pendente) |
 
 Toda divergência de um ADR deve ser explicitada no PR/ticket (“contradiz ADR-000X porque…”).

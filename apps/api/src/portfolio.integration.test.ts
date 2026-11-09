@@ -149,6 +149,16 @@ describe("GET /api/v1/portfolio", () => {
     expect(body.holdings[0]?.mark).toMatchObject({ price: "13.42", dataQuality: "ULTIMO_FECHAMENTO", source: brapi });
   });
 
+  it("cotação do MT5 (migration AddMt5QuoteSource) marca a posição como a mais recente", async () => {
+    const mt5 = { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null } as const;
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.40", marketTimestamp: new Date("2026-11-09T20:19:39.000Z") }), source: mt5 });
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database, { allowFakeQuotes: false })).json());
+
+    expect(body.holdings[0]).toMatchObject({ marketValue: "536.00", grossPnl: "27.60", grossPnlPct: "5.43" }); // captura XP 17:19
+    expect(body.holdings[0]?.mark?.source).toEqual(mt5);
+  });
+
   it("só FAKE no banco e FAKE desligado ⇒ DADOS_INSUFICIENTES", async () => {
     await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "13.28", marketTimestamp: new Date("2026-11-09T20:59:00.000Z") })] }));
 

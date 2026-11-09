@@ -16,7 +16,7 @@ export const dataQualitySchema = z.enum(["AO_VIVO_VERIFICADO", "ATRASADO", "ULTI
 export type DataQualityDto = z.infer<typeof dataQualitySchema>;
 
 export const quoteSourceSchema = z.object({
-  name: z.enum(["FAKE", "BRAPI", "B3_COTAHIST", "MANUAL"]),
+  name: z.enum(["FAKE", "BRAPI", "B3_COTAHIST", "MANUAL", "MT5"]),
   plan: z.string().nullable(),
   declaredDelaySeconds: z.number().int().nonnegative().nullable(),
   termsUrl: z.url().nullable(),

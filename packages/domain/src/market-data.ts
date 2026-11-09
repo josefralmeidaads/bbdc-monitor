@@ -3,7 +3,8 @@ import type { DecimalString } from "./decimal.js";
 /** Lote padrão (BBDC3) marca a posição; fracionário (BBDC3F) aparece separado (ADR-0006 §4). */
 export type MarketSegment = "LOTE_PADRAO" | "FRACIONARIO";
 
-export type QuoteSourceName = "FAKE" | "BRAPI" | "B3_COTAHIST" | "MANUAL";
+/** `MT5`: terminal MetaTrader 5 da corretora do investidor, via ponte local (ADR-0010). */
+export type QuoteSourceName = "FAKE" | "BRAPI" | "B3_COTAHIST" | "MANUAL" | "MT5";
 
 /** Proveniência obrigatória de toda cotação (ADR-0006 §1). */
 export interface QuoteSource {

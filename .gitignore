@@ -14,3 +14,7 @@ specs/evidence/e2e/*
 !specs/evidence/e2e/.gitkeep
 .DS_Store
 Thumbs.db
+
+# ambiente Python da ponte MT5
+.venv/
+__pycache__/

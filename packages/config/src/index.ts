@@ -63,6 +63,14 @@ const brapiToken = z.preprocess(
 export const workerEnvSchema = databaseEnvSchema.extend({
   WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
   BRAPI_TOKEN: brapiToken,
+  /** ADR-0010: liga a leitura do MetaTrader 5 (ponte `apps/mt5-bridge`) a cada 5 s no pregão. */
+  MT5_ENABLED: z.stringbool().default(false),
+  /** A ponte nunca sai da máquina: só 127.0.0.1. */
+  MT5_BRIDGE_URL: z
+    .url({ protocol: /^http$/, hostname: /^127\.0\.0\.1$/, error: "precisa ser http://127.0.0.1:<porta> (a ponte MT5 é só local)" })
+    .default("http://127.0.0.1:3340"),
+  /** Fuso do servidor da corretora no MT5 (Brasília = −3); conferido na primeira ligação (ADR-0010). */
+  MT5_SERVER_UTC_OFFSET_HOURS: z.coerce.number().int().min(-12).max(14).default(-3),
 });
 
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;

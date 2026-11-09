@@ -19,6 +19,7 @@
 | Cotação | `Quote` | Preço normalizado com proveniência e frescor. |
 | Snapshot de cotação | `QuoteSnapshot` | Cotação persistida, imutável. |
 | Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). No contrato de `GET /portfolio` aparece como `mark.price` (e `markPrice` no domínio). |
+| Cotação MT5 | fonte `MT5` (`Mt5Provider`, `apps/mt5-bridge`) | Último negócio lido do MetaTrader 5 da corretora do investidor (não XP) a cada 5 s no pregão. “Horário do tick” = última atualização de preços (MQL5). Sem “ao vivo” até verificação (ADR-0010). |
 | Cotação manual | fonte `MANUAL` (`parseManualQuote`, `pnpm quote:manual`) | Preço de BBDC3 lote padrão digitado pelo investidor com horário obrigatório (São Paulo) que vira o `marketTimestamp` (ADR-0005). Sem atraso declarado; nunca “ao vivo”. |
 | Lote padrão / Fracionário | `MarketSegment.LOTE_PADRAO` / `FRACIONARIO` | BBDC3 / BBDC3F. |
 | Status do mercado | `MarketStatus` (`marketClock`, `B3_CALENDAR`) | `PRE_ABERTURA`, `ABERTO`, `CALL_FECHAMENTO`, `FECHADO`, `SEM_PREGAO`, no horário de São Paulo. Data fora do calendário cadastrado ⇒ “não configurado” (nada é suposto). |

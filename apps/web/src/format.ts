@@ -11,6 +11,20 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
 
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso)).replace(", ", " ");
 
+const dateTimeSeconds = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** Com segundos, para fontes que atualizam em segundos (MT5, ADR-0010): "09/11/2026 17:19:39". */
+export const formatDateTimeSeconds = (iso: string): string => dateTimeSeconds.format(new Date(iso)).replace(", ", " ");
+
 const NBSP = " ";
 const MINUS = "−"; // sinal de menos tipográfico (DESIGN.md › regra do sinal)
 const DECIMAL = /^(-?)(\d+)\.(\d{2})$/;
@@ -58,10 +72,10 @@ export function formatSignedPct(value: string): string {
 /** Direção do delta a partir do texto decimal, sem converter para `number`. */
 export const directionOf = (value: string): Sign => signOf(value).sign;
 
-/** Idade da cotação (GLOSSARY: Idade): 60 ⇒ "há 1 min"; 25200 ⇒ "há 7 h"; 6660 ⇒ "há 1 h 51 min". */
+/** Idade da cotação (GLOSSARY: Idade): 2 ⇒ "há 2 s"; 60 ⇒ "há 1 min"; 25200 ⇒ "há 7 h"; 6660 ⇒ "há 1 h 51 min". */
 export function formatAge(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 1) return "há menos de 1 min";
+  if (minutes < 1) return `há ${Math.max(0, Math.floor(seconds))} s`;
   if (minutes < 60) return `há ${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return minutes % 60 === 0 ? `há ${hours} h` : `há ${hours} h ${minutes % 60} min`;
