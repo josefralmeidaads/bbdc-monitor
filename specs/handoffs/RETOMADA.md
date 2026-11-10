@@ -6,7 +6,7 @@ Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-
 ## 1. Estado (não refazer nada disto)
 - Tickets **01–06 done**. **09 (brapi)** e **34 (MT5, ADR-0010)**: código pronto e verde, abertos. O 09 espera a PoC de 5 pregões ([R-03](../research/2026-11-09-r03-brapi-poc.md), dia 1 feito); o 34 espera a **medição no pregão** contra o Home Broker. Detalhes nos *Comments* do [ticket 09](../tickets/issues/09-coleta-brapi-pelo-worker.md) e do [ticket 34](../tickets/issues/34-cotacao-mt5-da-corretora.md).
 - **Funcionando em 09/11 18h28** (validado contra prints da XP): `pnpm dev` = web 5173 + API 3333 + worker + ponte MT5 3340; Início **R$ 13,42 · MT5 · último fechamento · R$ 536,80 · +R$ 28,40 (+5,59%)**, idêntico à XP; caixa R$ 486,56 idêntico.
-- Testes: `pnpm test` **207/207** · `test:integration` **23/23** · `test:mt5-bridge` **15/15** · `test:e2e` **99 + 1 pulado** · typecheck 10/10 · lint 0 · build ok · audit 0.
+- Testes: `pnpm test` **207/207** · `test:integration` **23/23** · `test:mt5-bridge` **17/17** · `test:e2e` **99 + 1 pulado** · typecheck 10/10 · lint 0 · build ok · audit 0.
 - MT5: investidor logou o **simulador XP** (`XPMT5-DEMO`, conta demo — sem acesso ao dinheiro) no MetaTrader 5 deste PC; também contratou o MT5 real (`XPMT5-PRD`, credenciais por e-mail). Servidor em horário de Brasília ⇒ `MT5_SERVER_UTC_OFFSET_HOURS=-3` confirmado.
 - **Decisões do investidor (não perguntar de novo):** compra 06/11/2026; caixa R$ 486,56; “Plano ainda não avaliado” até o 14; **print da XP = `pnpm quote:manual <preço> "<dd/mm/aaaa hh:mm>"`**; brapi com o token dele; calendário fora de 2026 ⇒ parar e avisar; **tempo real = MT5 da XP logado no terminal dele** (credenciais só no MT5, nunca no app; senha de investidor recomendada; app só lê cotação); simulador primeiro, real só se o simulador atrasar; atualização a cada 5 s, brapi como reserva; nada de websocket de portais.
 
@@ -29,7 +29,7 @@ cp .env.example .env                  # troque POSTGRES_PASSWORD e as duas URLs 
 git fetch && git switch ticket/09-brapi && git pull --ff-only   # enquanto o 09/34 não forem mesclados
 docker desktop status                 # "running"; se "stopped", peça ao investidor para abrir o Docker Desktop
 pnpm install --frozen-lockfile && pnpm db:up && pnpm db:migrate && pnpm db:seed
-pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e   # esperado 207/207, 23/23, 15/15 e 99 (+1 pulado)
+pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e   # esperado 207/207, 23/23, 17/17 e 99 (+1 pulado)
 pnpm mt5:setup                        # só se apps/mt5-bridge/.venv não existir (máquina nova)
 ```
 **Rotina do investidor a cada pregão (já explicada a ele em 09/11):** abrir o MetaTrader 5 (reconecta sozinho no `XPMT5-DEMO`, senha salva) → `pnpm dev` (sobe web, API, worker e ponte) → Início em `localhost:5173`, linha “MetaTrader 5: conectado”. O MT5 é lido das 10h às 18h30 (a cada 5 s); fora disso a Início mostra o último fechamento. “MT5 sem resposta” ⇒ MT5 fechado/deslogado.
