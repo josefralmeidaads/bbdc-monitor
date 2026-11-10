@@ -72,6 +72,12 @@ export const barsResponseSchema = z.object({
       lastTrade: z
         .object({ price, marketTimestamp: z.iso.datetime(), quoteAgeSeconds: z.number().int().nonnegative(), dataQuality: dataQualitySchema })
         .nullable(),
+      /**
+       * Resumo do dia da própria série, como o app da corretora (ticket 40): abertura = 1º negócio do pregão, máxima e
+       * mínima de todo o pregão, fechamento = último negócio (= `last`). Sempre do pregão inteiro, mesmo com `since`.
+       * Vem das barras M1 gravadas: pregão com lacuna de coleta pode não ter a máxima/mínima real (sem estimativa).
+       */
+      session: z.object({ date: z.iso.date(), open: price, high: price, low: price, close: price }),
     })
     .nullable(),
   /**

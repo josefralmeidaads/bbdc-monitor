@@ -14,6 +14,8 @@
 3. **UI (leigo → trader):** abre em **candle** (verde = fechou acima da abertura, vermelho = abaixo; cores de `tokens.css`, nunca só cor: legenda em texto e sinal ▲/▼), volume embaixo, OHLCV do candle sob o cursor/toque, linha tracejada do último preço com etiqueta, **linha do custo médio R$ 12,71** (o que o home broker não mostra) e, depois do ticket 14, as faixas do plano. Legenda curta que ensina a ler o candle; **tabela alternativa acessível** com as mesmas barras; navegação por teclado; selo de fonte e idade (ADR-0006, nunca “ao vivo”).
 4. **Preço médio da XP (R$ 12,65) e o “preço de referência do dia” da boleta (13,42) nunca viram linha de custo.**
 
+**Adendo 10/11/2026 (ticket 40):** sem cursor, o cabeçalho mostra o **dia** (fech. anterior, abertura, máxima, mínima, fechamento/atual) a partir de `quote.session`, calculado no servidor sobre o pregão inteiro; com o cursor, o candle. O **fechamento anterior de qualquer série é o do lote padrão** (preço de referência da B3, como a corretora e o MT5 calculam a variação do BBDC3F).
+
 ## Consequências
 - Tabela nova ⇒ migration revisada + `TRUNCATE` em `prepareTestDatabase`.
 - Bundle: o gráfico não entra no carregamento inicial (budget do ticket 28).

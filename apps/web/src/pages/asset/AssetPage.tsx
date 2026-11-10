@@ -1,10 +1,10 @@
 import { barsResponseSchema, MAX_RANGE_FOR_TIMEFRAME, PLAN_SYMBOL, type BarDto, type BarsQuery, type BarsResponse, type BarTimeframeDto } from "@bbdc/contracts";
-import { Badge, Button, compareDecimal, DataTable, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton, type BadgeTone, type DataTableColumn } from "@bbdc/ui";
+import { Badge, Button, compareDecimal, DataTable, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton, StatItem, StatList, type BadgeTone, type DataTableColumn } from "@bbdc/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
+import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSessionDayMonth, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { AssetLogo } from "../../AssetLogo.js";
 import { ASSET_TABLE_ID } from "../../navigation.js";
@@ -123,9 +123,36 @@ function ChipRadios<T extends string>({ name, options, value, onChange, iconOnly
 const KIND_OPTIONS: ReadonlyArray<ChipOption<ChartKind>> = KINDS.map((k) => ({ value: k.value, label: k.label, content: <k.icon aria-hidden size={18} strokeWidth={2} /> }));
 const SYMBOL_OPTIONS: ReadonlyArray<ChipOption<ChartSymbol>> = SYMBOLS.map((s) => ({ value: s.value, label: `${s.value}, ${s.market}`, content: s.value }));
 
-/** Linha OHLCV: só ela re-renderiza no hover (o resto da página não). */
-const OhlcvReadout = memo(function OhlcvReadout({ hover, last, timeframe }: { hover: HoverStore; last: BarDto | undefined; timeframe: BarTimeframeDto }) {
+type BarsQuote = NonNullable<BarsResponse["quote"]>;
+
+/** Pregão encerrado (qualidade “último fechamento”): o último preço já é o fechamento do dia. Antes disso, é o preço atual. */
+const closeWord = (quote: BarsQuote) => (quote.lastTrade?.dataQuality === "ULTIMO_FECHAMENTO" ? "Fch" : "Atual");
+
+/**
+ * Linha do cabeçalho (só ela re-renderiza no hover). Sem cursor: o **dia**, na ordem do app da corretora
+ * (fech. anterior → abertura → máxima → mínima → fechamento/atual; ticket 40). Com o cursor num candle: aquele candle.
+ */
+const OhlcvReadout = memo(function OhlcvReadout({ hover, last, timeframe, quote }: { hover: HoverStore; last: BarDto | undefined; timeframe: BarTimeframeDto; quote: BarsQuote | null }) {
   const hovered = useHoveredBar(hover);
+  const session = quote?.session;
+  if (!hovered && session && quote) {
+    return (
+      <span data-testid="ohlcv" className="flex flex-wrap gap-x-2.5 text-detail text-ink-3 tabular-nums">
+        <span className="text-ink-2">Dia {formatSessionDayMonth(session.date)}</span>
+        {quote.previousClose && (
+          <span>
+            Fech. ant. <b className="font-semibold text-ink-2">{formatPrice(quote.previousClose)}</b>
+          </span>
+        )}
+        <span>Abr <b className="font-semibold text-ink-2">{formatPrice(session.open)}</b></span>
+        <span>Máx <b className="font-semibold text-ink-2">{formatPrice(session.high)}</b></span>
+        <span>Mín <b className="font-semibold text-ink-2">{formatPrice(session.low)}</b></span>
+        <span>
+          {closeWord(quote)} <b className="font-semibold text-ink-2">{formatPrice(session.close)}</b>
+        </span>
+      </span>
+    );
+  }
   const shown = hovered ?? last;
   if (!shown) return null;
   const lastDay = last ? formatDayMonth(last.start) : "";
@@ -302,7 +329,7 @@ export function AssetPage() {
                 )}
               </>
             )}
-            <OhlcvReadout hover={hover} last={last} timeframe={timeframe} />
+            <OhlcvReadout hover={hover} last={last} timeframe={timeframe} quote={data?.quote ?? null} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <ChipRadios
@@ -345,7 +372,7 @@ export function AssetPage() {
         {symbol !== PLAN_SYMBOL && (
           // ADR market-data-provenance §4: o fracionário sempre identificado; a linha da posição é a do BBDC3 (o servidor nunca usa o preço do fracionário).
           <p data-testid="fractional-note" className="m-0 border-x border-t border-rule bg-sheet px-3 py-2 text-detail text-ink-2">
-            Fracionário — liquidez e último negócio podem diferir do lote padrão. Sua posição e o resultado do dia seguem pelo {PLAN_SYMBOL} (lote padrão).
+            Fracionário — liquidez e último negócio podem diferir do lote padrão. A variação é contra o fechamento anterior do lote padrão (como na corretora); sua posição e o resultado do dia seguem pelo {PLAN_SYMBOL} (lote padrão).
           </p>
         )}
         <div className="overflow-hidden rounded-b-md border border-rule bg-sheet">
@@ -448,6 +475,31 @@ export function AssetPage() {
           </>
         )}
       </Section>
+      {data?.quote && <DaySummary symbol={symbol} quote={data.quote} />}
     </Page>
+  );
+}
+
+/**
+ * Resumo do dia como no app da corretora (ticket 40), na mesma ordem: fechamento anterior, abertura, máxima, mínima e
+ * fechamento (ou preço atual, com o pregão aberto). Tudo vem do servidor (`quote.session`); a web só formata.
+ */
+function DaySummary({ symbol, quote }: { symbol: ChartSymbol; quote: BarsQuote }) {
+  const { session } = quote;
+  const closed = closeWord(quote) === "Fch";
+  return (
+    <Section id="resumo-do-dia" question={`Como foi o dia de ${symbol}?`}>
+      <StatList className="max-w-160" data-testid="day-summary">
+        <StatItem label="Fechamento anterior">{quote.previousClose ? formatBrl(quote.previousClose) : "NÃO INFORMADO"}</StatItem>
+        <StatItem label="Abertura">{formatBrl(session.open)}</StatItem>
+        <StatItem label="Máxima do dia">{formatBrl(session.high)}</StatItem>
+        <StatItem label="Mínima do dia">{formatBrl(session.low)}</StatItem>
+        <StatItem label={closed ? "Fechamento" : "Preço atual"}>{formatBrl(session.close)}</StatItem>
+      </StatList>
+      <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
+        Pregão de {formatSessionDayMonth(session.date)}, pelas barras de 1 min do MT5 gravadas pelo app. Volume do dia e volume médio entram com o
+        histórico diário do MT5 (ticket 39): com lacuna de coleta, nenhum número é estimado.
+      </p>
+    </Section>
   );
 }

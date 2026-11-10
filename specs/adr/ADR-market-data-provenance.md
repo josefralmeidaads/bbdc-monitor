@@ -17,6 +17,8 @@ A investigação XP mostrou que telas sem rótulo de atraso induzem a percepçã
 7. `marketTimestamp` no futuro além da tolerância de relógio (60 s) ⇒ rejeitado como `INVALID_PAYLOAD`.
 8. Recomendações `AVALIAR_COMPRA`/`AVALIAR_VENDA` exigem `dataQuality ∈ {ULTIMO_FECHAMENTO, ATRASADO}` **e** base de regra compatível (ver DR-10); caso contrário, `DADOS_INSUFICIENTES`.
 
+
+**Adendo 10/11/2026 (ticket 40):** o fracionário (BBDC3F) continua série própria (preço, abertura, máxima, mínima), mas a **variação do dia é contra o fechamento anterior do lote padrão**, que é o preço de referência da B3 (assim mostram a corretora e o MT5). Isso não mistura preços: a posição e o resultado do dia seguem só pelo lote padrão.
 ## Consequências
 - Painel “Transparência da cotação” obrigatório (RF-08).
 - Testes TDD listados em [090](../090-test-strategy-and-e2e-evidence.md) §3.

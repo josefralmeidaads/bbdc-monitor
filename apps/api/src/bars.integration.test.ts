@@ -58,7 +58,37 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     ]);
     expect(body.lastBarAt).toBe("2026-11-10T13:05:00.000Z");
     // Cabeçalho como o Home Broker: último 13,58 contra o fechamento do pregão anterior 13,42 ⇒ +1,19%.
-    expect(body.quote).toEqual({ last: "13.58", previousClose: "13.42", changePct: "1.19", lastTrade: null });
+    // Resumo do dia como o app da corretora (abertura = 1º negócio do pregão; máx/mín de todo o pregão; fch = último).
+    expect(body.quote).toEqual({
+      last: "13.58",
+      previousClose: "13.42",
+      changePct: "1.19",
+      lastTrade: null,
+      session: { date: "2026-11-10", open: "13.48", high: "13.59", low: "13.48", close: "13.58" },
+    });
+  });
+
+  // Caso independente: print do app da corretora em 10/11/2026 19:06 (Resumo: fech. anterior 13,42 · abertura 13,48 ·
+  // máxima 13,63 · mínima 13,18; último 13,31 no leilão das 18:05). Barras resumidas: abertura, máxima, mínima e leilão.
+  it("resumo do dia do pregão inteiro, mesmo na consulta incremental de 2 s (`since`), e não do último candle", async () => {
+    const save = (bars: PriceBar[]) => database.saveBars({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", bars, receivedAt: NOW });
+    await save([m1("2026-11-09", "17:54", "13.41", "13.42", "13.39", "13.42", "691000")]);
+    await save([
+      m1("2026-11-10", "10:03", "13.48", "13.52", "13.48", "13.51", "25800"),
+      m1("2026-11-10", "10:20", "13.60", "13.63", "13.59", "13.61", "30000"),
+      m1("2026-11-10", "15:08", "13.20", "13.20", "13.18", "13.19", "41000"),
+      m1("2026-11-10", "18:05", "13.31", "13.31", "13.31", "13.31", "964700"),
+    ]);
+
+    const full = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
+    const incremental = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D&since=2026-11-10T21:05:00.000Z")).json());
+
+    const expected = { date: "2026-11-10", open: "13.48", high: "13.63", low: "13.18", close: "13.31" };
+    expect(full.quote?.session).toEqual(expected);
+    expect(full.quote?.previousClose).toBe("13.42");
+    expect(full.quote?.changePct).toBe("-0.82"); // (13,31 − 13,42) ÷ 13,42; a corretora mostra ▼ 0,82%
+    expect(incremental.bars).toHaveLength(1); // o incremento traz só o candle corrente…
+    expect(incremental.quote?.session).toEqual(expected); // …mas o resumo continua sendo do dia inteiro
   });
 
   it("linha da posição como no Home Broker: 40 compradas em 06/11, 13,47 contra 13,42 ⇒ resultado do dia R$ 2,00 (DR-07)", async () => {
@@ -86,8 +116,13 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
 
     expect(fractional).toMatchObject({ symbol: "BBDC3F", market: "FRACIONARIO" });
     expect(fractional.bars).toEqual([{ start: "2026-11-10T14:25:00.000Z", open: "13.49", high: "13.50", low: "13.49", close: "13.50", volume: "35" }]);
-    // O cabeçalho é o da própria série (13,50 contra 13,40 = +0,75%); o resultado do dia nunca sai do preço do fracionário.
-    expect(fractional.quote).toMatchObject({ last: "13.50", previousClose: "13.40", changePct: "0.75" });
+    // Preço e resumo são da própria série, mas o FECHAMENTO ANTERIOR é o do lote padrão (13,42), como a corretora e o MT5
+    // mostram (10/11/2026: BBDC3F 13,19 ⇒ −1,71% e 13,20 ⇒ −1,64%, ambos contra 13,42): 13,50 contra 13,42 = +0,60%.
+    // O último negócio do fracionário no pregão anterior (13,40) nunca é a base. O resultado do dia segue pelo lote padrão.
+    expect(fractional.quote).toMatchObject({ last: "13.50", previousClose: "13.42", changePct: "0.60" });
+    // Resumo do dia também é da própria série (a corretora mostra abertura 13,52 no BBDC3F e 13,48 no BBDC3).
+    expect(fractional.quote?.session).toEqual({ date: "2026-11-10", open: "13.49", high: "13.50", low: "13.49", close: "13.50" });
+    expect(standard.quote?.session).toEqual({ date: "2026-11-10", open: "13.46", high: "13.47", low: "13.46", close: "13.47" });
     // 40 × (13,47 − 13,42) = R$ 2,00 nas duas séries (pedido do investidor: mesmos indicadores). Pelo preço do
     // fracionário daria 40 × (13,50 − 13,40) = R$ 4,00 — nunca pode aparecer.
     const expected = { quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" };

@@ -122,3 +122,6 @@ Content-Type: application/json
 
 ## Testes de contrato
 Zod como fonte da verdade + testes de resposta via Fastify `inject`. Pact somente se web e API forem versionados de forma independente (não é o caso no MVP).
+
+## `GET /bars` — `quote.session` (ticket 40, 10/11/2026)
+`quote` ganhou `session: { date, open, high, low, close }`: resumo do **pregão inteiro** da própria série (agregação 1D das barras M1 gravadas), também com `since`. `quote.previousClose` é sempre o do **lote padrão** (preço de referência da B3), inclusive para `symbol=BBDC3F`. Ex. (10/11): `{"date":"2026-11-10","open":"13.48","high":"13.63","low":"13.18","close":"13.31"}`, `previousClose` `"13.42"`, `changePct` `"-0.82"`.

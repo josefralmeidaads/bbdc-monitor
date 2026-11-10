@@ -43,8 +43,9 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(page.getByRole("radio", { name: "Candle" })).toBeChecked();
     await expect(page.getByLabel("Tempo do candle")).toHaveValue("1m");
 
+    // Sem cursor, o cabeçalho é o DIA na ordem do app da corretora (ticket 40), não o último candle.
     const ohlc = page.getByTestId("ohlcv");
-    for (const text of ["Abr 13,58", "Máx 13,58", "Mín 13,52", "Fch 13,55", "Vol 38 mil"]) await expect(ohlc).toContainText(text);
+    await expect(ohlc).toHaveText(/Dia 10\/11\s*Fech\. ant\. 13,42\s*Abr 13,48\s*Máx 13,63\s*Mín 13,48\s*Atual 13,55/);
 
     const chart = page.getByRole("img", { name: /Gráfico de candles de BBDC3/ });
     await expect(chart).toHaveAccessibleName(/4 candles de 1 min.*último R\$\s13,55/);
@@ -101,8 +102,9 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
     await page.mouse.move(box.x + box.width * 0.12, box.y + box.height / 2);
     await expect(ohlc).toContainText(/10:0[05]|10:1[05]/);
+    await expect(ohlc).toContainText("Vol"); // o candle do cursor mostra também o volume dele
     await page.mouse.move(0, 0);
-    await expect(ohlc).toContainText("Último");
+    await expect(ohlc).toContainText("Dia 10/11");
   });
 
   test("troca de tipo (linha, área, barras) mantém os mesmos dados", async ({ page }) => {
@@ -176,7 +178,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(page.getByTestId("market")).toHaveText("fracionário");
     // Rótulo do ADR market-data-provenance §4 e de onde vem o resultado do dia.
     await expect(page.getByTestId("fractional-note")).toHaveText(
-      "Fracionário — liquidez e último negócio podem diferir do lote padrão. Sua posição e o resultado do dia seguem pelo BBDC3 (lote padrão).",
+      "Fracionário — liquidez e último negócio podem diferir do lote padrão. A variação é contra o fechamento anterior do lote padrão (como na corretora); sua posição e o resultado do dia seguem pelo BBDC3 (lote padrão).",
     );
     await expect(toolbar).toContainText("13,61");
     await expect(page.getByRole("img", { name: /Gráfico de candles de BBDC3F \(fracionário\)/ })).toHaveAccessibleName(/2 candles de 1 min.*último R\$\s13,61/);
@@ -292,4 +294,18 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     });
   }
+
+  test("Resumo do dia como o app da corretora: ordem, valores do pregão e “Fechamento” só com o pregão encerrado (ticket 40)", async ({ page }) => {
+    await page.goto("/ativo");
+    const summary = page.getByRole("region", { name: "Como foi o dia de BBDC3?" });
+    await expect(summary.getByRole("term")).toHaveText(["Fechamento anterior", "Abertura", "Máxima do dia", "Mínima do dia", "Preço atual"]);
+    await expect(summary.getByRole("definition")).toHaveText([/R\$\s13,42/, /R\$\s13,48/, /R\$\s13,63/, /R\$\s13,48/, /R\$\s13,55/]);
+
+    // Depois do leilão de fechamento (qualidade “último fechamento”), o último preço vira o fechamento do dia.
+    const quote = barsToday.quote!;
+    await mockBars(page, { ...barsToday, quote: { ...quote, lastTrade: { ...quote.lastTrade!, dataQuality: "ULTIMO_FECHAMENTO" } } });
+    await page.reload();
+    await expect(summary.getByRole("term").last()).toHaveText("Fechamento");
+    await expect(page.getByTestId("ohlcv")).toContainText("Fch 13,55");
+  });
 });

@@ -183,6 +183,8 @@ export const barsToday: BarsResponse = barsResponseSchema.parse({
     previousClose: "13.42",
     changePct: "0.97",
     lastTrade: { price: "13.55", marketTimestamp: "2026-11-10T13:19:42.000Z", quoteAgeSeconds: 18, dataQuality: "ATRASADO" },
+    // Resumo do dia dos 4 candles acima: abertura 13,48 · máxima 13,63 · mínima 13,48 · último 13,55 (ticket 40).
+    session: { date: "2026-11-10", open: "13.48", high: "13.63", low: "13.48", close: "13.55" },
   },
   // 40 × (13,55 − 13,42) = R$ 5,20; 5,20 ÷ 536,80 = 0,97% (DR-07).
   position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97" },

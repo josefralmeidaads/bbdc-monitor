@@ -296,6 +296,7 @@ Compacta, no formato do cartão “Carteira” do app da corretora, com a marca 
 
 ### Gráfico de preço (signature)
 `lightweight-charts@5.2.1` (ADR-0011), barras de 1 min do MT5.
+- **Cabeçalho:** sem cursor, o **dia** — `Dia 10/11 · Fech. ant. 13,42 · Abr 13,48 · Máx 13,63 · Mín 13,18 · Fch 13,31` (“Fch” só com o pregão encerrado; antes “Atual”); com o cursor, o candle (com Vol). Abaixo do gráfico, seção **“Como foi o dia de BBDC3?”** (`StatList`) na ordem do app da corretora.
 - **Candles:** corpos cheios `--chart-up`/`--chart-down`, sem borda; volume embaixo (14% da altura, 35% de opacidade).
 - **Eixo:** preço com 4 casas à direita; dia “10/11” e hora no eixo de tempo; grade horizontal em `--rule`.
 - **Cursor:** linhas sólidas (horizontal `--ink-2`, vertical `--ink-3`); etiqueta de preço **cinza com ponta** (`--rule-strong`, texto `--ink`); etiqueta de hora escura “10/11 11:23”.

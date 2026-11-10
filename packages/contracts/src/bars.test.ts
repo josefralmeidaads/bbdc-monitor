@@ -18,7 +18,14 @@ describe("contrato de GET /api/v1/bars", () => {
       source: { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null },
       bars: [{ start: "2026-11-10T13:00:00.000Z", open: "13.50", high: "13.56", low: "13.50", close: "13.56", volume: "310" }],
       lastBarAt: "2026-11-10T13:00:00.000Z",
-      quote: { last: "13.56", previousClose: "13.44", changePct: "0.89", lastTrade: null },
+      // Fechamento anterior = o do lote padrão (13,42; ticket 40): (13,56 − 13,42) ÷ 13,42 = +1,04%.
+      quote: {
+        last: "13.56",
+        previousClose: "13.42",
+        changePct: "1.04",
+        lastTrade: null,
+        session: { date: "2026-11-10", open: "13.50", high: "13.56", low: "13.50", close: "13.56" },
+      },
       position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97" },
       servedAt: "2026-11-10T13:01:00.000Z",
     });

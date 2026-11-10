@@ -52,19 +52,24 @@ export async function getBars(port: BarsReadPort, query: BarsQuery, now: Date, c
   const from = new Date(query.since ? Math.max(rangeStart, barBucketStart(new Date(query.since), query.timeframe).getTime()) : rangeStart);
   const [stored, previousClose, today, transactions, trade] = await Promise.all([
     port.listBars(query.symbol, market, from, new Date(last.getTime() + 60_000)),
-    port.lastCloseBefore(query.symbol, market, new Date(sessionStart)),
-    port.listBars(query.symbol, market, last, new Date(last.getTime() + 60_000)),
+    // Fechamento anterior = preço de referência da B3, o do LOTE PADRÃO também para o fracionário (a corretora e o MT5
+    // calculam a variação do BBDC3F contra ele; ticket 40). Nunca o último negócio do fracionário no pregão anterior.
+    port.lastCloseBefore(assetOf(query.symbol), "LOTE_PADRAO", new Date(sessionStart)),
+    // Pregão inteiro (não só o último candle): base do resumo do dia, também nas consultas incrementais (`since`).
+    port.listBars(query.symbol, market, new Date(sessionStart), new Date(last.getTime() + 60_000)),
     port.listTransactions(),
     port.latestEligibleQuote(query.symbol, market, { excludeSources: NOT_CHART_SOURCES }),
   ]);
   const bars = aggregateBars(stored.bars, query.timeframe).map((b) => ({ ...b, start: b.start.toISOString() }));
-  const lastClose = today.bars.at(-1)?.close ?? null;
-  const quote = lastClose
+  // Mesma agregação diária do gráfico (1D): abertura do 1º candle, máxima/mínima do pregão, fechamento do último.
+  const day = aggregateBars(today.bars, "1D").at(-1);
+  const quote = day
     ? {
-        last: lastClose,
+        last: day.close,
         previousClose,
-        changePct: previousClose ? percentChange(previousClose, lastClose) : null,
+        changePct: previousClose ? percentChange(previousClose, day.close) : null,
         lastTrade: lastTradeOf(trade, now, calendar),
+        session: { date: saoPauloDate(day.start), open: day.open, high: day.high, low: day.low, close: day.close },
       }
     : null;
   const position = await positionOf(port, assetOf(query.symbol), transactions);
