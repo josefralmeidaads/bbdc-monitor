@@ -1,6 +1,16 @@
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
+import { BRAND_MARK } from "../brand.js";
 import { isNavItemActive, type NavMatch } from "../nav.js";
+
+/** Selo “JFA” (mesmo desenho do favicon): quadrado arredondado amarelo com letras escuras. */
+function BrandSeal() {
+  return (
+    <span data-testid="brand-seal" className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-primary px-1.5 text-detail font-black tracking-tight text-on-primary">
+      {BRAND_MARK}
+    </span>
+  );
+}
 
 export interface NavItem extends NavMatch {
   label: string;
@@ -53,7 +63,10 @@ export function AppShell({
           aria-label="Navegação principal"
           className="sticky top-0 hidden h-dvh flex-col gap-1 border-r border-rule bg-sheet px-3 py-6 lg:flex"
         >
-          <span className="type-brand px-3 pb-6">{brand}</span>
+          <span className="flex items-center gap-2 px-3 pb-6">
+            <BrandSeal />
+            <span className="type-brand">{brand}</span>
+          </span>
           {sidebarItems.map((item) => (
             <Link
               key={item.href}
@@ -71,7 +84,10 @@ export function AppShell({
         <div className="min-w-0">
           {/* Barra superior só no celular/tablet; no desktop a marca está na sidebar. */}
           <header className="gutter-x sticky top-0 z-10 flex min-h-14 items-center border-b border-rule bg-ground pt-[calc(env(safe-area-inset-top)+12px)] pb-3 lg:hidden">
-            <span className="type-brand">{brand}</span>
+            <span className="flex items-center gap-2">
+              <BrandSeal />
+              <span className="type-brand">{brand}</span>
+            </span>
           </header>
 
           <main

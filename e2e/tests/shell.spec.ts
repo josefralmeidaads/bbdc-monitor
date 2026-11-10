@@ -90,7 +90,7 @@ test.describe("AppShell", () => {
     await expect(page).toHaveURL(/\/plano$/);
     await expect(plan).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Plano e alertas");
-    await expect(page).toHaveTitle("Plano e alertas · BBDC Monitor");
+    await expect(page).toHaveTitle("Plano e alertas · JFA · BBDC Monitor");
     await expect(page.locator("#conteudo")).toBeFocused();
   });
 
@@ -125,6 +125,32 @@ test.describe("AppShell", () => {
       }
     });
   }
+});
+
+test.describe("marca JFA", () => {
+  test("selo JFA visível no menu (sidebar ou barra do celular) e aba com a marca", async ({ page }) => {
+    await page.goto("/");
+    const seal = page.getByTestId("brand-seal").locator("visible=true");
+    await expect(seal).toHaveText("JFA");
+    await expect(page).toHaveTitle("Início · JFA · BBDC Monitor");
+  });
+
+  test("favicon SVG, ícone da Apple e manifest com os ícones do selo", async ({ page, request }) => {
+    await page.goto("/");
+    await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/favicon.svg");
+    await expect(page.locator('link[rel="icon"][sizes="32x32"]')).toHaveAttribute("href", "/favicon.ico");
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/apple-touch-icon.png");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+
+    const manifest = (await (await request.get("/manifest.webmanifest")).json()) as { name: string; short_name: string; icons: Array<{ src: string; sizes: string; purpose?: string }> };
+    expect(manifest).toMatchObject({ name: "JFA · BBDC Monitor", short_name: "BBDC Monitor" });
+    expect(manifest.icons.map((i) => `${i.sizes} ${i.purpose ?? "any"}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
+    for (const path of ["/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", ...manifest.icons.map((i) => i.src)]) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect((await response.body()).length, path).toBeGreaterThan(200);
+    }
+  });
 });
 
 test.describe("tema", () => {
