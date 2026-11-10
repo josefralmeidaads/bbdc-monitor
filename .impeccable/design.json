@@ -1,193 +1,642 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-09T16:24:19+00:00",
-  "title": "Design System: BBDC Monitor — Atlas Finance",
+  "generatedAt": "2026-11-10T16:38:38+00:00",
+  "title": "Design System: JFA · BBDC Monitor",
   "extensions": {
     "colorMeta": {
       "ground-night": {
         "role": "neutral",
-        "displayName": "Tinta azul-noite",
-        "canonical": "oklch(19.9% 0.027 260.9)",
+        "displayName": "Chão (escuro)",
+        "canonical": "#121212",
         "tonalRamp": [
-          "#090b0e",
-          "#22252b",
-          "#3d424c",
-          "#5a626f",
-          "#7a8391",
-          "#9fa5b1",
-          "#c4c9d2",
-          "#eceff3"
+          "#040404",
+          "#090909",
+          "#0e0e0e",
+          "#121212",
+          "#4d4d4d",
+          "#7d7d7d",
+          "#acacac",
+          "#dbdbdb"
         ]
       },
-      "paper-ink": {
-        "role": "primary",
-        "displayName": "Papel",
-        "canonical": "oklch(93.2% 0.013 86.8)",
-        "tonalRamp": [
-          "#0c0b09",
-          "#262522",
-          "#44423d",
-          "#64615a",
-          "#85827b",
-          "#a7a59f",
-          "#cbc9c5",
-          "#efeeec"
-        ]
-      },
-      "ink-day": {
-        "role": "primary",
-        "displayName": "Tinta",
-        "canonical": "oklch(20.5% 0.010 268.2)",
-        "tonalRamp": [
-          "#0b0b0c",
-          "#242528",
-          "#404246",
-          "#5f6167",
-          "#808288",
-          "#a3a5aa",
-          "#c8c9cc",
-          "#edeef0"
-        ]
-      },
-      "ground-paper": {
+      "sheet-night": {
         "role": "neutral",
-        "displayName": "Papel de bula",
-        "canonical": "oklch(96.7% 0.008 91.5)",
+        "displayName": "Folha (escuro)",
+        "canonical": "#1b1b1b",
         "tonalRamp": [
-          "#0b0b0a",
-          "#262523",
-          "#43423f",
-          "#63615d",
-          "#84827d",
-          "#a6a5a1",
-          "#cac9c6",
-          "#efeeed"
+          "#070707",
+          "#0e0e0e",
+          "#141414",
+          "#1b1b1b",
+          "#545454",
+          "#828282",
+          "#afafaf",
+          "#dddddd"
+        ]
+      },
+      "sheet-night-raised": {
+        "role": "neutral",
+        "displayName": "Folha elevada",
+        "canonical": "#262626",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#131313",
+          "#1c1c1c",
+          "#262626",
+          "#5c5c5c",
+          "#888888",
+          "#b3b3b3",
+          "#dedede"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Tinta (escuro)",
+        "canonical": "#f2f2f2",
+        "tonalRamp": [
+          "#3c3c3c",
+          "#797979",
+          "#b6b6b6",
+          "#f2f2f2",
+          "#f5f5f5",
+          "#f8f8f8",
+          "#fafafa",
+          "#fdfdfd"
+        ]
+      },
+      "ink-muted-night": {
+        "role": "neutral",
+        "displayName": "Tinta média (escuro)",
+        "canonical": "#c2c2c2",
+        "tonalRamp": [
+          "#303030",
+          "#616161",
+          "#929292",
+          "#c2c2c2",
+          "#d1d1d1",
+          "#dddddd",
+          "#eaeaea",
+          "#f6f6f6"
+        ]
+      },
+      "ink-faint-night": {
+        "role": "neutral",
+        "displayName": "Tinta clara (escuro)",
+        "canonical": "#9a9a9a",
+        "tonalRamp": [
+          "#262626",
+          "#4d4d4d",
+          "#747474",
+          "#9a9a9a",
+          "#b3b3b3",
+          "#c7c7c7",
+          "#dcdcdc",
+          "#f0f0f0"
+        ]
+      },
+      "rule-night": {
+        "role": "neutral",
+        "displayName": "Filete (escuro)",
+        "canonical": "#2b2b2b",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#161616",
+          "#202020",
+          "#2b2b2b",
+          "#606060",
+          "#8a8a8a",
+          "#b5b5b5",
+          "#dfdfdf"
+        ]
+      },
+      "rule-strong-night": {
+        "role": "neutral",
+        "displayName": "Filete forte (escuro)",
+        "canonical": "#474747",
+        "tonalRamp": [
+          "#121212",
+          "#242424",
+          "#353535",
+          "#474747",
+          "#757575",
+          "#9a9a9a",
+          "#bfbfbf",
+          "#e3e3e3"
+        ]
+      },
+      "jfa-yellow": {
+        "role": "primary",
+        "displayName": "Amarelo JFA",
+        "canonical": "#ffc709",
+        "tonalRamp": [
+          "#403202",
+          "#806404",
+          "#bf9507",
+          "#ffc709",
+          "#ffd546",
+          "#ffe078",
+          "#ffeba9",
+          "#fff7da"
+        ]
+      },
+      "on-jfa-yellow": {
+        "role": "primary",
+        "displayName": "Tinta JFA",
+        "canonical": "#1a1300",
+        "tonalRamp": [
+          "#060500",
+          "#0d0a00",
+          "#140e00",
+          "#1a1300",
+          "#534e40",
+          "#817d73",
+          "#afaca6",
+          "#dddcd9"
         ]
       },
       "link-night": {
-        "role": "accent",
-        "displayName": "Link noturno",
-        "canonical": "oklch(81.5% 0.092 268.0)",
+        "role": "primary",
+        "displayName": "Âmbar de link (escuro)",
+        "canonical": "#ffd24d",
         "tonalRamp": [
-          "#070b16",
-          "#1c243b",
-          "#334064",
-          "#4d5f90",
-          "#6d81b4",
-          "#94a4ce",
-          "#bdc9e7",
-          "#e7eeff"
+          "#403413",
+          "#806926",
+          "#bf9e3a",
+          "#ffd24d",
+          "#ffdd7a",
+          "#ffe69d",
+          "#ffefc1",
+          "#fff8e4"
         ]
       },
       "gain-night": {
-        "role": "state",
-        "displayName": "Alta",
-        "canonical": "oklch(80.7% 0.100 158.4)",
+        "role": "secondary",
+        "displayName": "Verde de ganho (escuro)",
+        "canonical": "#3ddc97",
         "tonalRamp": [
-          "#020f07",
-          "#0c2c1c",
-          "#1c4d34",
-          "#2c704e",
-          "#4f936e",
-          "#80b395",
-          "#b0d3be",
-          "#e0f4e8"
+          "#0f3726",
+          "#1e6e4c",
+          "#2ea571",
+          "#3ddc97",
+          "#6ee5b1",
+          "#94ecc6",
+          "#bbf3db",
+          "#e2faef"
         ]
       },
       "loss-night": {
-        "role": "state",
-        "displayName": "Queda",
-        "canonical": "oklch(79.5% 0.118 27.0)",
+        "role": "secondary",
+        "displayName": "Vermelho de perda (escuro)",
+        "canonical": "#ff7b7b",
         "tonalRamp": [
-          "#170605",
-          "#3c1916",
-          "#662f2a",
-          "#944740",
-          "#b9685f",
-          "#d3928a",
-          "#ecbcb5",
-          "#ffe7e3"
+          "#401f1f",
+          "#803e3e",
+          "#bf5c5c",
+          "#ff7b7b",
+          "#ff9c9c",
+          "#ffb6b6",
+          "#ffd1d1",
+          "#ffebeb"
         ]
       },
-      "tarja-ambar": {
-        "role": "state",
-        "displayName": "Tarja âmbar",
-        "canonical": "oklch(76.8% 0.156 79.2)",
+      "candle-up-night": {
+        "role": "secondary",
+        "displayName": "Candle verde (escuro)",
+        "canonical": "#2ebd85",
         "tonalRamp": [
-          "#140800",
-          "#381f00",
-          "#5f3800",
-          "#8a5400",
-          "#ae7600",
-          "#c99d51",
-          "#e4c492",
-          "#feeccf"
+          "#0c2f21",
+          "#175e42",
+          "#228e64",
+          "#2ebd85",
+          "#62cea4",
+          "#8cdbbc",
+          "#b6e8d4",
+          "#e0f5ed"
         ]
       },
-      "tarja-vermelha": {
-        "role": "state",
-        "displayName": "Tarja vermelha",
-        "canonical": "oklch(54.2% 0.186 27.4)",
+      "candle-down-night": {
+        "role": "secondary",
+        "displayName": "Candle vermelho (escuro)",
+        "canonical": "#f6465d",
         "tonalRamp": [
-          "#1c0202",
-          "#470c0a",
-          "#771b17",
-          "#ac2b26",
-          "#d35147",
-          "#ea8478",
-          "#feb3a9",
-          "#ffe2dc"
+          "#3e1217",
+          "#7b232e",
+          "#b83446",
+          "#f6465d",
+          "#f87486",
+          "#fa99a6",
+          "#fcbec6",
+          "#fee3e7"
         ]
       },
-      "tarja-preta": {
-        "role": "state",
-        "displayName": "Tarja preta",
-        "canonical": "oklch(12.1% 0.012 258.7)",
+      "selection-night": {
+        "role": "neutral",
+        "displayName": "Seleção (escuro)",
+        "canonical": "#4d3f0f",
         "tonalRamp": [
-          "#0a0b0d",
-          "#232528",
-          "#3f4246",
-          "#5e6167",
-          "#7e8389",
-          "#a2a5aa",
-          "#c7c9cd",
-          "#edeef1"
+          "#131004",
+          "#262008",
+          "#3a2f0b",
+          "#4d3f0f",
+          "#7a6f4b",
+          "#9d957b",
+          "#c1bcab",
+          "#e4e2db"
+        ]
+      },
+      "ground-day": {
+        "role": "neutral",
+        "displayName": "Chão (claro)",
+        "canonical": "#f4f4f2",
+        "tonalRamp": [
+          "#3d3d3c",
+          "#7a7a79",
+          "#b7b7b6",
+          "#f4f4f2",
+          "#f7f7f5",
+          "#f9f9f8",
+          "#fbfbfa",
+          "#fdfdfd"
+        ]
+      },
+      "sheet-day": {
+        "role": "neutral",
+        "displayName": "Folha (claro)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#404040",
+          "#808080",
+          "#bfbfbf",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "sheet-day-raised": {
+        "role": "neutral",
+        "displayName": "Folha elevada",
+        "canonical": "#ececea",
+        "tonalRamp": [
+          "#3b3b3a",
+          "#767675",
+          "#b1b1b0",
+          "#ececea",
+          "#f1f1ef",
+          "#f5f5f3",
+          "#f8f8f8",
+          "#fcfcfc"
+        ]
+      },
+      "ink-day": {
+        "role": "neutral",
+        "displayName": "Tinta (claro)",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#050505",
+          "#0a0a0a",
+          "#0f0f0f",
+          "#141414",
+          "#4f4f4f",
+          "#7e7e7e",
+          "#adadad",
+          "#dcdcdc"
+        ]
+      },
+      "ink-muted-day": {
+        "role": "neutral",
+        "displayName": "Tinta média (claro)",
+        "canonical": "#474747",
+        "tonalRamp": [
+          "#121212",
+          "#242424",
+          "#353535",
+          "#474747",
+          "#757575",
+          "#9a9a9a",
+          "#bfbfbf",
+          "#e3e3e3"
+        ]
+      },
+      "ink-faint-day": {
+        "role": "neutral",
+        "displayName": "Tinta clara (claro)",
+        "canonical": "#5c5c5c",
+        "tonalRamp": [
+          "#171717",
+          "#2e2e2e",
+          "#454545",
+          "#5c5c5c",
+          "#858585",
+          "#a5a5a5",
+          "#c6c6c6",
+          "#e7e7e7"
+        ]
+      },
+      "rule-day": {
+        "role": "neutral",
+        "displayName": "Filete (claro)",
+        "canonical": "#e0e0dc",
+        "tonalRamp": [
+          "#383837",
+          "#70706e",
+          "#a8a8a5",
+          "#e0e0dc",
+          "#e8e8e5",
+          "#eeeeec",
+          "#f4f4f3",
+          "#fafafa"
+        ]
+      },
+      "rule-strong-day": {
+        "role": "neutral",
+        "displayName": "Filete forte (claro)",
+        "canonical": "#b8b8b3",
+        "tonalRamp": [
+          "#2e2e2d",
+          "#5c5c5a",
+          "#8a8a86",
+          "#b8b8b3",
+          "#cacac6",
+          "#d8d8d5",
+          "#e6e6e4",
+          "#f4f4f4"
+        ]
+      },
+      "link-day": {
+        "role": "primary",
+        "displayName": "Âmbar de link (claro)",
+        "canonical": "#855a00",
+        "tonalRamp": [
+          "#211600",
+          "#422d00",
+          "#644400",
+          "#855a00",
+          "#a48340",
+          "#bca473",
+          "#d4c5a6",
+          "#ede6d9"
+        ]
+      },
+      "gain-day": {
+        "role": "secondary",
+        "displayName": "Verde de ganho (claro)",
+        "canonical": "#0a6e44",
+        "tonalRamp": [
+          "#021c11",
+          "#053722",
+          "#085233",
+          "#0a6e44",
+          "#479273",
+          "#78af98",
+          "#a9ccbe",
+          "#dae9e3"
+        ]
+      },
+      "loss-day": {
+        "role": "secondary",
+        "displayName": "Vermelho de perda (claro)",
+        "canonical": "#b8232b",
+        "tonalRamp": [
+          "#2e090b",
+          "#5c1216",
+          "#8a1a20",
+          "#b8232b",
+          "#ca5a60",
+          "#d8868a",
+          "#e6b2b5",
+          "#f4dedf"
+        ]
+      },
+      "candle-up-day": {
+        "role": "secondary",
+        "displayName": "Candle verde (claro)",
+        "canonical": "#0b8f5e",
+        "tonalRamp": [
+          "#032418",
+          "#06482f",
+          "#086b46",
+          "#0b8f5e",
+          "#48ab86",
+          "#79c1a6",
+          "#aad8c7",
+          "#daeee7"
+        ]
+      },
+      "candle-down-day": {
+        "role": "secondary",
+        "displayName": "Candle vermelho (claro)",
+        "canonical": "#d6334a",
+        "tonalRamp": [
+          "#360d12",
+          "#6b1a25",
+          "#a02638",
+          "#d6334a",
+          "#e06677",
+          "#e88f9b",
+          "#f1b8c0",
+          "#f9e0e4"
+        ]
+      },
+      "selection-day": {
+        "role": "neutral",
+        "displayName": "Seleção (claro)",
+        "canonical": "#ffefb8",
+        "tonalRamp": [
+          "#403c2e",
+          "#80785c",
+          "#bfb38a",
+          "#ffefb8",
+          "#fff3ca",
+          "#fff6d8",
+          "#fff9e6",
+          "#fffdf4"
+        ]
+      },
+      "tarja-ambar-night": {
+        "role": "tertiary",
+        "displayName": "Tarja âmbar (escuro)",
+        "canonical": "#e8a614",
+        "tonalRamp": [
+          "#3a2a05",
+          "#74530a",
+          "#ae7c0f",
+          "#e8a614",
+          "#eebc4f",
+          "#f2ce7e",
+          "#f7e0ad",
+          "#fcf2dc"
+        ]
+      },
+      "tarja-ambar-day": {
+        "role": "tertiary",
+        "displayName": "Tarja âmbar (claro)",
+        "canonical": "#f2b01e",
+        "tonalRamp": [
+          "#3c2c08",
+          "#79580f",
+          "#b68416",
+          "#f2b01e",
+          "#f5c456",
+          "#f8d483",
+          "#fae3b0",
+          "#fdf3dd"
+        ]
+      },
+      "on-tarja-ambar": {
+        "role": "tertiary",
+        "displayName": "Texto da tarja âmbar",
+        "canonical": "#1a1300",
+        "tonalRamp": [
+          "#060500",
+          "#0d0a00",
+          "#140e00",
+          "#1a1300",
+          "#534e40",
+          "#817d73",
+          "#afaca6",
+          "#dddcd9"
+        ]
+      },
+      "tarja-vermelha-night": {
+        "role": "tertiary",
+        "displayName": "Tarja vermelha (escuro)",
+        "canonical": "#c4302b",
+        "tonalRamp": [
+          "#310c0b",
+          "#621816",
+          "#932420",
+          "#c4302b",
+          "#d36460",
+          "#df8d8a",
+          "#eab7b5",
+          "#f6e0df"
+        ]
+      },
+      "tarja-vermelha-day": {
+        "role": "tertiary",
+        "displayName": "Tarja vermelha (claro)",
+        "canonical": "#b71c1c",
+        "tonalRamp": [
+          "#2e0707",
+          "#5c0e0e",
+          "#891515",
+          "#b71c1c",
+          "#c95555",
+          "#d78282",
+          "#e6b0b0",
+          "#f4dddd"
+        ]
+      },
+      "on-tarja-vermelha": {
+        "role": "tertiary",
+        "displayName": "Texto da tarja vermelha",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#404040",
+          "#808080",
+          "#bfbfbf",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "tarja-preta-night": {
+        "role": "tertiary",
+        "displayName": "Tarja preta (escuro)",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#000000",
+          "#000000",
+          "#000000",
+          "#404040",
+          "#737373",
+          "#a6a6a6",
+          "#d9d9d9"
+        ]
+      },
+      "tarja-preta-day": {
+        "role": "tertiary",
+        "displayName": "Tarja preta (claro)",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#050505",
+          "#0a0a0a",
+          "#0f0f0f",
+          "#141414",
+          "#4f4f4f",
+          "#7e7e7e",
+          "#adadad",
+          "#dcdcdc"
+        ]
+      },
+      "bradesco-red": {
+        "role": "neutral",
+        "displayName": "Vermelho Bradesco (logo)",
+        "canonical": "#e5173f",
+        "tonalRamp": [
+          "#390610",
+          "#720c20",
+          "#ac112f",
+          "#e5173f",
+          "#ec516f",
+          "#f17f95",
+          "#f6aebc",
+          "#fbdce2"
         ]
       }
     },
     "typographyMeta": {
       "verdict": {
         "displayName": "Veredito",
-        "purpose": "Rótulo do plano no topo do Início."
+        "purpose": "Rótulo do plano (MANTER…), caixa-alta, largura 62%."
+      },
+      "page-title": {
+        "displayName": "Título de página",
+        "purpose": "“Ativo BBDC3”, largura 80%."
       },
       "question": {
         "displayName": "Pergunta da bula",
-        "purpose": "Título de seção em forma de pergunta."
+        "purpose": "Título de seção, caixa-alta, largura 72%."
       },
-      "answer": {
-        "displayName": "Resposta",
-        "purpose": "Frase que responde à pergunta do plano."
-      },
-      "note": {
-        "displayName": "Nota",
-        "purpose": "Procedência, base de cálculo e avisos."
+      "chart-axis": {
+        "displayName": "Eixo do gráfico",
+        "purpose": "Preços com 4 casas e horas no canvas."
       }
     },
     "shadows": [
       {
-        "name": "dialog",
-        "value": "0 8px 24px rgba(0,0,0,.35)",
-        "purpose": "Somente diálogos; no tema claro rgba(20,20,30,.12)."
+        "name": "shadow-dialog",
+        "value": "0 8px 24px rgb(0 0 0 / 0.35)",
+        "purpose": "Só diálogos (12% no tema claro)."
       }
     ],
     "motion": [
       {
-        "name": "ease-out-expo",
-        "value": "cubic-bezier(.16,1,.3,1)",
-        "purpose": "Transições de estado (180 ms); zero com prefers-reduced-motion."
+        "name": "motion-fast",
+        "value": "120ms",
+        "purpose": "Hover e troca de cor."
+      },
+      {
+        "name": "motion-base",
+        "value": "180ms",
+        "purpose": "Transições de estado."
+      },
+      {
+        "name": "ease-calm",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Curva padrão; zera com prefers-reduced-motion."
       }
     ],
     "breakpoints": [
+      {
+        "name": "sm",
+        "value": "360px"
+      },
       {
         "name": "md",
         "value": "768px"
@@ -197,8 +646,16 @@
         "value": "1024px"
       },
       {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
         "name": "2xl",
         "value": "1440px"
+      },
+      {
+        "name": "3xl",
+        "value": "1920px"
       }
     ]
   },
@@ -207,93 +664,94 @@
       "name": "Botão primário",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Ação principal da tela (ex.: Entender motivo).",
-      "html": "<button class=\"ds-btn-primary\">Entender motivo</button>",
-      "css": ".ds-btn-primary{background:#ece8df;color:#0f1622;border:1px solid #ece8df;min-height:44px;padding:0 24px;border-radius:10px;font:650 16px Archivo,system-ui,sans-serif;cursor:pointer;transition:transform .18s cubic-bezier(.16,1,.3,1)}.ds-btn-primary:hover{transform:translateY(-1px)}.ds-btn-primary:focus-visible{outline:2px solid #a9c1ff;outline-offset:3px}"
+      "description": "Ação principal; amarelo JFA.",
+      "html": "<button class=\"ds-btn-primary\">Tentar de novo</button>",
+      "css": ".ds-btn-primary{background:var(--primary,#ffc709);color:var(--on-primary,#1a1300);border:1px solid var(--primary,#ffc709);border-radius:10px;min-height:44px;padding:0 24px;font:600 16px 'Archivo Variable',system-ui,sans-serif;cursor:pointer;transition:transform 180ms cubic-bezier(.16,1,.3,1)}.ds-btn-primary:hover{transform:translateY(-1px)}.ds-btn-primary:focus-visible{outline:2px solid var(--focus,#ffd24d);outline-offset:2px}"
     },
     {
       "name": "Botão secundário",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Ações de apoio.",
-      "html": "<button class=\"ds-btn-secondary\">Ver o plano</button>",
-      "css": ".ds-btn-secondary{background:transparent;color:#ece8df;border:1px solid #3d4b63;min-height:44px;padding:0 24px;border-radius:10px;font:650 16px Archivo,system-ui,sans-serif;cursor:pointer}.ds-btn-secondary:hover{background:#1b2638}.ds-btn-secondary:focus-visible{outline:2px solid #a9c1ff;outline-offset:3px}"
+      "description": "Ação secundária em contorno.",
+      "html": "<button class=\"ds-btn-secondary\">Verificar de novo</button>",
+      "css": ".ds-btn-secondary{background:transparent;color:var(--ink,#f2f2f2);border:1px solid var(--rule-strong,#474747);border-radius:10px;min-height:44px;padding:0 24px;font:600 16px 'Archivo Variable',system-ui,sans-serif;cursor:pointer;transition:background-color 180ms}.ds-btn-secondary:hover{background:var(--sheet-2,#262626)}.ds-btn-secondary:focus-visible{outline:2px solid var(--focus,#ffd24d);outline-offset:2px}"
     },
     {
-      "name": "Tarja vermelha",
-      "kind": "custom",
-      "refersTo": "tarja-vermelha",
-      "description": "Estado REVISAR RISCO: faixa de ponta a ponta, sempre com texto.",
-      "html": "<div class=\"ds-tarja\" role=\"status\">Revisar risco · nível 1<small>Fechamento de R$ 12,35, abaixo de R$ 12,40.</small></div>",
-      "css": ".ds-tarja{background:#c4302b;color:#fff;padding:12px 16px;font:700 15px/1.3 Archivo,system-ui,sans-serif;font-stretch:78%;text-transform:uppercase;letter-spacing:.03em}.ds-tarja small{display:block;text-transform:none;font-weight:450;font-stretch:100%;letter-spacing:0;font-size:14px}"
+      "name": "Selo JFA + marca",
+      "kind": "nav",
+      "refersTo": "brand-seal",
+      "description": "Marca no menu: selo amarelo e nome.",
+      "html": "<span class=\"ds-brand\"><span class=\"ds-seal\">JFA</span><span class=\"ds-brand-name\">BBDC Monitor</span></span>",
+      "css": ".ds-brand{display:inline-flex;align-items:center;gap:8px}.ds-seal{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:28px;padding:0 6px;border-radius:10px;background:var(--primary,#ffc709);color:var(--on-primary,#1a1300);font:900 14px 'Archivo Variable',system-ui,sans-serif;letter-spacing:-.02em}.ds-brand-name{font:700 15px 'Archivo Variable',system-ui,sans-serif;font-stretch:75%;letter-spacing:.04em;text-transform:uppercase;color:var(--ink,#f2f2f2)}"
     },
     {
-      "name": "Pergunta da bula",
-      "kind": "custom",
-      "refersTo": "question",
-      "description": "Título de seção em forma de pergunta.",
-      "html": "<h2 class=\"ds-q\">De onde vem este preço?</h2>",
-      "css": ".ds-q{margin:0;font:750 18px/1.2 Archivo,system-ui,sans-serif;font-stretch:72%;text-transform:uppercase;letter-spacing:.05em;color:#ece8df}"
-    },
-    {
-      "name": "Linha com pontilhado-guia",
-      "kind": "custom",
-      "description": "Rótulo com base de cálculo, pontilhado e valor tabular.",
-      "html": "<div class=\"ds-row\"><span class=\"ds-k\">Custo real<small>40 × R$ 12,71</small></span><span class=\"ds-lead\"></span><span class=\"ds-v\">R$ 508,40</span></div>",
-      "css": ".ds-row{display:flex;align-items:baseline;gap:8px;font:16px Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#ece8df}.ds-k{color:#b6bdca}.ds-k small{display:block;font-size:13px;color:#8e98a8}.ds-lead{flex:1;border-bottom:1px dotted #3d4b63;transform:translateY(-4px)}.ds-v{font-weight:600}"
-    },
-    {
-      "name": "Selo de qualidade",
+      "name": "Badge de candle",
       "kind": "chip",
-      "description": "Qualidade do dado ao lado da procedência.",
-      "html": "<span class=\"ds-quality\">Atrasado · há 30 min</span>",
-      "css": ".ds-quality{font:700 13px Archivo,system-ui,sans-serif;font-stretch:78%;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border:1px solid #3d4b63;border-radius:999px;color:#ece8df}"
+      "refersTo": "badge",
+      "description": "Alta/Queda com ícone e palavra; cor em baixa opacidade.",
+      "html": "<span class=\"ds-badge ds-badge-gain\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\"><path d=\"M16 7h6v6\"/><path d=\"m22 7-8.5 8.5-5-5L2 17\"/></svg>Alta</span> <span class=\"ds-badge ds-badge-loss\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\"><path d=\"M16 17h6v-6\"/><path d=\"m22 17-8.5-8.5-5 5L2 7\"/></svg>Queda</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:1px solid;padding:2px 8px;font:600 14px 'Archivo Variable',system-ui,sans-serif}.ds-badge-gain{color:var(--gain,#3ddc97);border-color:color-mix(in srgb,var(--gain,#3ddc97) 30%,transparent);background:color-mix(in srgb,var(--gain,#3ddc97) 10%,transparent)}.ds-badge-loss{color:var(--loss,#ff7b7b);border-color:color-mix(in srgb,var(--loss,#ff7b7b) 30%,transparent);background:color-mix(in srgb,var(--loss,#ff7b7b) 10%,transparent)}"
     },
     {
-      "name": "Carimbo",
+      "name": "Chip da posição no gráfico",
+      "kind": "custom",
+      "refersTo": "position-pill",
+      "description": "“40 C” com ícone de carteira + resultado do dia; só leitura, sem “×”.",
+      "html": "<span class=\"ds-pos\"><span class=\"ds-pos-qty\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/></svg>40 C</span><span class=\"ds-pos-result\">−R$ 4,00</span></span>",
+      "css": ".ds-pos{display:inline-flex;align-items:center;gap:4px;font:600 14px 'Archivo Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-pos-qty{display:inline-flex;align-items:center;gap:4px;border:1px solid color-mix(in srgb,var(--gain,#3ddc97) 40%,transparent);background:color-mix(in srgb,var(--gain,#3ddc97) 15%,var(--sheet,#1b1b1b));color:var(--gain,#3ddc97);border-radius:10px;padding:2px 6px}.ds-pos-result{background:var(--ink,#f2f2f2);color:var(--sheet,#1b1b1b);border-radius:999px;padding:2px 8px}"
+    },
+    {
+      "name": "Tarja do plano",
+      "kind": "custom",
+      "refersTo": "tarja-preta",
+      "description": "Faixa de ponta a ponta com o estado do plano.",
+      "html": "<div class=\"ds-tarja\"><p class=\"ds-tarja-t\">Dados insuficientes</p><p class=\"ds-tarja-d\">Sem cotação válida de BBDC3. Nenhum preço é estimado.</p></div>",
+      "css": ".ds-tarja{background:var(--tarja-preta,#000);color:var(--on-preta,#f2f2f2);padding:12px 16px}.ds-tarja-t{margin:0;font:700 15px 'Archivo Variable',system-ui,sans-serif;font-stretch:78%;letter-spacing:.03em;text-transform:uppercase}.ds-tarja-d{margin:2px 0 0;font:450 14px 'Archivo Variable',system-ui,sans-serif}"
+    },
+    {
+      "name": "Selo de fonte",
       "kind": "chip",
-      "description": "Selo de histórico: nada some, é carimbado.",
-      "html": "<span class=\"ds-stamp\">Motivo a identificar</span>",
-      "css": ".ds-stamp{display:inline-block;font:750 12px Archivo,system-ui,sans-serif;font-stretch:70%;text-transform:uppercase;letter-spacing:.08em;padding:1px 8px;border:1.5px solid currentColor;border-radius:4px;color:#e8a614;transform:rotate(-2deg)}"
+      "refersTo": "quality-seal",
+      "description": "Procedência ao lado do preço.",
+      "html": "<span class=\"ds-seal-src\">MT5 · corretora</span> <span class=\"ds-prov\">negócio 13:15:02 · há 1 s · atrasado</span>",
+      "css": ".ds-seal-src{display:inline-block;border:1px solid var(--rule-strong,#474747);border-radius:999px;padding:0 8px;font:600 13px/20px 'Archivo Variable',system-ui,sans-serif;color:var(--ink-2,#c2c2c2)}.ds-prov{font:400 14px 'Archivo Variable',system-ui,sans-serif;color:var(--ink-3,#9a9a9a);font-variant-numeric:tabular-nums}"
     }
   ],
   "narrative": {
-    "northStar": "A bula do plano",
-    "overview": "Revisão noturna de um plano de investimento de meses, lida como uma bula: perguntas diretas, respostas curtas, contraindicações à vista. A tarja aparece só quando há algo a revisar; a régua mostra onde o preço está no plano e de onde ele veio.",
+    "northStar": "O Home Broker do Plano",
+    "overview": "Leitura de home broker (escuro, candles verde/vermelho, etiquetas no eixo, painéis) a serviço do plano de 3–6 meses: mostra, explica e nunca negocia. Início e Plano em gramática de bula; Ativo em painel de home broker. Calma por padrão; MANTER é a resposta mais frequente.",
     "keyCharacteristics": [
-      "Veredito antes dos números",
-      "Procedência em todo preço",
-      "Estado na tarja, não em cartões",
-      "Uma família tipográfica com eixo de largura",
-      "Escuro por padrão (uso noturno)"
+      "Paleta de home broker nos dois temas, amarelo JFA como única cor de marca",
+      "Archivo variável, algarismos tabulares",
+      "Procedência ao lado de todo preço; nunca “ao vivo”",
+      "Plano no topo, números depois",
+      "Tema Automático por padrão"
     ],
     "rules": [
       {
-        "name": "Regra da tarja",
-        "body": "Cor saturada de estado só na tarja de ponta a ponta, sempre com texto.",
+        "name": "A Regra do Sinal",
+        "body": "Ganho e perda com sinal, ícone e palavra; a cor só reforça. Exceção: chip da posição sem “+” no positivo, como a XP.",
         "section": "colors"
       },
       {
-        "name": "Regra do sinal",
-        "body": "Ganho/perda com sinal, ícone e texto; a cor é reforço.",
+        "name": "A Regra do Amarelo Único",
+        "body": "O amarelo JFA é a única cor de marca; verde e vermelho nunca viram decoração.",
         "section": "colors"
-      },
-      {
-        "name": "Regra da pergunta",
-        "body": "Títulos de seção são perguntas da bula; nada acima deles.",
-        "section": "typography"
       }
     ],
     "dos": [
-      "Responder primeiro se é preciso agir",
-      "Mostrar fonte, horário do negócio e qualidade",
-      "Rotular dados sintéticos e cenários"
+      "Do responder “o que o plano diz hoje?” antes de qualquer número.",
+      "Do mostrar fonte, horário do negócio, idade e qualidade junto de todo preço.",
+      "Do tirar cores só de tokens.css.",
+      "Do usar ícones Lucide com palavra ao lado."
     ],
     "donts": [
-      "Estética de home broker",
-      "Bordas laterais coloridas ou cartões para estado",
-      "Kickers acima de títulos",
-      "Animar preço sem dado novo"
+      "Don't piscar preço sem negócio novo.",
+      "Don't criar controles que pareçam ordens (C/V, zerar, ×).",
+      "Don't usar urgência ou contagem regressiva.",
+      "Don't usar logo, nome ou fonte da XP.",
+      "Don't rotular dado como “ao vivo/tempo real”.",
+      "Don't usar glifos ou emoji como ícone."
     ]
   }
 }
