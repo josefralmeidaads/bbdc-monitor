@@ -40,8 +40,9 @@ def tick_payload(mt5: Any, symbol: str) -> Payload:
     if tick is None or not tick.last or tick.last <= 0:
         return 404, {"error": "NO_TRADES"}
     # `tick.time_msc` muda tambem quando so bid/ask mudam (visto em 09/11/2026: 18:25:10 com ultimo negocio
-    # as 18:06:14). Preco e horario vem do ultimo tick de NEGOCIO; o tick serve so de relogio do servidor.
-    trade = last_trade(mt5, symbol, int(tick.time_msc) // 1000)
+    # as 18:06:14) e de manha volta a um horario anterior ao leilao (10/11: 17:54:00 com leilao as 18:05:31).
+    # Por isso preco e horario vem do ultimo tick de NEGOCIO; o tick so fornece bid/ask.
+    trade = last_trade(mt5, symbol)
     if trade is TICKS_UNAVAILABLE:
         return 503, {"error": "TICKS_UNAVAILABLE"}
     if trade is None:
@@ -50,22 +51,35 @@ def tick_payload(mt5: Any, symbol: str) -> Payload:
     return 200, {"symbol": symbol, "last": last, "bid": float(tick.bid), "ask": float(tick.ask), "timeMsc": time_msc}
 
 
-# Janelas crescentes: BBDC3 negocia a cada segundo (a 1a janela basta e le poucos ticks); BBDC3F pode
-# ficar horas sem negocio. Nada em 24 h => negocio de outro pregao, que nao vale como cotacao de hoje.
-TRADE_LOOKBACK_SECONDS = (60, 15 * 60, 3 * 3600, 24 * 3600)
 TICKS_UNAVAILABLE = object()
+TRADE_SCAN_SECONDS = 24 * 3600
 
 
-def last_trade(mt5: Any, symbol: str, server_now: int) -> tuple[float, int] | None | object:
-    """Ultimo negocio (preco, time_msc cru do servidor) ate `server_now` (segundos, relogio do servidor)."""
-    for lookback in TRADE_LOOKBACK_SECONDS:
-        rows = mt5.copy_ticks_range(symbol, server_now - lookback, server_now + 1, mt5.COPY_TICKS_TRADE)
-        if rows is None:
-            return TICKS_UNAVAILABLE
-        for row in reversed(list(rows)):
-            if float(row["last"]) > 0:
-                return float(row["last"]), int(row["time_msc"])
-    return None
+def last_trade(mt5: Any, symbol: str) -> tuple[float, int] | None | object:
+    """Ultimo negocio (preco, time_msc cru do servidor).
+
+    A barra M1 mais recente comeca no minuto do ultimo negocio ou antes dele (BBDC3/BBDC3F usam chart_mode
+    LAST: barras feitas de negocios). O leilao de fechamento (18:05) cai FORA do horario da sessao e o
+    terminal o soma na barra das 17:54 (visto em 10/11/2026), entao lemos os ticks de negocio do inicio da
+    barra ate 24 h depois (nao ha ticks futuros: na pratica e "ate agora", e sao poucos) e pegamos o ultimo.
+    Sem ticks naquele minuto (lacuna no historico do terminal): fechamento da barra com o INICIO do minuto,
+    para a idade nunca parecer menor do que e. A idade/qualidade do dado e decidida no worker.
+    """
+    bars = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 1)
+    if bars is None:
+        return TICKS_UNAVAILABLE
+    if len(bars) == 0:
+        return None
+    bar = bars[-1]
+    minute = int(bar["time"])
+    rows = mt5.copy_ticks_range(symbol, minute, minute + TRADE_SCAN_SECONDS, mt5.COPY_TICKS_TRADE)
+    if rows is None:
+        return TICKS_UNAVAILABLE
+    for row in reversed(list(rows)):
+        if float(row["last"]) > 0:
+            return float(row["last"]), int(row["time_msc"])
+    close = float(bar["close"])
+    return (close, minute * 1000) if close > 0 else None
 
 
 class TerminalLink:

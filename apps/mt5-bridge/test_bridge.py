@@ -21,8 +21,9 @@ class FakeMt5:
     """Imita só o que a ponte usa do pacote oficial MetaTrader5."""
 
     COPY_TICKS_TRADE = COPY_TICKS_TRADE
+    TIMEFRAME_M1 = 1
 
-    def __init__(self, connected=True, ticks=None, trades=None, selectable=("BBDC3", "BBDC3F"), ticks_fail=False):
+    def __init__(self, connected=True, ticks=None, trades=None, selectable=("BBDC3", "BBDC3F"), ticks_fail=False, bars=None, rates_fail=False):
         self.connected = connected
         self.ticks = ticks or {}
         self.trades = trades or {}
@@ -30,6 +31,8 @@ class FakeMt5:
         self.selected = []
         self.range_calls = []
         self.ticks_fail = ticks_fail
+        self.bars = bars or {}
+        self.rates_fail = rates_fail
 
     def terminal_info(self):
         return SimpleNamespace(connected=self.connected) if self.connected is not None else None
@@ -48,6 +51,20 @@ class FakeMt5:
             return None
         rows = self.trades.get(symbol, []) if flags == COPY_TICKS_TRADE else []
         return [r for r in rows if date_from <= r["time"] <= date_to]
+
+
+    def copy_rates_from_pos(self, symbol, timeframe, start, count):
+        """Barras M1 montadas dos negocios, como o terminal faz com chart_mode LAST; `bars` sobrepoe."""
+        if self.rates_fail:
+            return None
+        if symbol in self.bars:
+            return self.bars[symbol][-count:]
+        rows = self.trades.get(symbol, [])
+        if not rows:
+            return []
+        last = rows[-1]
+        minute = last["time"] - last["time"] % 60
+        return [{"time": minute, "close": last["last"]}]
 
 
 def tick(last, time_msc, bid=0.0, ask=0.0):
@@ -94,17 +111,46 @@ class TickPayloadTest(unittest.TestCase):
 
         self.assertEqual((status, body["last"], body["timeMsc"]), (200, 13.38, srv(10, 11, 20, 5)))
 
-    def test_negocio_de_outro_pregao_nao_vale_como_cotacao_de_hoje(self):
-        # Pré-abertura de 10/11: o último negócio é de 06/11 (mais de 24 h antes) ⇒ sem negócio.
+    def test_leilao_de_fechamento_e_achado_mesmo_com_relogio_do_tick_parado(self):
+        # Visto em 10/11/2026 07h50: tick com horario 17:54:00, mas o ultimo negocio foi o leilao das 18:05:31.
         mt5 = FakeMt5(
-            ticks={"BBDC3": tick(13.42, srv(10, 9, 45, 0), bid=13.4, ask=13.44)},
-            trades={"BBDC3": [trade(13.42, srv(6, 17, 59, 0))]},
+            ticks={"BBDC3": tick(13.42, srv(9, 17, 54, 0), bid=13.38, ask=13.51)},
+            trades={"BBDC3": [trade(13.40, srv(9, 17, 53, 52, 539)), trade(13.39, srv(9, 17, 54, 52, 957)),
+                              trade(13.42, srv(9, 18, 5, 31, 588))]},
+            # O terminal poe o leilao (fora do horario da sessao, que acaba 17:55) dentro da barra das 17:54.
+            bars={"BBDC3": [{"time": srv(9, 17, 54, 0) // 1000, "close": 13.42}]},
         )
 
-        self.assertEqual(tick_payload(mt5, "BBDC3"), (404, {"error": "NO_TRADES"}))
+        status, body = tick_payload(mt5, "BBDC3")
+
+        self.assertEqual((status, body["last"], body["timeMsc"]), (200, 13.42, srv(9, 18, 5, 31, 588)))
+
+    def test_negocio_de_pregao_anterior_volta_com_o_horario_real_dele(self):
+        # Pre-abertura: o worker classifica a idade (ULTIMO_FECHAMENTO); a ponte so nao pode mentir o horario.
+        mt5 = FakeMt5(
+            ticks={"BBDC3F": tick(13.38, srv(10, 9, 45, 0), bid=13.38, ask=13.49)},
+            trades={"BBDC3F": [trade(13.38, srv(9, 18, 5, 37, 745))]},
+        )
+
+        self.assertEqual(tick_payload(mt5, "BBDC3F")[1]["timeMsc"], srv(9, 18, 5, 37, 745))
+
+    def test_lacuna_de_ticks_usa_fechamento_da_barra_com_inicio_do_minuto(self):
+        # Barra existe mas o historico de ticks daquele minuto nao veio: preco da barra, idade conservadora.
+        mt5 = FakeMt5(
+            ticks={"BBDC3": tick(13.42, srv(9, 17, 54, 0))},
+            trades={"BBDC3": []},
+            bars={"BBDC3": [{"time": srv(9, 18, 5, 0) // 1000, "close": 13.42}]},
+        )
+
+        self.assertEqual(tick_payload(mt5, "BBDC3")[1] | {}, {"symbol": "BBDC3", "last": 13.42, "bid": 0.0, "ask": 0.0, "timeMsc": srv(9, 18, 5, 0)})
+
+    def test_falha_ao_ler_barras_e_503(self):
+        mt5 = FakeMt5(ticks={"BBDC3": tick(13.42, srv(10, 14, 0, 0))}, rates_fail=True)
+
+        self.assertEqual(tick_payload(mt5, "BBDC3"), (503, {"error": "TICKS_UNAVAILABLE"}))
 
     def test_falha_ao_ler_ticks_e_503_nao_sem_negocio(self):
-        mt5 = FakeMt5(ticks={"BBDC3": tick(13.42, srv(10, 14, 0, 0))}, ticks_fail=True)
+        mt5 = FakeMt5(ticks={"BBDC3": tick(13.42, srv(10, 14, 0, 0))}, trades={"BBDC3": [trade(13.42, srv(10, 13, 59, 58))]}, ticks_fail=True)
 
         self.assertEqual(tick_payload(mt5, "BBDC3"), (503, {"error": "TICKS_UNAVAILABLE"}))
 
