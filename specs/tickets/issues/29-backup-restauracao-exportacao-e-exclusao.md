@@ -13,3 +13,4 @@
 - [ ] Exclusão exige reautenticação.
 
 ## Comments
+- 10/11/2026 (sessão 10): auditoria de persistência — sem backup (única cópia no volume `bbdc-monitor_pgdata`). **Decisão do investidor:** backup local automático + restauração testada **antes** do bloco 1 (RETOMADA §2, bloco 0).
