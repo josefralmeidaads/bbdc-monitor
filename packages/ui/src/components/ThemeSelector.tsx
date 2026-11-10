@@ -36,7 +36,7 @@ export function ThemeSelector() {
         ))}
       </div>
       <p className="mt-2 mb-0 text-note text-ink-3">
-        “Automático” acompanha o modo claro ou escuro do aparelho. A escolha vale só neste aparelho.
+        “Automático” (padrão) acompanha o modo claro ou escuro do aparelho; se o aparelho não informar, fica escuro das 18h às 6h. A escolha vale só neste aparelho.
       </p>
     </fieldset>
   );

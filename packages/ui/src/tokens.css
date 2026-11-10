@@ -29,57 +29,57 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0f1622;
-  --sheet: #151f2e;
-  --sheet-2: #1b2638;
-  --ink: #ece8df;
-  --ink-2: #b6bdca;
-  --ink-3: #8e98a8;
-  --rule: #263247;
-  --rule-strong: #3d4b63;
-  --primary: #ece8df;
-  --on-primary: #0f1622;
-  --link: #a9c1ff;
-  --gain: #86d4a8;
-  --loss: #ff9e93;
-  /* Gráfico de preço (ADR-0011): verde/vermelho vivos de candle, como no Home Broker. */
+  --ground: #121212;
+  --sheet: #1b1b1b;
+  --sheet-2: #262626;
+  --ink: #f2f2f2;
+  --ink-2: #c2c2c2;
+  --ink-3: #9a9a9a;
+  --rule: #2b2b2b;
+  --rule-strong: #474747;
+  --primary: #ffc709;
+  --on-primary: #1a1300;
+  --link: #ffd24d;
+  --gain: #3ddc97;
+  --loss: #ff7b7b;
+  /* Paleta no estilo do Home Broker da XP (decisão do investidor 10/11/2026), marca JFA. Candles: ADR-0011. */
   --chart-up: #2ebd85;
   --chart-down: #f6465d;
   --tarja-ambar: #e8a614;
   --on-ambar: #1a1300;
   --tarja-vermelha: #c4302b;
   --on-vermelha: #ffffff;
-  --tarja-preta: #04060a;
-  --on-preta: #ece8df;
-  --focus: #a9c1ff;
-  --selection: #2c4170;
+  --tarja-preta: #000000;
+  --on-preta: #f2f2f2;
+  --focus: #ffd24d;
+  --selection: #4d3f0f;
   --shadow-dialog: 0 8px 24px rgb(0 0 0 / 0.35);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --ground: #f6f4ee;
+  --ground: #f4f4f2;
   --sheet: #ffffff;
-  --sheet-2: #efece4;
-  --ink: #15171c;
-  --ink-2: #474e5c;
-  --ink-3: #5f6673;
-  --rule: #ddd8cc;
-  --rule-strong: #b9b2a3;
-  --primary: #15171c;
-  --on-primary: #f6f4ee;
-  --link: #1f47b8;
-  --gain: #1b6b43;
-  --loss: #a3231b;
+  --sheet-2: #ececea;
+  --ink: #141414;
+  --ink-2: #474747;
+  --ink-3: #5c5c5c;
+  --rule: #e0e0dc;
+  --rule-strong: #b8b8b3;
+  --primary: #ffc709;
+  --on-primary: #1a1300;
+  --link: #855a00;
+  --gain: #0a6e44;
+  --loss: #b8232b;
   --chart-up: #0b8f5e;
   --chart-down: #d6334a;
   --tarja-ambar: #f2b01e;
   --on-ambar: #1a1300;
   --tarja-vermelha: #b71c1c;
   --on-vermelha: #ffffff;
-  --tarja-preta: #15171c;
-  --on-preta: #f6f4ee;
-  --focus: #1f47b8;
-  --selection: #cdd9ff;
+  --tarja-preta: #141414;
+  --on-preta: #f4f4f2;
+  --focus: #855a00;
+  --selection: #ffefb8;
   --shadow-dialog: 0 8px 24px rgb(20 20 30 / 0.12);
 }

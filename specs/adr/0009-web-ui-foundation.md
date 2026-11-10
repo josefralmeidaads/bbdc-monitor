@@ -22,6 +22,8 @@
 6. **E2E**: pacote `e2e/` (`@bbdc/e2e`) com `@playwright/test` 1.64.1 e `@axe-core/playwright` 4.14.0, **`channel: "chrome"`** (nenhum navegador baixado), API mockada por `page.route`. `pnpm test:e2e` sobe só o web (Vite). O ticket 26 amplia viewports e evidência sanitizada.
 7. Versões novas escolhidas com ≥ ~3 semanas de publicação quando possível (Tailwind 4.3.3, Lucide 1.60.0); todas exatas (`-E`).
 
+**Atualização 10/11/2026 (decisões do investidor, seleção):** paleta dos dois temas no **estilo do Home Broker da XP** (grafite `#121212`/`#1b1b1b`/`#262626`, amarelo `#FFC709` em `--primary`, links/foco amarelos no escuro e âmbar escuro no claro, verde/vermelho vivos, tokens de candle `--chart-up`/`--chart-down`), com a **marca JFA** no lugar da XP (selo amarelo “JFA” + “BBDC Monitor”; nunca logo, nome ou fonte da XP). Tema padrão **Automático**: segue o aparelho; sem tema do aparelho, escuro das 18h às 6h (São Paulo). Contraste AA validado pelo `tokens.test.ts` sobre o arquivo real.
+
 ## Consequências
 - Trocar de roteador depois afeta só `apps/web` (o pacote de UI fica isolado).
 - O teste de contraste lê o `tokens.css` real: mudar uma cor sem passar em AA quebra `pnpm test`.

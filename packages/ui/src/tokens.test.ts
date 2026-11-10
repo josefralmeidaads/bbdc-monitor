@@ -30,7 +30,8 @@ const textPairs: [text: string, background: string][] = [
   ["on-preta", "tarja-preta"],
   ["ink", "selection"],
 ];
-const nonTextPairs: [mark: string, background: string][] = surfaces.map((s) => ["focus", s]);
+// Foco e candles do gráfico (ADR-0011) são marcas não textuais: 3:1 sobre as superfícies.
+const nonTextPairs: [mark: string, background: string][] = ["focus", "chart-up", "chart-down"].flatMap((m) => surfaces.map((s): [string, string] => [m, s]));
 
 describe.each(["dark", "light"] as const)("tokens do tema %s", (theme) => {
   const colors = themes[theme];

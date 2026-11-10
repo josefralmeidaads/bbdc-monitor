@@ -128,18 +128,21 @@ test.describe("AppShell", () => {
 });
 
 test.describe("tema", () => {
-  test("escuro é o padrão; setas trocam o tema e a escolha sobrevive ao recarregar", async ({ page }) => {
+  test("automático é o padrão (segue o sistema); setas trocam o tema e a escolha sobrevive ao recarregar", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/configuracoes");
     const html = page.locator("html");
     await expect(html).toHaveAttribute("data-theme", "dark");
 
-    const dark = page.getByRole("radio", { name: "Escuro" });
-    await expect(dark).toBeChecked();
-    await dark.focus();
+    const auto = page.getByRole("radio", { name: "Automático" });
+    await expect(auto).toBeChecked();
+    await auto.focus();
+    await page.keyboard.press("ArrowRight"); // grupo nativo: do último volta ao primeiro
+    await expect(page.getByRole("radio", { name: "Escuro" })).toBeChecked();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
     await expect(html).toHaveAttribute("data-theme", "light");
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f6f4ee");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f4f4f2");
 
     await page.reload();
     await expect(html).toHaveAttribute("data-theme", "light");
