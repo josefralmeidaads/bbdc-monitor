@@ -1,9 +1,10 @@
 import { barsResponseSchema, MAX_RANGE_FOR_TIMEFRAME, PLAN_SYMBOL, type BarDto, type BarsResponse, type BarTimeframeDto } from "@bbdc/contracts";
-import { Button, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton } from "@bbdc/ui";
-import { useQuery } from "@tanstack/react-query";
+import { Badge, Button, compareDecimal, DataTable, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton, type BadgeTone, type DataTableColumn } from "@bbdc/ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, type LucideIcon } from "lucide-react";
-import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent } from "react";
-import { directionOf, formatBrl, formatDayMonth, formatPrice, formatSignedPct, formatTime, formatVolume } from "../../format.js";
+import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { directionOf, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatVolume } from "../../format.js";
+import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { usePortfolio } from "../portfolio.js";
 import type { ChartKind } from "./PriceChart.js";
 
@@ -24,12 +25,24 @@ const KINDS: ReadonlyArray<{ value: ChartKind; label: string; word: string; icon
   { value: "bar", label: "Barras", word: "barras OHLC", icon: ChartNoAxesColumn },
 ];
 
-async function fetchBars(timeframe: BarTimeframeDto): Promise<BarsResponse> {
+async function fetchBars(timeframe: BarTimeframeDto, since?: string): Promise<BarsResponse> {
   // Como no Home Broker, não há seletor de período: cada tempo traz o máximo que cabe e o usuário arrasta para trás.
   const query = new URLSearchParams({ symbol: PLAN_SYMBOL, timeframe, range: MAX_RANGE_FOR_TIMEFRAME[timeframe] });
+  if (since) query.set("since", since);
   const response = await fetch(`/api/v1/bars?${query}`, { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error(`GET /bars respondeu ${response.status}`);
   return barsResponseSchema.parse(await response.json());
+}
+
+/** Mesmo ritmo do worker e da ponte MT5 (ADR-0010; 2 s desde 10/11/2026): só o candle corrente; o histórico inteiro a cada 5 min. */
+const LIVE_MS = 2_000;
+const FULL_MS = 5 * 60_000;
+
+/** Emenda o incremento: candles antigos ficam, o corrente (e os novos) vêm do servidor; cabeçalho e posição também. */
+function mergeBars(current: BarsResponse, increment: BarsResponse, since: string): BarsResponse {
+  const fresh = increment.bars.filter((b) => b.start >= since);
+  if (fresh.length === 0) return { ...current, quote: increment.quote ?? current.quote, position: increment.position, servedAt: increment.servedAt };
+  return { ...increment, bars: [...current.bars.filter((b) => b.start < since), ...fresh], range: current.range };
 }
 
 /** Horário da barra: dia no diário; hora quando é o mesmo dia da última barra; senão dia + hora. */
@@ -79,29 +92,126 @@ function KindPicker({ value, onChange }: { value: ChartKind; onChange: (kind: Ch
   );
 }
 
+/** Linha OHLCV: só ela re-renderiza no hover (o resto da página não). */
+const OhlcvReadout = memo(function OhlcvReadout({ hover, last, timeframe }: { hover: HoverStore; last: BarDto | undefined; timeframe: BarTimeframeDto }) {
+  const hovered = useHoveredBar(hover);
+  const shown = hovered ?? last;
+  if (!shown) return null;
+  const lastDay = last ? formatDayMonth(last.start) : "";
+  return (
+    <span data-testid="ohlcv" className="flex flex-wrap gap-x-2.5 text-detail text-ink-3 tabular-nums">
+      <span className="text-ink-2">{hovered ? barLabel(shown, timeframe, lastDay) : "Último"}</span>
+      <span>Abr <b className="font-semibold text-ink-2">{formatPrice(shown.open)}</b></span>
+      <span>Máx <b className="font-semibold text-ink-2">{formatPrice(shown.high)}</b></span>
+      <span>Mín <b className="font-semibold text-ink-2">{formatPrice(shown.low)}</b></span>
+      <span>Fch <b className="font-semibold text-ink-2">{formatPrice(shown.close)}</b></span>
+      <span>Vol <b className="font-semibold text-ink-2">{formatVolume(shown.volume)}</b></span>
+    </span>
+  );
+});
+
+type CandleTrend = "up" | "down" | "flat";
+const TREND_ORDER: Record<CandleTrend, number> = { down: 0, flat: 1, up: 2 };
+const TREND_BADGE: Record<CandleTrend, { tone: BadgeTone; text: string }> = {
+  up: { tone: "gain", text: "▲ Alta" },
+  down: { tone: "loss", text: "▼ Queda" },
+  flat: { tone: "neutral", text: "= Estável" },
+};
+/** Fechou acima, abaixo ou igual à abertura (comparação de string decimal, sem float). */
+function trendOf(bar: BarDto): CandleTrend {
+  const c = compareDecimal(bar.close, bar.open);
+  return c > 0 ? "up" : c < 0 ? "down" : "flat";
+}
+
+function barColumns(timeframe: BarTimeframeDto, lastDay: string): Array<DataTableColumn<BarDto>> {
+  const price = (key: "open" | "high" | "low" | "close", header: string): DataTableColumn<BarDto> => ({
+    key,
+    header,
+    align: "right",
+    compare: (a, b) => compareDecimal(a[key], b[key]),
+    cell: (b) => formatPrice(b[key]),
+  });
+  return [
+    { key: "start", header: "Horário", rowHeader: true, compare: (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0), cell: (b) => barLabel(b, timeframe, lastDay) },
+    {
+      key: "trend",
+      header: "Candle",
+      compare: (a, b) => TREND_ORDER[trendOf(a)] - TREND_ORDER[trendOf(b)],
+      cell: (b) => <Badge tone={TREND_BADGE[trendOf(b)].tone}>{TREND_BADGE[trendOf(b)].text}</Badge>,
+    },
+    price("open", "Abertura"),
+    price("high", "Máxima"),
+    price("low", "Mínima"),
+    price("close", "Fechamento"),
+    { key: "volume", header: "Volume", align: "right", compare: (a, b) => compareDecimal(a.volume, b.volume), cell: (b) => formatVolume(b.volume) },
+  ];
+}
+
+/** Tabela alternativa (leitor de tela, teclado, conferência): montada só quando aberta; 20 por página. */
+function BarsTable({ bars, timeframe, word }: { bars: readonly BarDto[]; timeframe: BarTimeframeDto; word: string }) {
+  const [open, setOpen] = useState(false);
+  const lastDay = bars.length ? formatDayMonth(bars.at(-1)!.start) : "";
+  const columns = useMemo(() => barColumns(timeframe, lastDay), [timeframe, lastDay]);
+  return (
+    <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="min-h-11 cursor-pointer py-2 text-link">Ver os dados em tabela</summary>
+      {open && (
+        <div className="mt-2">
+          <DataTable
+            key={timeframe}
+            caption={`Candles de ${word} de ${PLAN_SYMBOL}`}
+            title={`Candles de ${word} · ${PLAN_SYMBOL}`}
+            meta="MT5 · corretora"
+            rows={bars}
+            columns={columns}
+            rowKey={(b) => b.start}
+            noun="candles"
+            defaultSort={{ key: "start", direction: "desc" }}
+          />
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function AssetPage() {
   const [timeframe, setTimeframe] = useState<BarTimeframeDto>("1m");
   const [kind, setKind] = useState<ChartKind>("candle");
   const [keepCostInView, setKeepCostInView] = useState(false);
-  const [hovered, setHovered] = useState<BarDto | null>(null);
+  const [hover] = useState(createHoverStore);
   const timeframeId = useId();
 
   // 30 s: o worker grava a barra corrente a cada 30 s (ADR-0011).
-  const query = useQuery({ queryKey: ["bars", timeframe], queryFn: () => fetchBars(timeframe), refetchInterval: 30_000 });
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ["bars", timeframe], queryFn: () => fetchBars(timeframe), refetchInterval: FULL_MS });
+  const since = query.data?.bars.at(-1)?.start;
+  useQuery({
+    queryKey: ["bars", timeframe, "live"],
+    enabled: since !== undefined,
+    refetchInterval: LIVE_MS,
+    queryFn: async () => {
+      const increment = await fetchBars(timeframe, since);
+      queryClient.setQueryData<BarsResponse>(["bars", timeframe], (current) => (current && since ? mergeBars(current, increment, since) : current));
+      return increment.servedAt;
+    },
+  });
   const portfolio = usePortfolio();
   const averageCost = portfolio.data?.holdings.find((h) => h.symbol === PLAN_SYMBOL)?.averageCost ?? null;
 
   const data = query.data;
   const bars = data?.bars ?? [];
   const last = bars.at(-1);
-  const lastDay = last ? formatDayMonth(last.start) : "";
-  const shown = hovered ?? last ?? null;
   const tf = TIMEFRAMES.find((t) => t.value === timeframe)!;
   const kindInfo = KINDS.find((k) => k.value === kind)!;
-  const summary =
-    last && bars[0]
-      ? `Gráfico de ${kindInfo.word} de ${PLAN_SYMBOL}: ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${tf.word}, de ${barLabel(bars[0], timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}. Os mesmos dados estão na tabela abaixo.`
+  const position = data?.position ?? null;
+  const summary = useMemo(() => {
+    const first = bars[0];
+    if (!last || !first) return "";
+    const day = position
+      ? ` Sua posição: ${position.quantity} ações; resultado do dia ${formatSignedBrl(position.dayResult)} (${formatSignedPct(position.dayPct)}) contra o fechamento anterior R$ ${formatPrice(position.reference)}.`
       : "";
+    return `Gráfico de ${kindInfo.word} de ${PLAN_SYMBOL}: ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${tf.word}, de ${barLabel(first, timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}.${day} Os mesmos dados estão na tabela abaixo.`;
+  }, [bars, last, position, kind, kindInfo.word, tf.word, timeframe]);
 
   return (
     <Page title="Ativo BBDC3">
@@ -119,16 +229,7 @@ export function AssetPage() {
                 )}
               </>
             )}
-            {shown && (
-              <span data-testid="ohlcv" className="flex flex-wrap gap-x-2.5 text-detail text-ink-3 tabular-nums">
-                <span className="text-ink-2">{hovered ? barLabel(shown, timeframe, lastDay) : "Último"}</span>
-                <span>Abr <b className="font-semibold text-ink-2">{formatPrice(shown.open)}</b></span>
-                <span>Máx <b className="font-semibold text-ink-2">{formatPrice(shown.high)}</b></span>
-                <span>Mín <b className="font-semibold text-ink-2">{formatPrice(shown.low)}</b></span>
-                <span>Fch <b className="font-semibold text-ink-2">{formatPrice(shown.close)}</b></span>
-                <span>Vol <b className="font-semibold text-ink-2">{formatVolume(shown.volume)}</b></span>
-              </span>
-            )}
+            <OhlcvReadout hover={hover} last={last} timeframe={timeframe} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <KindPicker value={kind} onChange={setKind} />
@@ -145,7 +246,7 @@ export function AssetPage() {
               id={timeframeId}
               value={timeframe}
               onChange={(e) => {
-                setHovered(null);
+                hover.set(null);
                 setTimeframe(e.target.value as BarTimeframeDto);
               }}
               className="min-h-11 rounded-md border border-rule bg-sheet-2 px-2.5 text-note text-ink"
@@ -191,7 +292,7 @@ export function AssetPage() {
           {data && bars.length > 0 && (
             <div role="img" aria-label={summary} className="h-[min(64vh,560px)] min-h-80 w-full">
               <Suspense fallback={<Skeleton chars={24} />}>
-                <PriceChart bars={bars} kind={kind} averageCost={averageCost} keepCostInView={keepCostInView} onHover={setHovered} />
+                <PriceChart bars={bars} kind={kind} viewKey={timeframe} averageCost={averageCost} keepCostInView={keepCostInView} position={position} hover={hover} />
               </Suspense>
             </div>
           )}
@@ -232,7 +333,7 @@ export function AssetPage() {
                 <li className="flex items-start gap-2">
                   <span aria-hidden className="mt-2 inline-block w-4 shrink-0 border-t-2 border-dashed border-link" />
                   <span>
-                    <strong className="text-ink">Linha tracejada azul</strong>: seu custo médio{averageCost ? ` ${formatBrl(averageCost)}` : ""}. Acima
+                    <strong className="text-ink">Linha tracejada amarela</strong>: seu custo médio{averageCost ? ` ${formatBrl(averageCost)}` : ""}. Acima
                     dela, a posição está no lucro. O botão “Custo médio” traz a linha para a tela.
                   </span>
                 </li>
@@ -242,41 +343,20 @@ export function AssetPage() {
                     <strong className="text-ink">Barras de baixo</strong>: quantas ações foram negociadas em cada candle (volume).
                   </span>
                 </li>
+                {position && (
+                  <li className="flex items-start gap-2">
+                    <span aria-hidden className="mt-2 inline-block w-4 shrink-0 border-t-2 border-dashed border-gain" />
+                    <span>
+                      <strong className="text-ink">Linha tracejada verde com “{position.quantity} C”</strong>: o fechamento de ontem, base do seu
+                      resultado do dia (suas {position.quantity} ações × a diferença de preço), como no Home Broker. Fica vermelha quando o dia está
+                      no prejuízo.
+                    </span>
+                  </li>
+                )}
               </ul>
             </details>
 
-            <details className="mt-1">
-              <summary className="min-h-11 cursor-pointer py-2 text-link">Ver os dados em tabela</summary>
-              <div className="max-h-96 overflow-auto">
-                <table className="w-full border-collapse text-note tabular-nums">
-                  <caption className="sr-only">
-                    Candles de {tf.word} de {PLAN_SYMBOL}, do mais recente ao mais antigo
-                  </caption>
-                  <thead>
-                    <tr className="text-left text-ink-2">
-                      <th scope="col" className="py-1 pr-3">Horário</th>
-                      <th scope="col" className="py-1 pr-3 text-right">Abertura</th>
-                      <th scope="col" className="py-1 pr-3 text-right">Máxima</th>
-                      <th scope="col" className="py-1 pr-3 text-right">Mínima</th>
-                      <th scope="col" className="py-1 pr-3 text-right">Fechamento</th>
-                      <th scope="col" className="py-1 text-right">Volume</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...bars].reverse().map((b) => (
-                      <tr key={b.start} className="border-t border-rule">
-                        <th scope="row" className="py-1 pr-3 text-left font-normal">{barLabel(b, timeframe, lastDay)}</th>
-                        <td className="py-1 pr-3 text-right">{formatPrice(b.open)}</td>
-                        <td className="py-1 pr-3 text-right">{formatPrice(b.high)}</td>
-                        <td className="py-1 pr-3 text-right">{formatPrice(b.low)}</td>
-                        <td className="py-1 pr-3 text-right">{formatPrice(b.close)}</td>
-                        <td className="py-1 text-right">{formatVolume(b.volume)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+            <BarsTable bars={bars} timeframe={timeframe} word={tf.word} />
           </>
         )}
       </Section>

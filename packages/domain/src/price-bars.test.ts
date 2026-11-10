@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateBars, type PriceBar } from "./price-bars.js";
+import { aggregateBars, barBucketStart, type PriceBar } from "./price-bars.js";
 
 const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`);
 const m1 = (date: string, time: string, open: string, high: string, low: string, close: string, volume: string): PriceBar => ({
@@ -59,5 +59,17 @@ describe("aggregateBars — agrega M1 por relógio de São Paulo (ADR-0011)", ()
   it("lista vazia ⇒ vazia; entrada fora de ordem é ordenada", () => {
     expect(aggregateBars([], "5m")).toEqual([]);
     expect(aggregateBars([BARS[1]!, BARS[0]!], "5m")[0]).toMatchObject({ open: "13.48", close: "13.54" });
+  });
+});
+
+describe("barBucketStart — início do candle que contém um instante (atualização incremental)", () => {
+  it.each([
+    ["1m", "12:03:37", "2026-11-10T15:03:00.000Z"],
+    ["5m", "12:03:37", "2026-11-10T15:00:00.000Z"],
+    ["15m", "12:14:59", "2026-11-10T15:00:00.000Z"],
+    ["1h", "12:59:00", "2026-11-10T15:00:00.000Z"],
+    ["1D", "12:03:37", "2026-11-10T03:00:00.000Z"],
+  ] as const)("%s às %s de São Paulo ⇒ %s", (timeframe, time, expected) => {
+    expect(barBucketStart(new Date(`2026-11-10T${time}.000-03:00`), timeframe).toISOString()).toBe(expected);
   });
 });

@@ -7,6 +7,8 @@ export interface Transaction {
   quantity: number;
   /** Custo total efetivo desembolsado, já com taxas informadas pelo usuário. */
   totalAmount: DecimalString;
+  /** Pregão da operação (`AAAA-MM-DD`, São Paulo); `null` = lançamento sem data, tratado como anterior a qualquer pregão. */
+  tradeDate: string | null;
 }
 
 /** Movimento do livro de caixa (DR-02): define o orçamento ou altera o saldo não aplicado. */

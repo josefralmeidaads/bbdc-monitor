@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computePortfolio, type CashLedgerEntry, type Transaction } from "./index.js";
 
 // Seed da carteira (DR-02): 40 BBDC3 compradas no fracionário por R$ 508,40.
-const initialBuy: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 40, totalAmount: "508.40" };
+const initialBuy: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 40, totalAmount: "508.40", tradeDate: "2026-11-06" };
 
 // Esperados: tabela DR-19 (spec 030), conferida com decimal.Decimal HALF_UP — literais, nunca recalculados.
 const dr19 = [
@@ -44,7 +44,7 @@ describe("computePortfolio — posição e P&L bruto (DR-03, DR-19)", () => {
   });
 
   it("múltiplas posições: cada uma com seu custo; sem preço elegível, só a afetada fica sem valorização", () => {
-    const itub: Transaction = { type: "BUY", symbol: "ITUB4", quantity: 10, totalAmount: "350.00" };
+    const itub: Transaction = { type: "BUY", symbol: "ITUB4", quantity: 10, totalAmount: "350.00", tradeDate: "2026-11-06" };
 
     const { holdings } = computePortfolio({ transactions: [initialBuy, itub], cashLedger: [], marks: { BBDC3: "13.10" } });
 
@@ -61,7 +61,7 @@ describe("computePortfolio — posição e P&L bruto (DR-03, DR-19)", () => {
   });
 
   it("duas compras do mesmo ativo somam quantidade e custo (custo médio ponderado, DR-05)", () => {
-    const second: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 20, totalAmount: "268.00" };
+    const second: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 20, totalAmount: "268.00", tradeDate: "2026-11-06" };
 
     const [holding] = computePortfolio({ transactions: [initialBuy, second], cashLedger: [], marks: {} }).holdings;
 
@@ -81,7 +81,7 @@ describe("computePortfolio — posição e P&L bruto (DR-03, DR-19)", () => {
   });
 
   it("custo zero ⇒ % do P&L indefinido (null), nunca divisão por zero", () => {
-    const free: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 10, totalAmount: "0.00" };
+    const free: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 10, totalAmount: "0.00", tradeDate: "2026-11-06" };
 
     const [holding] = computePortfolio({ transactions: [free], cashLedger: [], marks: { BBDC3: "13.00" } }).holdings;
 

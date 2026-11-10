@@ -25,6 +25,8 @@ export const barsQuerySchema = z
     symbol: z.enum(["BBDC3", "BBDC3F"]).default("BBDC3"),
     timeframe: barTimeframeSchema.default("5m"),
     range: barRangeSchema.default("1D"),
+    /** Incremental: só os candles a partir do que contém este instante (o mais recente que a tela já tem). */
+    since: z.iso.datetime().optional(),
   })
   .refine((q) => RANGE_ORDER.indexOf(q.range) <= RANGE_ORDER.indexOf(MAX_RANGE_FOR_TIMEFRAME[q.timeframe]), {
     message: "período longo demais para esse tempo gráfico",
@@ -59,6 +61,18 @@ export const barsResponseSchema = z.object({
       previousClose: price.nullable(),
       /** Percentual com 2 casas ("1.19" = +1,19%); `null` sem pregão anterior gravado. */
       changePct: z.string().regex(/^-?\d+\.\d{2}$/).nullable(),
+    })
+    .nullable(),
+  /**
+   * Linha da posição como no Home Broker: quantidade na abertura do pregão, base (fechamento anterior) e
+   * resultado do dia (DR-07, calculado no servidor). `null` sem posição ou sem fechamento anterior.
+   */
+  position: z
+    .object({
+      quantity: z.number().int().positive(),
+      reference: price,
+      dayResult: z.string().regex(/^-?\d+\.\d{2}$/),
+      dayPct: z.string().regex(/^-?\d+\.\d{2}$/),
     })
     .nullable(),
   /** Início da barra mais recente gravada (qualquer período); `null` = nenhuma. */

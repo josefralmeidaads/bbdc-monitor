@@ -10,8 +10,8 @@ async function fetchPortfolio(): Promise<PortfolioResponse> {
 }
 
 export function usePortfolio(): UseQueryResult<PortfolioResponse> {
-  // 5 s: com o MT5 ligado a cotação muda em segundos (ADR-0010); a API é local e a resposta é pequena.
-  return useQuery({ queryKey: ["portfolio"], queryFn: fetchPortfolio, refetchInterval: 5_000 });
+  // 2 s (decisão do investidor em 10/11/2026, antes 5 s): com o MT5 ligado a cotação muda em segundos (ADR-0010); a API é local e a resposta é pequena.
+  return useQuery({ queryKey: ["portfolio"], queryFn: fetchPortfolio, refetchInterval: 2_000 });
 }
 
 const LABEL_TEXT: Record<RecommendationLabel, string> = {

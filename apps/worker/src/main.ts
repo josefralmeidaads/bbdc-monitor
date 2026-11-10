@@ -7,7 +7,7 @@ import { BarCollector } from "./bar-collector.js";
 import { RealtimeCollector } from "./realtime-collector.js";
 
 /**
- * Worker: heartbeat em `job_runs` (ticket 04) e leitura do MT5 da corretora a cada 5 s no pregão (ADR-0010,
+ * Worker: heartbeat em `job_runs` (ticket 04) e leitura do MT5 da corretora a cada 2 s no pregão (ADR-0010,
  * fonte padrão; brapi removida em 10/11/2026). Avaliação do plano e push chegam nos tickets 14/15.
  */
 loadRootEnvFile();
@@ -35,10 +35,10 @@ async function tick(): Promise<void> {
 
 /** Símbolos do plano: lote padrão marca a posição; fracionário aparece separado (ADR-0006 §4). */
 const COLLECTED_SYMBOLS = ["BBDC3", "BBDC3F"] as const;
-/** ADR-0010: MT5 da corretora a cada 5 s no pregão (fonte padrão). */
-const REALTIME_TICK_MS = 5_000;
-/** ADR-0011: barras M1 para o gráfico, a cada 30 s no pregão (1ª carga de 7 dias ao subir). */
-const BARS_TICK_MS = 30_000;
+/** ADR-0010: MT5 da corretora a cada 2 s no pregão (fonte padrão; 5 s até 10/11/2026). Snapshot repetido não vira linha nova. */
+const REALTIME_TICK_MS = 2_000;
+/** ADR-0011: barras M1 para o gráfico no mesmo ritmo da cotação (2 s; os 30 s de antes deixavam o candle até 1 min atrás do MT5). */
+const BARS_TICK_MS = 2_000;
 const mt5 = env.MT5_ENABLED ? new Mt5Provider({ bridgeUrl: env.MT5_BRIDGE_URL, serverUtcOffsetHours: env.MT5_SERVER_UTC_OFFSET_HOURS }) : null;
 const realtime = mt5
   ? new RealtimeCollector({
@@ -97,7 +97,7 @@ const barsTimer = barCollector ? setInterval(() => void barsTick(), BARS_TICK_MS
 log.info(
   {
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
-    mt5: env.MT5_ENABLED ? `ligado (${env.MT5_BRIDGE_URL}, a cada 5 s no pregão)` : "desligado (MT5_ENABLED=false)",
+    mt5: env.MT5_ENABLED ? `ligado (${env.MT5_BRIDGE_URL}, a cada 2 s no pregão)` : "desligado (MT5_ENABLED=false)",
   },
   "worker no ar",
 );

@@ -184,7 +184,7 @@ def make_handler(mt5: Any, link: TerminalLink) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-            return  # sem log por requisicao (5 s x 2 ativos); erros aparecem no worker
+            return  # sem log por requisicao (2 s x 2 ativos); erros aparecem no worker
 
     return Handler
 

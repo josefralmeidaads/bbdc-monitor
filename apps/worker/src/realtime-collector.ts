@@ -33,7 +33,7 @@ export function isReadingWindow(now: Date, calendar: B3Calendar): boolean {
 const DOWN_MESSAGE = "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada.";
 
 /**
- * Consulta o MT5 a cada tick (5 s) enquanto o pregão está aberto (ADR-0010). Snapshots repetidos
+ * Consulta o MT5 a cada tick (2 s) enquanto o pregão está aberto (ADR-0010). Snapshots repetidos
  * (mesmo horário) são no-op no banco. Para o /health, registra só as mudanças de estado.
  */
 export class RealtimeCollector {
@@ -61,7 +61,7 @@ export class RealtimeCollector {
     if (state === this.lastState) return;
     this.lastState = state;
     if (state === "down") this.deps.log.warn({ code }, DOWN_MESSAGE);
-    else this.deps.log.info({}, "MT5 conectado: cotações a cada 5 s durante o pregão");
+    else this.deps.log.info({}, "MT5 conectado: cotações a cada 2 s durante o pregão");
     await this.deps.recordRun({ status: state === "up" ? "succeeded" : "failed", startedAt: now, finishedAt: now, error: state === "up" ? null : DOWN_MESSAGE });
   }
 }

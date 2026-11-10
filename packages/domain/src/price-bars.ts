@@ -28,6 +28,11 @@ function bucketStart(start: Date, size: number): number {
   return local - (local % size) - SAO_PAULO_OFFSET_MS;
 }
 
+/** Início do candle de `timeframe` que contém `at` (1 min = minuto cheio). Base do pedido incremental `since`. */
+export function barBucketStart(at: Date, timeframe: BarTimeframe): Date {
+  return new Date(timeframe === "1m" ? at.getTime() - (at.getTime() % 60_000) : bucketStart(at, BUCKET_MS[timeframe]));
+}
+
 /**
  * Agrega barras M1 em `timeframe`: abertura = 1ª, máxima = maior, mínima = menor, fechamento = última,
  * volume somado. Nunca cria barra onde não houve negócio (sem interpolação).

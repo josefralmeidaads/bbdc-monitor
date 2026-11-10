@@ -15,7 +15,7 @@ export interface SaveQuoteResult {
 
 export async function listTransactions(dataSource: DataSource): Promise<Transaction[]> {
   const rows = await dataSource.getRepository<TransactionRow>(TransactionSchema).find({ order: { createdAt: "ASC", id: "ASC" } });
-  return rows.map((row) => ({ type: row.type, symbol: row.symbol, quantity: row.quantity, totalAmount: row.totalAmount }));
+  return rows.map((row) => ({ type: row.type, symbol: row.symbol, quantity: row.quantity, totalAmount: row.totalAmount, tradeDate: row.tradeDate }));
 }
 
 export async function listCashLedger(dataSource: DataSource): Promise<CashLedgerEntry[]> {

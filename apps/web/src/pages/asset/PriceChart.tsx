@@ -1,4 +1,4 @@
-import type { BarDto } from "@bbdc/contracts";
+import type { BarDto, BarsResponse } from "@bbdc/contracts";
 import {
   AreaSeries,
   BarSeries,
@@ -10,25 +10,38 @@ import {
   LineSeries,
   LineStyle,
   TickMarkType,
+  type AutoscaleInfo,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
+  type IPanePrimitive,
+  type PaneAttachedParameter,
   type MouseEventParams,
   type SeriesType,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
+import { Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { formatBrl } from "../../format.js";
+import type { HoverStore } from "./hover-store.js";
 
 export type ChartKind = "candle" | "line" | "area" | "bar";
+type Position = NonNullable<BarsResponse["position"]>;
 
 export interface PriceChartProps {
   bars: readonly BarDto[];
   kind: ChartKind;
+  /** Muda quando o tempo do candle muda: só então o gráfico volta para os candles mais recentes. */
+  viewKey: string;
   /** Custo médio (string decimal) para a linha tracejada; `null` = sem linha. */
   averageCost: string | null;
   /** Inclui o custo médio na escala (pode achatar candles muito próximos entre si). */
   keepCostInView: boolean;
+  /** Linha da posição do dia (fechamento anterior) com o chip “40 C · resultado”, como no Home Broker. */
+  position: Position | null;
   /** Barra sob o cursor/toque; `null` = saiu do gráfico (volta para a última). */
-  onHover: (bar: BarDto | null) => void;
+  hover: HoverStore;
 }
 
 /** O gráfico desenha em UTC: deslocar −3 h faz o eixo mostrar o relógio de São Paulo (UTC−3 fixo, como o calendário B3). */
@@ -39,7 +52,15 @@ const toChartTime = (iso: string) => (Date.parse(iso) / 1000 + SAO_PAULO_OFFSET_
  * Nenhum cálculo de valor sai daqui; os números exibidos em texto vêm das strings da API.
  */
 const toPlot = (decimal: string) => Number.parseFloat(decimal);
-const priceText = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Eixo e etiquetas com 4 casas, como o Home Broker (13,5894 no cursor). */
+const priceText = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const two = (n: number) => String(n).padStart(2, "0");
+/** Etiqueta do cursor no eixo do tempo: “09/11 17:40”; no diário, “09/11/2026”. */
+function crosshairTime(time: Time): string {
+  const d = new Date((time as number) * 1000);
+  const day = `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+  return d.getUTCHours() === 0 && d.getUTCMinutes() === 0 ? `${day}/${d.getUTCFullYear()}` : `${day} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+}
 
 interface Palette {
   sheet: string;
@@ -74,38 +95,85 @@ function usePalette(): Palette {
   return palette;
 }
 
-function addPriceSeries(chart: IChartApi, kind: ChartKind, p: Palette): ISeriesApi<SeriesType> {
+function chartColors(p: Palette) {
+  return {
+    layout: { background: { type: ColorType.Solid, color: p.sheet }, textColor: p.ink3 },
+    grid: { vertLines: { visible: false }, horzLines: { color: `${p.rule}99` } },
+    crosshair: {
+      // Como o Home Broker: linhas sólidas claras e etiquetas no eixo.
+      vertLine: { color: p.ink3, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: p.ink3 },
+      horzLine: { color: p.ink2, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: p.ink3 },
+    },
+  };
+}
+
+function seriesColors(kind: ChartKind, p: Palette) {
   switch (kind) {
     case "candle":
-      // Como o Home Broker: corpos cheios verde/vermelho. A cor não está sozinha: OHLCV, legenda e tabela dizem o mesmo.
-      return chart.addSeries(CandlestickSeries, { upColor: p.up, downColor: p.down, borderVisible: false, wickUpColor: p.up, wickDownColor: p.down });
+      // Corpos cheios verde/vermelho. A cor não está sozinha: OHLCV, legenda e tabela dizem o mesmo.
+      return { upColor: p.up, downColor: p.down, borderVisible: false, wickUpColor: p.up, wickDownColor: p.down };
     case "bar":
-      return chart.addSeries(BarSeries, { upColor: p.up, downColor: p.down, thinBars: false });
+      return { upColor: p.up, downColor: p.down, thinBars: false };
     case "line":
-      return chart.addSeries(LineSeries, { color: p.link, lineWidth: 2 });
+      return { color: p.link, lineWidth: 2 as const };
     case "area":
-      return chart.addSeries(AreaSeries, { lineColor: p.link, topColor: `${p.link}55`, bottomColor: `${p.link}05`, lineWidth: 2 });
+      return { lineColor: p.link, topColor: `${p.link}55`, bottomColor: `${p.link}05`, lineWidth: 2 as const };
   }
 }
 
-export default function PriceChart({ bars, kind, averageCost, keepCostInView, onHover }: PriceChartProps) {
-  const container = useRef<HTMLDivElement>(null);
-  const palette = usePalette();
-  const hover = useRef(onHover);
-  hover.current = onHover;
+function addPriceSeries(chart: IChartApi, kind: ChartKind, p: Palette): ISeriesApi<SeriesType> {
+  const definition = { candle: CandlestickSeries, bar: BarSeries, line: LineSeries, area: AreaSeries }[kind];
+  return chart.addSeries(definition as typeof CandlestickSeries, seriesColors(kind, p));
+}
 
+/**
+ * Primitiva do painel: roda a cada pintura, depois que a escala de preço é recalculada (arrastar, zoom, dado novo),
+ * e devolve a altura (px) de um preço. Mantém o chip HTML colado na linha sem estado React.
+ */
+class PriceAnchor implements IPanePrimitive<Time> {
+  constructor(
+    private readonly series: ISeriesApi<SeriesType>,
+    private readonly price: number,
+    private readonly place: (y: number | null) => void,
+  ) {}
+  attached({ requestUpdate }: PaneAttachedParameter<Time>) {
+    requestUpdate(); // sem isso o chip esperaria o próximo dado ou arraste para aparecer
+  }
+  detached() {
+    this.place(null);
+  }
+  updateAllViews() {
+    this.place(this.series.priceToCoordinate(this.price));
+  }
+}
+
+export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostInView, position, hover }: PriceChartProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLDivElement>(null);
+  const palette = usePalette();
+  const paletteRef = useRef(palette);
+  paletteRef.current = palette;
+  const [chart, setChart] = useState<IChartApi | null>(null);
+  // A série guarda o próprio tipo: na troca, os efeitos nunca mandam dado de candle para a série de linha.
+  const [priceSeries, setPriceSeries] = useState<{ api: ISeriesApi<SeriesType>; kind: ChartKind } | null>(null);
+  const series = priceSeries?.api ?? null;
+  const seriesKind = priceSeries?.kind ?? null;
+  const [volume, setVolume] = useState<ISeriesApi<"Histogram"> | null>(null);
+  const byTime = useMemo(() => new Map(bars.map((b) => [toChartTime(b.start), b])), [bars]);
+  const byTimeRef = useRef(byTime);
+  byTimeRef.current = byTime;
+  const hoverRef = useRef(hover);
+  hoverRef.current = hover;
+  const fittedFor = useRef<string | null>(null);
+
+  // Um gráfico por montagem: tema, tipo e dados mudam por `applyOptions`/`setData`, sem recriar o canvas.
   useEffect(() => {
     const element = container.current;
     if (!element) return;
-    const chart = createChart(element, {
+    const created = createChart(element, {
+      ...chartColors(paletteRef.current),
       autoSize: true,
-      layout: {
-        background: { type: ColorType.Solid, color: palette.sheet },
-        textColor: palette.ink3,
-        fontFamily: getComputedStyle(document.body).fontFamily,
-        attributionLogo: false, // atribuição da licença em texto, fora do gráfico (ver AssetPage)
-      },
-      grid: { vertLines: { visible: false }, horzLines: { color: `${palette.rule}99` } },
+      layout: { ...chartColors(paletteRef.current).layout, fontFamily: getComputedStyle(document.body).fontFamily, attributionLogo: false }, // atribuição em texto (AssetPage)
       rightPriceScale: { borderVisible: false },
       timeScale: {
         borderVisible: false,
@@ -116,34 +184,75 @@ export default function PriceChart({ bars, kind, averageCost, keepCostInView, on
         // Separador de dia como no Home Broker ("10/11"); o horário já vem deslocado para São Paulo.
         tickMarkFormatter: (time: number, type: TickMarkType) => {
           const d = new Date(time * 1000);
-          const two = (n: number) => String(n).padStart(2, "0");
           if (type === TickMarkType.DayOfMonth) return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
           if (type === TickMarkType.Month) return `${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
           if (type === TickMarkType.Year) return String(d.getUTCFullYear());
           return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
         },
       },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: { color: palette.ink3, style: LineStyle.Solid, width: 1, labelBackgroundColor: palette.ink3 },
-        horzLine: { color: palette.ink3, style: LineStyle.Dashed, labelBackgroundColor: palette.ink3 },
-      },
-      localization: { locale: "pt-BR", priceFormatter: (value: number) => priceText.format(value) },
+      crosshair: { ...chartColors(paletteRef.current).crosshair, mode: CrosshairMode.Normal },
+      localization: { locale: "pt-BR", priceFormatter: (value: number) => priceText.format(value), timeFormatter: crosshairTime },
     });
+    const histogram = created.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false });
+    // Volume na faixa de baixo (14% da altura), visível sem disputar com o preço.
+    histogram.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
 
-    const series = addPriceSeries(chart, kind, palette);
-    const cost = averageCost ? toPlot(averageCost) : null;
-    series.applyOptions({
-      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
-      autoscaleInfoProvider: (original: () => { priceRange: { minValue: number; maxValue: number } } | null) => {
-        const range = original();
-        if (!range || cost === null || !keepCostInView) return range;
-        return { ...range, priceRange: { minValue: Math.min(range.priceRange.minValue, cost), maxValue: Math.max(range.priceRange.maxValue, cost) } };
-      },
-    });
-    series.applyOptions({ priceLineStyle: LineStyle.Dashed, priceLineWidth: 1 });
-    series.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.16 } });
-    const ohlc = kind === "candle" || kind === "bar";
+    // Hover: no máximo 1 escrita por quadro, e o store ignora a mesma barra.
+    let frame = 0;
+    let pending: BarDto | null = null;
+    const onMove = (param: MouseEventParams) => {
+      pending = param.time === undefined ? null : (byTimeRef.current.get(param.time as UTCTimestamp) ?? null);
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          hoverRef.current.set(pending);
+        });
+    };
+    created.subscribeCrosshairMove(onMove);
+    setChart(created);
+    setVolume(histogram);
+    return () => {
+      cancelAnimationFrame(frame);
+      created.unsubscribeCrosshairMove(onMove);
+      hoverRef.current.set(null);
+      setPriceSeries(null);
+      setVolume(null);
+      setChart(null);
+      fittedFor.current = null;
+      created.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    chart?.applyOptions(chartColors(palette));
+  }, [chart, palette]);
+
+  // Trocar o tipo troca só a série de preço.
+  useEffect(() => {
+    if (!chart) return;
+    const created = addPriceSeries(chart, kind, paletteRef.current);
+    created.applyOptions({ priceFormat: { type: "price", precision: 2, minMove: 0.01 }, priceLineStyle: LineStyle.LargeDashed, priceLineWidth: 1 });
+    created.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.18 } });
+    setPriceSeries({ api: created, kind });
+    return () => {
+      setPriceSeries(null);
+      // Desmontagem: o efeito do gráfico já pode ter removido tudo.
+      try {
+        chart.removeSeries(created);
+      } catch {
+        /* gráfico já removido */
+      }
+    };
+  }, [chart, kind]);
+
+  useEffect(() => {
+    // Último preço como no Home Broker: linha tracejada e etiqueta sempre verdes, mesmo com o candle vermelho.
+    if (series && seriesKind) series.applyOptions({ ...seriesColors(seriesKind, palette), priceLineColor: palette.up });
+  }, [series, seriesKind, palette]);
+
+  useEffect(() => {
+    if (!series || !seriesKind || !chart) return;
+    const ohlc = seriesKind === "candle" || seriesKind === "bar";
     series.setData(
       bars.map((b) =>
         ohlc
@@ -151,32 +260,87 @@ export default function PriceChart({ bars, kind, averageCost, keepCostInView, on
           : { time: toChartTime(b.start), value: toPlot(b.close) },
       ),
     );
-
-    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false });
-    // Volume discreto na faixa de baixo, sem disputar com o preço.
-    volume.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
-    volume.setData(
-      bars.map((b) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${toPlot(b.close) >= toPlot(b.open) ? palette.up : palette.down}40` })),
-    );
-
-    if (cost !== null) {
-      series.createPriceLine({ price: cost, color: palette.link, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: "Custo médio" });
-    }
-
-    const byTime = new Map(bars.map((b) => [toChartTime(b.start), b]));
-    const onMove = (param: MouseEventParams) => {
-      hover.current(param.time === undefined ? null : (byTime.get(param.time as UTCTimestamp) ?? null));
-    };
-    chart.subscribeCrosshairMove(onMove);
+    // Só ao abrir ou trocar o tempo: a atualização de 30 s não tira o usuário de onde ele arrastou.
+    if (fittedFor.current === viewKey) return;
+    fittedFor.current = viewKey;
     // Como o Home Broker: abre nos ~180 candles mais recentes; arrastar para a esquerda mostra o resto.
     const visible = 180;
     if (bars.length > visible) chart.timeScale().setVisibleLogicalRange({ from: bars.length - visible, to: bars.length + 6 });
     else chart.timeScale().fitContent();
-    return () => {
-      chart.unsubscribeCrosshairMove(onMove);
-      chart.remove();
-    };
-  }, [bars, kind, averageCost, keepCostInView, palette]);
+  }, [chart, series, seriesKind, bars, viewKey]);
 
-  return <div ref={container} className="h-full w-full" />;
+  useEffect(() => {
+    volume?.setData(
+      bars.map((b) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${toPlot(b.close) >= toPlot(b.open) ? palette.up : palette.down}59` })),
+    );
+  }, [volume, bars, palette]);
+
+  // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
+  const reference = position?.reference ?? null;
+  useEffect(() => {
+    if (!series) return;
+    const cost = averageCost ? toPlot(averageCost) : null;
+    // A base do dia (fechamento anterior) sempre cabe na escala, como a linha da posição no Home Broker;
+    // o custo médio só entra com o botão (costuma estar longe e achataria os candles).
+    const keep = [reference !== null ? toPlot(reference) : null, keepCostInView ? cost : null].filter((v): v is number => v !== null);
+    series.applyOptions({
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const range = original();
+        if (!range?.priceRange || keep.length === 0) return range;
+        return { ...range, priceRange: { minValue: Math.min(range.priceRange.minValue, ...keep), maxValue: Math.max(range.priceRange.maxValue, ...keep) } };
+      },
+    });
+    if (cost === null) return;
+    const line: IPriceLine = series.createPriceLine({ price: cost, color: palette.link, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: "Custo médio" });
+    return () => series.removePriceLine(line);
+  }, [series, averageCost, keepCostInView, reference, palette]);
+
+  useEffect(() => {
+    if (!series || !chart || reference === null) return;
+    const price = toPlot(reference);
+    // Como o Home Broker: a linha da posição comprada é sempre verde; o sinal do resultado vai no chip.
+    const line = series.createPriceLine({ price, color: palette.up, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: "" });
+    let lastY: number | null = Number.NaN;
+    const anchor = new PriceAnchor(series, price, (y) => {
+      const element = chip.current;
+      const height = container.current?.clientHeight ?? 0;
+      const shown = y !== null && y >= 10 && y <= height - 40 ? Math.round(y) : null;
+      if (!element || shown === lastY) return;
+      lastY = shown;
+      element.style.visibility = shown === null ? "hidden" : "visible";
+      if (shown !== null) element.style.transform = `translateY(${shown}px) translateY(-50%)`;
+    });
+    const pane = chart.panes()[0]!;
+    pane.attachPrimitive(anchor);
+    return () => {
+      try {
+        pane.detachPrimitive(anchor);
+        series.removePriceLine(line);
+      } catch {
+        /* gráfico já removido */
+      }
+    };
+  }, [chart, series, reference, palette]);
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={container} className="h-full w-full" />
+      {position && (
+        // Só leitura: o “×” de zerar do Home Broker é uma ordem e fica de fora (o app nunca negocia).
+        <div
+          ref={chip}
+          data-testid="position-line"
+          aria-hidden
+          style={{ visibility: "hidden" }}
+          className="pointer-events-none absolute top-0 left-2 z-10 flex items-center gap-1 text-detail font-semibold tabular-nums"
+        >
+          <span className="inline-flex items-center gap-1 rounded-md border border-gain bg-sheet px-1.5 py-0.5 text-gain">
+            <Wallet aria-hidden size={12} strokeWidth={2.25} />
+            {position.quantity} C
+          </span>
+          <span className="rounded-full bg-ink px-2 py-0.5 text-sheet">{formatBrl(position.dayResult)}</span>
+        </div>
+      )}
+    </div>
+  );
 }

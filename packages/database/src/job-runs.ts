@@ -22,7 +22,7 @@ export async function lastHeartbeatAt(dataSource: DataSource): Promise<Date | nu
   return row?.startedAt ?? null;
 }
 
-/** Leitura do MT5 (ADR-0010): uma linha por mudança de estado (conectou/caiu), nunca a cada 5 s. */
+/** Leitura do MT5 (ADR-0010): uma linha por mudança de estado (conectou/caiu), nunca a cada leitura (2 s). */
 export const REALTIME_COLLECTION_JOB = "quotes.mt5";
 
 export interface JobRunRecord {

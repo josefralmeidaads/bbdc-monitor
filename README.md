@@ -55,7 +55,7 @@ e2e/            testes Playwright + axe
 ```
 apps/web        React + Vite + React Router 7 (AppShell; Início com plano, posição e caixa; demais telas provisórias)
 apps/api        Fastify — GET /api/v1/health, GET /api/v1/portfolio
-apps/worker     heartbeat + leitura do MT5 a cada 5 s no pregão (ADR-0010) + quote:fake/quote:manual
+apps/worker     heartbeat + leitura do MT5 a cada 2 s no pregão (ADR-0010) + quote:fake/quote:manual
 packages/domain     regras puras com decimal.js (computePortfolio, parseManualQuote, calendário B3, classifyFreshness, porta MarketDataProvider)
 packages/testing    FakeProvider e fixtures de teste
 packages/config     carregamento do .env (Node nativo) + validação Zod

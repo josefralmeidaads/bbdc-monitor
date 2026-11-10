@@ -22,7 +22,7 @@ export const healthResponseSchema = z.object({
     }),
     /** Cotações. Falha de leitura é aviso: não torna o status `degraded`. */
     quotes: z.object({
-      /** MT5 da corretora a cada 5 s (ADR-0010): último estado (conectou/caiu); `null` = nunca ligado. */
+      /** MT5 da corretora a cada 2 s (ADR-0010): último estado (conectou/caiu); `null` = nunca ligado. */
       realtime: collectionRunSchema.nullable(),
     }),
   }),

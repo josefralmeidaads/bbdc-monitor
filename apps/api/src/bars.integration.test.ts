@@ -59,13 +59,56 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     expect(body.quote).toEqual({ last: "13.58", previousClose: "13.42", changePct: "1.19" });
   });
 
+  it("linha da posição como no Home Broker: 40 compradas em 06/11, 13,47 contra 13,42 ⇒ resultado do dia R$ 2,00 (DR-07)", async () => {
+    await database.seedInitialPortfolio();
+    const save = (bars: PriceBar[]) => database.saveBars({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", bars, receivedAt: NOW });
+    await save([m1("2026-11-09", "17:54", "13.41", "13.42", "13.39", "13.42", "691000")]);
+    await save([m1("2026-11-10", "11:27", "13.46", "13.47", "13.46", "13.47", "16900")]);
+
+    const body = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
+
+    expect(body.position).toEqual({ quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" });
+  });
+
+  it("since ⇒ só os candles a partir do que contém esse instante (a tela busca a cada 2 s só o incremento)", async () => {
+    await database.saveBars({
+      symbol: "BBDC3",
+      market: "LOTE_PADRAO",
+      source: "MT5",
+      bars: [
+        m1("2026-11-10", "10:03", "13.48", "13.52", "13.48", "13.51", "25800"),
+        m1("2026-11-10", "10:04", "13.52", "13.54", "13.52", "13.53", "10000"),
+        m1("2026-11-10", "10:05", "13.55", "13.59", "13.55", "13.58", "10100"),
+        m1("2026-11-10", "10:06", "13.58", "13.60", "13.57", "13.57", "2000"),
+      ],
+      receivedAt: NOW,
+    });
+
+    const m1Body = barsResponseSchema.parse((await getBars(database, "?timeframe=1m&range=1D&since=2026-11-10T13:05:00.000Z")).json());
+    expect(m1Body.bars.map((b) => b.start)).toEqual(["2026-11-10T13:05:00.000Z", "2026-11-10T13:06:00.000Z"]);
+    expect(m1Body.quote?.last).toBe("13.57");
+
+    // 5 min: "since" no meio do candle de 10:05 devolve esse candle inteiro (10:05 + 10:06), não um pedaço.
+    const m5Body = barsResponseSchema.parse((await getBars(database, "?timeframe=5m&range=1D&since=2026-11-10T13:06:00.000Z")).json());
+    expect(m5Body.bars).toEqual([{ start: "2026-11-10T13:05:00.000Z", open: "13.55", high: "13.60", low: "13.55", close: "13.57", volume: "12100" }]);
+  });
+
+  it("sem carteira ⇒ sem linha da posição", async () => {
+    await database.saveBars({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", bars: [m1("2026-11-09", "17:54", "13.41", "13.42", "13.39", "13.42", "691000")], receivedAt: NOW });
+    await database.saveBars({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", bars: [m1("2026-11-10", "11:27", "13.46", "13.47", "13.46", "13.47", "16900")], receivedAt: NOW });
+
+    const body = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
+
+    expect(body.position).toBeNull();
+  });
+
   it("sem barras ⇒ lista vazia e lastBarAt nulo (nunca inventa candle)", async () => {
     const body = barsResponseSchema.parse((await getBars(database, "")).json());
 
     expect(body).toMatchObject({ symbol: "BBDC3", timeframe: "5m", range: "1D", bars: [], lastBarAt: null, source: null, quote: null });
   });
 
-  it.each([["?timeframe=2m"], ["?range=10Y"], ["?symbol=PETR4"], ["?timeframe=1m&range=6M"]])("parâmetro inválido %s ⇒ 400 problem+json", async (query) => {
+  it.each([["?timeframe=2m"], ["?range=10Y"], ["?symbol=PETR4"], ["?timeframe=1m&range=6M"], ["?since=ontem"]])("parâmetro inválido %s ⇒ 400 problem+json", async (query) => {
     const response = await getBars(database, query);
 
     expect(response.statusCode).toBe(400);

@@ -146,10 +146,12 @@ export const barsToday: BarsResponse = barsResponseSchema.parse({
   ],
   lastBarAt: "2026-11-10T13:19:00.000Z",
   quote: { last: "13.55", previousClose: "13.42", changePct: "0.97" },
+  // 40 × (13,55 − 13,42) = R$ 5,20; 5,20 ÷ 536,80 = 0,97% (DR-07).
+  position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97" },
   servedAt: "2026-11-10T13:20:00.000Z",
 });
 
-export const barsEmpty: BarsResponse = barsResponseSchema.parse({ ...barsToday, source: null, bars: [], lastBarAt: null, quote: null });
+export const barsEmpty: BarsResponse = barsResponseSchema.parse({ ...barsToday, source: null, bars: [], lastBarAt: null, quote: null, position: null });
 
 export async function mockBars(page: Page, body: BarsResponse): Promise<void> {
   await page.route("**/api/v1/bars**", (route) => {

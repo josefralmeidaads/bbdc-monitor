@@ -27,6 +27,25 @@ export function Delta({ direction, children, stale = false }: DeltaProps) {
   );
 }
 
+export type BadgeTone = "gain" | "loss" | "neutral";
+
+export interface BadgeProps {
+  tone: BadgeTone;
+  /** Texto com sinal/palavra (“▲ Alta”): a cor só reforça. */
+  children: ReactNode;
+}
+
+// Fundo e borda com opacidade baixa: lê bem nos dois temas sem pesar (contraste AA vem do texto).
+const badgeTone: Record<BadgeTone, string> = {
+  gain: "border-gain/30 bg-gain/10 text-gain",
+  loss: "border-loss/30 bg-loss/10 text-loss",
+  neutral: "border-rule bg-sheet-2 text-ink-2",
+};
+
+export function Badge({ tone, children }: BadgeProps) {
+  return <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-detail font-semibold ${badgeTone[tone]}`}>{children}</span>;
+}
+
 export interface SealProps {
   children: ReactNode;
 }
