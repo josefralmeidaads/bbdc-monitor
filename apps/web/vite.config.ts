@@ -39,8 +39,9 @@ const pageHeaders = (mode: "dev" | "build") => ({
 // `/api` vai para a API local, tanto no dev quanto no preview do celular (sem mudar o Host: CSRF/cookie ficam na mesma origem).
 const apiProxy = { "/api": { target: `http://${api.API_HOST}:${api.API_PORT}`, changeOrigin: false } };
 
-// Celular via `tailscale serve` (pnpm celular): o Host chega como <máquina>.<tailnet>.ts.net. Continua escutando só em 127.0.0.1.
-const allowedHosts = [".ts.net"];
+// Celular via `tailscale serve` (sobe com o pnpm dev, apps/web/phone-dev.mjs): o Host chega como <máquina>.<tailnet>.ts.net. Vale só para o preview (build);
+// o dev recusa esse Host, então um `tailscale serve … 5173` (a doc do ZELO_SECURITY_IA sugere um) não expõe /src nem /@fs.
+const phoneHosts = [".ts.net"];
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -48,10 +49,9 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    allowedHosts,
     proxy: apiProxy,
     headers: pageHeaders("dev"),
   },
-  // Build servido ao celular por `pnpm celular` (porta 4180 fixada no script); CSP estrita.
-  preview: { allowedHosts, proxy: apiProxy, headers: pageHeaders("build") },
+  // Build servido ao celular pelo pnpm dev (phone-dev.mjs, porta 4180); CSP estrita.
+  preview: { allowedHosts: phoneHosts, proxy: apiProxy, headers: pageHeaders("build") },
 });

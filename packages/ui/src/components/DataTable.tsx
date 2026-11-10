@@ -63,7 +63,7 @@ export function DataTable<T>({ caption, title, meta, rows, columns, rowKey, noun
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border border-rule bg-sheet">
+    <div className="overflow-hidden rounded-md border border-rule bg-sheet">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-rule px-4 py-3">
         <span className="text-note font-semibold text-ink">{title}</span>
         {meta && <span className="text-detail text-ink-3">{meta}</span>}

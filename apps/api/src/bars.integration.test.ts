@@ -72,6 +72,29 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     expect(body.position).toEqual({ quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" });
   });
 
+  it("BBDC3F (ticket 35): série separada do lote padrão, com a MESMA linha da posição, calculada pelo BBDC3 (ADR-0006 §4)", async () => {
+    await database.seedInitialPortfolio();
+    const save = (symbol: "BBDC3" | "BBDC3F", bars: PriceBar[]) =>
+      database.saveBars({ symbol, market: symbol === "BBDC3" ? "LOTE_PADRAO" : "FRACIONARIO", source: "MT5", bars, receivedAt: NOW });
+    await save("BBDC3", [m1("2026-11-09", "17:54", "13.41", "13.42", "13.39", "13.42", "691000")]);
+    await save("BBDC3", [m1("2026-11-10", "11:27", "13.46", "13.47", "13.46", "13.47", "16900")]);
+    await save("BBDC3F", [m1("2026-11-09", "17:50", "13.40", "13.40", "13.38", "13.40", "120")]);
+    await save("BBDC3F", [m1("2026-11-10", "11:25", "13.49", "13.50", "13.49", "13.50", "35")]);
+
+    const fractional = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3F&timeframe=1m&range=1D")).json());
+    const standard = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
+
+    expect(fractional).toMatchObject({ symbol: "BBDC3F", market: "FRACIONARIO" });
+    expect(fractional.bars).toEqual([{ start: "2026-11-10T14:25:00.000Z", open: "13.49", high: "13.50", low: "13.49", close: "13.50", volume: "35" }]);
+    // O cabeçalho é o da própria série (13,50 contra 13,40 = +0,75%); o resultado do dia nunca sai do preço do fracionário.
+    expect(fractional.quote).toMatchObject({ last: "13.50", previousClose: "13.40", changePct: "0.75" });
+    // 40 × (13,47 − 13,42) = R$ 2,00 nas duas séries (pedido do investidor: mesmos indicadores). Pelo preço do
+    // fracionário daria 40 × (13,50 − 13,40) = R$ 4,00 — nunca pode aparecer.
+    const expected = { quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" };
+    expect(standard.position).toEqual(expected);
+    expect(fractional.position).toEqual(expected);
+  });
+
   it("since ⇒ só os candles a partir do que contém esse instante (a tela busca a cada 2 s só o incremento)", async () => {
     await database.saveBars({
       symbol: "BBDC3",

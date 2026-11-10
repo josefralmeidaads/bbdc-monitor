@@ -1,6 +1,6 @@
 /*
  * Atlas Finance — tokens semânticos (DESIGN.md). Fonte de verdade das cores do app.
- * Escuro é o padrão (revisão no iPhone, à noite); claro é o "papel da bula".
+ * O padrão é Automático (segue o sistema, desde 10/11/2026); escuro para o iPhone à noite, claro é o "papel da bula".
  * O teste `tokens.test.ts` lê ESTE arquivo e exige contraste WCAG AA em todos os pares
  * declarados lá. Ao mudar uma cor, rode `pnpm test` antes de qualquer outra coisa.
  * Formato que o teste entende: uma declaração `--nome: #rrggbb;` por cor, dentro dos

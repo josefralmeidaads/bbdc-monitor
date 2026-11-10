@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader runner",
+    "dev:phone": "node phone-dev.mjs",
     "build": "vite build --configLoader runner",
     "typecheck": "tsc -p tsconfig.json"
   },

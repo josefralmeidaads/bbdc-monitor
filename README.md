@@ -21,7 +21,7 @@ pnpm db:migrate             # aplica as migrations (pnpm db:revert desfaz a últ
 pnpm db:seed                # carteira inicial: 40 BBDC3 (R$ 508,40), orçamento e caixa R$ 486,56 (idempotente)
 pnpm quote:manual 13,43 "09/11/2026 16:51"   # opcional: cotação observada (fonte MANUAL, horário de São Paulo)
 pnpm mt5:setup              # uma vez por máquina: ambiente Python da ponte MetaTrader 5 (fonte padrão de cotação)
-pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.1:3333) + worker
+pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.1:3341; a 3333 é do ZELO_SECURITY_IA) + worker
 ```
 Com o banco desligado, `pnpm dev` avisa no terminal e sobe mesmo assim: `GET /api/v1/health` responde **503** com uma mensagem amigável até o PostgreSQL voltar.
 

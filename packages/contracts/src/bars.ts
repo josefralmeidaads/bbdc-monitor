@@ -77,6 +77,7 @@ export const barsResponseSchema = z.object({
   /**
    * Linha da posição como no Home Broker: quantidade na abertura do pregão, base (fechamento anterior) e
    * resultado do dia (DR-07, calculado no servidor). `null` sem posição ou sem fechamento anterior.
+   * Igual nas duas séries (BBDC3 e BBDC3F): sempre pelo preço do lote padrão, nunca pelo do fracionário (ADR-0006 §4, ticket 35).
    */
   position: z
     .object({

@@ -19,7 +19,13 @@ Posição e histórico financeiro, preferências, subscriptions push, token do p
 | XSS | Título de notícia malicioso | React escapa por padrão; proibido `dangerouslySetInnerHTML`; CSP estrita |
 
 ## Headers
-Página (build/preview, ADR-0012): `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (fontes self-hosted; só o dev local libera `'unsafe-inline'` e `ws:`). API: `default-src 'none'; frame-ancestors 'none'`. O celular recebe sempre o build (`pnpm celular`), nunca o dev · `Strict-Transport-Security` · `X-Content-Type-Options: nosniff` · `Referrer-Policy: no-referrer` · `Permissions-Policy` mínima. CORS: mesma origem.
+Página (build/preview, ADR-0012): `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (fontes self-hosted; só o dev local libera `'unsafe-inline'` e `ws:`). API: `default-src 'none'; frame-ancestors 'none'`. O celular recebe sempre o build (sobe com o `pnpm dev`, `apps/web/phone-dev.mjs`), nunca o dev · `Strict-Transport-Security` · `X-Content-Type-Options: nosniff` · `Referrer-Policy: no-referrer` · `Permissions-Policy` mínima. CORS: mesma origem.
+
+## Portas e exposição local (revisão complementar de 10/11/2026)
+- Tudo escuta só em `127.0.0.1`: web dev 5173, API **3341**, ponte MT5 3340, preview do celular 4180, PostgreSQL 5434. A rede só alcança o que o `tailscale serve --https=8443` publica (o build, nunca o dev).
+- **A API saiu da 3333** (decisão do investidor): a 3333 é a API do ZELO_SECURITY_IA, e o Funnel dele (internet, porta 10000) encaminha `/publico` → `127.0.0.1:3333/publico`. Na 3333, a API do BBDC respondia 404 a acessos da internet e, com a API do Zelo nessa porta, o proxy do web do BBDC entregaria o cookie de sessão e o token CSRF a outro app. Nunca voltar para 3333.
+- O dev do Vite **recusa** `Host: *.ts.net` (só o preview aceita): um `tailscale serve … 5173` (a doc do Zelo sugere um na 443) daria ao tailnet `/src/**` e `/@fs/**` sem sessão.
+- O web do Zelo também usa 5173, sem `strictPort`: suba o BBDC primeiro (o Zelo vai para a 5174); se o Zelo subir antes, o `pnpm dev` do BBDC falha em vez de dividir a porta.
 
 ## Segredos
 `.env` (nunca versionado) com `DATABASE_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (sem `SESSION_SECRET`: o CSRF é sincronizador por sessão, ADR-0012; a senha fica só como hash no banco). `.env.example` sem segredos reais: só placeholders locais (ex.: senha `troque-esta-senha-local` do PostgreSQL de desenvolvimento, exposto apenas em 127.0.0.1); tokens e chaves sempre vazios. Nada de segredo em `VITE_*`. Scanner de segredos no CI.

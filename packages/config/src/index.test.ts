@@ -8,6 +8,12 @@ describe("parseEnv", () => {
     expect(env).toEqual({ DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", API_HOST: "127.0.0.1", API_PORT: 4000, ALLOW_FAKE_QUOTES: false });
   });
 
+  it("usa a porta 3341 por padrão: a 3333 é do ZELO_SECURITY_IA, cujo Funnel (internet) aponta /publico para ela", () => {
+    const env = parseEnv(apiEnvSchema, { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" });
+
+    expect(env.API_PORT).toBe(3341);
+  });
+
   it("aponta o nome da variável inválida sem repetir o valor (que pode ser segredo)", () => {
     const secret = "mysql://root:senha-super-secreta@db/prod";
 

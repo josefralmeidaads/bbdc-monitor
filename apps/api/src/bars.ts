@@ -67,12 +67,25 @@ export async function getBars(port: BarsReadPort, query: BarsQuery, now: Date, c
         lastTrade: lastTradeOf(trade, now, calendar),
       }
     : null;
-  // Posição na carteira é do ativo (BBDC3), negociada no lote ou no fracionário: o símbolo do gráfico sem o "F".
-  const day = lastClose
-    ? computeDayResult({ transactions, symbol: assetOf(query.symbol), sessionDate: saoPauloDate(new Date(sessionStart)), price: lastClose, previousClose })
-    : null;
-  const position = day && { quantity: day.quantity, reference: day.reference, dayResult: day.dayResult, dayPct: day.dayPct };
+  const position = await positionOf(port, assetOf(query.symbol), transactions);
   return { ...base, source: (stored.source && SOURCES[stored.source]) ?? null, bars, lastBarAt: last.toISOString(), quote, position };
+}
+
+/**
+ * Linha da posição (quantidade, base e resultado do dia), igual nas duas séries do gráfico (pedido do investidor em
+ * 10/11/2026, ticket 35) e sempre pelo preço do LOTE PADRÃO do ativo: nunca pelo do fracionário (ADR-0006 §4).
+ * A posição soma o que foi comprado no lote e no fracionário (`asset` = o símbolo sem o "F").
+ */
+async function positionOf(port: BarsReadPort, asset: string, transactions: Transaction[]): Promise<BarsResponse["position"]> {
+  const market: MarketSegment = "LOTE_PADRAO";
+  const last = await port.latestBarStart(asset, market);
+  if (!last) return null;
+  const sessionStart = barBucketStart(last, "1D");
+  const [today, previousClose] = await Promise.all([port.listBars(asset, market, last, new Date(last.getTime() + 60_000)), port.lastCloseBefore(asset, market, sessionStart)]);
+  const price = today.bars.at(-1)?.close;
+  if (!price) return null;
+  const day = computeDayResult({ transactions, symbol: asset, sessionDate: saoPauloDate(sessionStart), price, previousClose });
+  return day && { quantity: day.quantity, reference: day.reference, dayResult: day.dayResult, dayPct: day.dayPct };
 }
 
 /** Procedência do último negócio: horário, idade (nunca negativa) e qualidade pela regra da spec 040, como na Início. */

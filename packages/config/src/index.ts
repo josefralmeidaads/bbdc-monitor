@@ -36,10 +36,13 @@ export const testDatabaseEnvSchema = z.object({
   }),
 });
 
-/** Endereço da API (também usado pelo proxy do Vite). */
+/**
+ * Endereço da API (também usado pelo proxy do Vite). Porta 3341 (bloco 3340–3349 do BBDC, junto da ponte MT5):
+ * a 3333 é do ZELO_SECURITY_IA, cujo Funnel (internet) manda `/publico` para ela (decisão do investidor, 10/11/2026).
+ */
 export const apiAddressEnvSchema = z.object({
   API_HOST: z.string().min(1).default("127.0.0.1"),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(3333),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(3341),
 });
 
 export const apiEnvSchema = databaseEnvSchema.extend({

@@ -1,8 +1,8 @@
-import { barsResponseSchema, MAX_RANGE_FOR_TIMEFRAME, PLAN_SYMBOL, type BarDto, type BarsResponse, type BarTimeframeDto } from "@bbdc/contracts";
+import { barsResponseSchema, MAX_RANGE_FOR_TIMEFRAME, PLAN_SYMBOL, type BarDto, type BarsQuery, type BarsResponse, type BarTimeframeDto } from "@bbdc/contracts";
 import { Badge, Button, compareDecimal, DataTable, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton, type BadgeTone, type DataTableColumn } from "@bbdc/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
-import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { AssetLogo } from "../../AssetLogo.js";
@@ -20,6 +20,12 @@ const TIMEFRAMES: ReadonlyArray<{ value: BarTimeframeDto; label: string; word: s
   { value: "1h", label: "1 hora", word: "1 hora" },
   { value: "1D", label: "Diário", word: "1 dia" },
 ];
+type ChartSymbol = BarsQuery["symbol"];
+/** Ticket 35: o fracionário é outra série, nunca misturada ao lote padrão (ADR-0006 §4). */
+const SYMBOLS: ReadonlyArray<{ value: ChartSymbol; market: string }> = [
+  { value: PLAN_SYMBOL, market: "lote padrão" },
+  { value: "BBDC3F", market: "fracionário" },
+];
 const KINDS: ReadonlyArray<{ value: ChartKind; label: string; word: string; icon: LucideIcon }> = [
   { value: "candle", label: "Candle", word: "candles", icon: ChartCandlestick },
   { value: "line", label: "Linha", word: "linha", icon: ChartLine },
@@ -27,9 +33,9 @@ const KINDS: ReadonlyArray<{ value: ChartKind; label: string; word: string; icon
   { value: "bar", label: "Barras", word: "barras OHLC", icon: ChartNoAxesColumn },
 ];
 
-async function fetchBars(timeframe: BarTimeframeDto, since: string | undefined, signal: AbortSignal): Promise<BarsResponse> {
+async function fetchBars(symbol: ChartSymbol, timeframe: BarTimeframeDto, since: string | undefined, signal: AbortSignal): Promise<BarsResponse> {
   // Como no Home Broker, não há seletor de período: cada tempo traz o máximo que cabe e o usuário arrasta para trás.
-  const query = new URLSearchParams({ symbol: PLAN_SYMBOL, timeframe, range: MAX_RANGE_FOR_TIMEFRAME[timeframe] });
+  const query = new URLSearchParams({ symbol, timeframe, range: MAX_RANGE_FOR_TIMEFRAME[timeframe] });
   if (since) query.set("since", since);
   // `signal`: o React Query cancela a busca que ficou velha (troca de tempo, saída da tela).
   const response = await apiFetch(`/api/v1/bars?${query}`, { signal });
@@ -60,40 +66,60 @@ const chip =
 const chipOff = "border-rule bg-sheet text-ink-2 hover:text-ink";
 const chipOn = "border-ink-3 bg-sheet-2 text-ink";
 
-function KindPicker({ value, onChange }: { value: ChartKind; onChange: (kind: ChartKind) => void }) {
+interface ChipOption<T extends string> {
+  value: T;
+  /** Nome acessível (contém o texto visível, WCAG 2.5.3). */
+  label: string;
+  content: ReactNode;
+}
+
+interface ChipRadiosProps<T extends string> {
+  name: string;
+  options: ReadonlyArray<ChipOption<T>>;
+  value: T;
+  onChange: (value: T) => void;
+  /** Chip quadrado só com ícone (tipo de gráfico). */
+  iconOnly?: boolean;
+}
+
+/** Botões-rádio em chip com as setas do teclado (padrão ARIA radiogroup): tipo de gráfico e mercado. */
+function ChipRadios<T extends string>({ name, options, value, onChange, iconOnly = false }: ChipRadiosProps<T>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (event: KeyboardEvent, index: number) => {
     const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
     if (!delta) return;
     event.preventDefault();
-    const next = (index + delta + KINDS.length) % KINDS.length;
-    onChange(KINDS[next]!.value);
+    const next = (index + delta + options.length) % options.length;
+    onChange(options[next]!.value);
     refs.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label="Tipo de gráfico" className="flex gap-1">
-      {KINDS.map((k, i) => (
+    <div role="radiogroup" aria-label={name} className="flex gap-1">
+      {options.map((o, i) => (
         <button
-          key={k.value}
+          key={o.value}
           ref={(el) => {
             refs.current[i] = el;
           }}
           type="button"
           role="radio"
-          aria-checked={value === k.value}
-          aria-label={k.label}
-          title={k.label}
-          tabIndex={value === k.value ? 0 : -1}
-          onClick={() => onChange(k.value)}
+          aria-checked={value === o.value}
+          aria-label={o.label}
+          title={o.label}
+          tabIndex={value === o.value ? 0 : -1}
+          onClick={() => onChange(o.value)}
           onKeyDown={(e) => move(e, i)}
-          className={`${chip} min-w-11 ${value === k.value ? chipOn : chipOff}`}
+          className={`${chip} ${iconOnly ? "min-w-11" : "font-semibold"} ${value === o.value ? chipOn : chipOff}`}
         >
-          <k.icon aria-hidden size={18} strokeWidth={2} />
+          {o.content}
         </button>
       ))}
     </div>
   );
 }
+
+const KIND_OPTIONS: ReadonlyArray<ChipOption<ChartKind>> = KINDS.map((k) => ({ value: k.value, label: k.label, content: <k.icon aria-hidden size={18} strokeWidth={2} /> }));
+const SYMBOL_OPTIONS: ReadonlyArray<ChipOption<ChartSymbol>> = SYMBOLS.map((s) => ({ value: s.value, label: `${s.value}, ${s.market}`, content: s.value }));
 
 /** Linha OHLCV: só ela re-renderiza no hover (o resto da página não). */
 const OhlcvReadout = memo(function OhlcvReadout({ hover, last, timeframe }: { hover: HoverStore; last: BarDto | undefined; timeframe: BarTimeframeDto }) {
@@ -161,7 +187,7 @@ function barColumns(timeframe: BarTimeframeDto, lastDay: string): Array<DataTabl
 }
 
 /** Tabela alternativa (leitor de tela, teclado, conferência): montada só quando aberta; 20 por página. */
-function BarsTable({ bars, timeframe, word }: { bars: readonly BarDto[]; timeframe: BarTimeframeDto; word: string }) {
+function BarsTable({ bars, symbol, timeframe, word }: { bars: readonly BarDto[]; symbol: ChartSymbol; timeframe: BarTimeframeDto; word: string }) {
   const [open, setOpen] = useState(false);
   const lastDay = bars.length ? formatDayMonth(bars.at(-1)!.start) : "";
   const columns = useMemo(() => barColumns(timeframe, lastDay), [timeframe, lastDay]);
@@ -171,12 +197,12 @@ function BarsTable({ bars, timeframe, word }: { bars: readonly BarDto[]; timefra
       {open && (
         <div className="mt-2">
           <DataTable
-            key={timeframe}
-            caption={`Candles de ${word} de ${PLAN_SYMBOL}`}
+            key={`${symbol}:${timeframe}`}
+            caption={`Candles de ${word} de ${symbol}`}
             title={
               <span className="inline-flex items-center gap-2">
-                <AssetLogo symbol={PLAN_SYMBOL} size={18} />
-                Candles de {word} · {PLAN_SYMBOL}
+                <AssetLogo symbol={symbol} size={18} />
+                Candles de {word} · {symbol}
               </span>
             }
             meta="MT5 · corretora"
@@ -193,6 +219,7 @@ function BarsTable({ bars, timeframe, word }: { bars: readonly BarDto[]; timefra
 }
 
 export function AssetPage() {
+  const [symbol, setSymbol] = useState<ChartSymbol>(PLAN_SYMBOL);
   const [timeframe, setTimeframe] = useState<BarTimeframeDto>("1m");
   const [kind, setKind] = useState<ChartKind>("candle");
   const [keepCostInView, setKeepCostInView] = useState(false);
@@ -201,15 +228,15 @@ export function AssetPage() {
 
   // Histórico inteiro a cada 5 min; o candle corrente vem pelo incremento de 2 s abaixo (ADR-0010/0011).
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["bars", timeframe], queryFn: ({ signal }) => fetchBars(timeframe, undefined, signal), refetchInterval: FULL_MS });
+  const query = useQuery({ queryKey: ["bars", symbol, timeframe], queryFn: ({ signal }) => fetchBars(symbol, timeframe, undefined, signal), refetchInterval: FULL_MS });
   const since = query.data?.bars.at(-1)?.start;
   useQuery({
-    queryKey: ["bars", timeframe, "live"],
+    queryKey: ["bars", symbol, timeframe, "live"],
     enabled: since !== undefined,
     refetchInterval: LIVE_MS,
     queryFn: async ({ signal }) => {
-      const increment = await fetchBars(timeframe, since, signal);
-      queryClient.setQueryData<BarsResponse>(["bars", timeframe], (current) => (current && since ? mergeBars(current, increment, since) : current));
+      const increment = await fetchBars(symbol, timeframe, since, signal);
+      queryClient.setQueryData<BarsResponse>(["bars", symbol, timeframe], (current) => (current && since ? mergeBars(current, increment, since) : current));
       return increment.servedAt;
     },
   });
@@ -221,6 +248,7 @@ export function AssetPage() {
   const last = bars.at(-1);
   const timeframeInfo = TIMEFRAMES.find((t) => t.value === timeframe)!;
   const kindInfo = KINDS.find((k) => k.value === kind)!;
+  const symbolInfo = SYMBOLS.find((s) => s.value === symbol)!;
   const position = data?.position ?? null;
   const summary = useMemo(() => {
     const first = bars[0];
@@ -228,17 +256,21 @@ export function AssetPage() {
     const day = position
       ? ` Sua posição: ${position.quantity} ações; resultado do dia ${formatSignedBrl(position.dayResult)} (${formatSignedPct(position.dayPct)}) contra o fechamento anterior R$ ${formatPrice(position.reference)}.`
       : "";
-    return `Gráfico de ${kindInfo.word} de ${PLAN_SYMBOL}: ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${timeframeInfo.word}, de ${barLabel(first, timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}.${day} Os mesmos dados estão na tabela abaixo.`;
-  }, [bars, last, position, kind, kindInfo.word, timeframeInfo.word, timeframe]);
+    return `Gráfico de ${kindInfo.word} de ${symbol} (${symbolInfo.market}): ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${timeframeInfo.word}, de ${barLabel(first, timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}.${day} Os mesmos dados estão na tabela abaixo.`;
+  }, [bars, last, position, kind, kindInfo.word, timeframeInfo.word, timeframe, symbol, symbolInfo.market]);
 
   return (
     <Page title="Ativo BBDC3">
       <Section id="grafico" question="Como o preço andou?" busy={query.isPending}>
-        <div role="toolbar" aria-label={`Gráfico de ${PLAN_SYMBOL}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-t-md border border-b-0 border-rule bg-sheet px-3 py-2">
+        <div role="toolbar" aria-label={`Gráfico de ${symbol}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-t-md border border-b-0 border-rule bg-sheet px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-2 self-center font-semibold text-ink">
-              <AssetLogo symbol={PLAN_SYMBOL} />
-              {PLAN_SYMBOL}
+              <AssetLogo symbol={symbol} />
+              {symbol}
+              {/* Qual mercado está na tela (ticket 35): o fracionário nunca se passa pelo lote padrão. */}
+              <span data-testid="market" className="text-detail font-normal text-ink-3">
+                {symbolInfo.market}
+              </span>
             </span>
             {data?.quote && (
               <>
@@ -262,7 +294,16 @@ export function AssetPage() {
             <OhlcvReadout hover={hover} last={last} timeframe={timeframe} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <KindPicker value={kind} onChange={setKind} />
+            <ChipRadios
+              name="Mercado"
+              options={SYMBOL_OPTIONS}
+              value={symbol}
+              onChange={(next) => {
+                hover.set(null);
+                setSymbol(next);
+              }}
+            />
+            <ChipRadios name="Tipo de gráfico" options={KIND_OPTIONS} value={kind} onChange={setKind} iconOnly />
             {averageCost && (
               <button type="button" aria-pressed={keepCostInView} onClick={() => setKeepCostInView((v) => !v)} className={`${chip} ${keepCostInView ? chipOn : chipOff}`}>
                 <span aria-hidden className="inline-block w-3 border-t-2 border-dashed border-link" />
@@ -290,6 +331,12 @@ export function AssetPage() {
           </div>
         </div>
 
+        {symbol !== PLAN_SYMBOL && (
+          // ADR market-data-provenance §4: o fracionário sempre identificado; a linha da posição é a do BBDC3 (o servidor nunca usa o preço do fracionário).
+          <p data-testid="fractional-note" className="m-0 border-x border-t border-rule bg-sheet px-3 py-2 text-detail text-ink-2">
+            Fracionário — liquidez e último negócio podem diferir do lote padrão. Sua posição e o resultado do dia seguem pelo {PLAN_SYMBOL} (lote padrão).
+          </p>
+        )}
         <div className="overflow-hidden rounded-b-md border border-rule bg-sheet">
           {query.isPending && (
             <p className="m-0 p-4">
@@ -322,7 +369,7 @@ export function AssetPage() {
           {data && bars.length > 0 && (
             <div role="img" aria-label={summary} className="h-[min(64vh,560px)] min-h-80 w-full">
               <Suspense fallback={<Skeleton chars={24} />}>
-                <PriceChart bars={bars} kind={kind} viewKey={timeframe} averageCost={averageCost} keepCostInView={keepCostInView} position={position} hover={hover} />
+                <PriceChart bars={bars} kind={kind} viewKey={`${symbol}:${timeframe}`} averageCost={averageCost} keepCostInView={keepCostInView} position={position} hover={hover} />
               </Suspense>
             </div>
           )}
@@ -386,7 +433,7 @@ export function AssetPage() {
               </ul>
             </details>
 
-            <BarsTable bars={bars} timeframe={timeframe} word={timeframeInfo.word} />
+            <BarsTable bars={bars} symbol={symbol} timeframe={timeframe} word={timeframeInfo.word} />
           </>
         )}
       </Section>

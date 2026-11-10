@@ -15,6 +15,19 @@ const barsMany = {
   })),
 };
 
+/** Fracionário sintético (ticket 35): outra série; a linha da posição é a mesma do BBDC3 (o servidor calcula pelo lote padrão). */
+const barsFractional = {
+  ...barsToday,
+  symbol: "BBDC3F" as const,
+  market: "FRACIONARIO" as const,
+  bars: [
+    { start: "2026-11-10T13:00:00.000Z", open: "13.50", high: "13.56", low: "13.50", close: "13.56", volume: "310" },
+    { start: "2026-11-10T13:05:00.000Z", open: "13.56", high: "13.62", low: "13.55", close: "13.61", volume: "145" },
+  ],
+  quote: { ...barsToday.quote!, last: "13.61", previousClose: "13.44", changePct: "1.26", lastTrade: null },
+  position: barsToday.position,
+};
+
 // Tela do ativo (ticket 17d, ADR-0011): no modelo do Home Broker da XP, para leigo e trader.
 test.describe("Ativo BBDC3 — gráfico de preço", () => {
   test("abre em candle de 1 min como o Home Broker: ativo, preço, variação e OHLCV na mesma barra", async ({ page }) => {
@@ -136,6 +149,73 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(table.getByRole("row")).toHaveCount(5); // cabeçalho + 4 barras
     await expect(table.getByRole("row").nth(1)).toContainText("10:15");
     await expect(table.getByRole("row").nth(1)).toContainText("13,55");
+  });
+
+  test("BBDC3F (ticket 35): o fracionário é outra série, com o mercado escrito e os mesmos indicadores da posição do BBDC3", async ({ page }) => {
+    const symbols: string[] = [];
+    await page.route("**/api/v1/bars**", (route) => {
+      const url = new URL(route.request().url());
+      const symbol = url.searchParams.get("symbol") ?? "BBDC3";
+      symbols.push(symbol);
+      const timeframe = url.searchParams.get("timeframe") ?? "1m";
+      const range = url.searchParams.get("range") ?? "5D";
+      return route.fulfill({ json: { ...(symbol === "BBDC3F" ? barsFractional : barsToday), timeframe, range } });
+    });
+    await page.goto("/ativo");
+
+    const market = page.getByRole("radiogroup", { name: "Mercado" });
+    await expect(market.getByRole("radio", { name: /BBDC3, lote padrão/ })).toBeChecked();
+    await expect(page.getByTestId("market")).toHaveText("lote padrão");
+    const chip = page.getByTestId("position-line");
+    await expect(chip).toContainText("40 C");
+    await expect(chip).toContainText("R$ 5,20");
+
+    await market.getByRole("radio", { name: /BBDC3F, fracionário/ }).click();
+
+    const toolbar = page.getByRole("toolbar", { name: "Gráfico de BBDC3F" });
+    await expect(page.getByTestId("market")).toHaveText("fracionário");
+    // Rótulo do ADR market-data-provenance §4 e de onde vem o resultado do dia.
+    await expect(page.getByTestId("fractional-note")).toHaveText(
+      "Fracionário — liquidez e último negócio podem diferir do lote padrão. Sua posição e o resultado do dia seguem pelo BBDC3 (lote padrão).",
+    );
+    await expect(toolbar).toContainText("13,61");
+    await expect(page.getByRole("img", { name: /Gráfico de candles de BBDC3F \(fracionário\)/ })).toHaveAccessibleName(/2 candles de 1 min.*último R\$\s13,61/);
+    // Mesmos indicadores do BBDC3 (pedido do investidor): 40 C e R$ 5,20, calculados pelo lote padrão (ADR-0006 §4).
+    await expect(chip).toContainText("40 C");
+    await expect(chip).toContainText("R$ 5,20");
+    await expect(page.getByRole("img", { name: /Gráfico de candles/ })).toHaveAccessibleName(/Sua posição: 40 ações; resultado do dia \+R\$\s5,20/);
+    expect(symbols).toContain("BBDC3F");
+
+    await page.getByText("Ver os dados em tabela").click();
+    await expect(page.getByRole("table", { name: /Candles de 1 min de BBDC3F/ }).getByRole("row")).toHaveCount(3);
+
+    await market.getByRole("radio", { name: /BBDC3, lote padrão/ }).click();
+    await expect(page.getByTestId("market")).toHaveText("lote padrão");
+    await expect(page.getByTestId("fractional-note")).toHaveCount(0);
+    await expect(chip).toContainText("R$ 5,20");
+  });
+
+  test("BBDC3F em 320 px: sem overflow e sem violação do axe", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await mockBars(page, barsFractional);
+    await page.goto("/ativo");
+    await page.getByRole("radio", { name: /BBDC3F, fracionário/ }).click();
+    await expect(page.getByTestId("market")).toHaveText("fracionário");
+    await expect(page.locator("canvas").first()).toBeVisible();
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("contorno da tabela com cantos arredondados (--radius-md; rounded-lg sem token deixava os cantos retos)", async ({ page }) => {
+    await page.goto("/ativo");
+    await page.getByText("Ver os dados em tabela").click();
+
+    const frame = page.getByRole("table", { name: /Candles de 1 min de BBDC3/ }).locator("xpath=../..");
+    await expect(frame).toHaveCSS("border-top-left-radius", "10px");
+    await expect(frame).toHaveCSS("border-bottom-right-radius", "10px");
   });
 
   test("tabela estilo Home Broker: montada só quando aberta, 20 por página, rodapé com paginação", async ({ page }) => {
