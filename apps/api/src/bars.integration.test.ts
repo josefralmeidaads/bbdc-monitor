@@ -55,12 +55,14 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
       { start: "2026-11-10T13:05:00.000Z", open: "13.55", high: "13.59", low: "13.55", close: "13.58", volume: "10100" },
     ]);
     expect(body.lastBarAt).toBe("2026-11-10T13:05:00.000Z");
+    // Cabeçalho como o Home Broker: último 13,58 contra o fechamento do pregão anterior 13,42 ⇒ +1,19%.
+    expect(body.quote).toEqual({ last: "13.58", previousClose: "13.42", changePct: "1.19" });
   });
 
   it("sem barras ⇒ lista vazia e lastBarAt nulo (nunca inventa candle)", async () => {
     const body = barsResponseSchema.parse((await getBars(database, "")).json());
 
-    expect(body).toMatchObject({ symbol: "BBDC3", timeframe: "5m", range: "1D", bars: [], lastBarAt: null, source: null });
+    expect(body).toMatchObject({ symbol: "BBDC3", timeframe: "5m", range: "1D", bars: [], lastBarAt: null, source: null, quote: null });
   });
 
   it.each([["?timeframe=2m"], ["?range=10Y"], ["?symbol=PETR4"], ["?timeframe=1m&range=6M"]])("parâmetro inválido %s ⇒ 400 problem+json", async (query) => {

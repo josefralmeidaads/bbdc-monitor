@@ -42,6 +42,9 @@
   --link: #a9c1ff;
   --gain: #86d4a8;
   --loss: #ff9e93;
+  /* Gráfico de preço (ADR-0011): verde/vermelho vivos de candle, como no Home Broker. */
+  --chart-up: #2ebd85;
+  --chart-down: #f6465d;
   --tarja-ambar: #e8a614;
   --on-ambar: #1a1300;
   --tarja-vermelha: #c4302b;
@@ -68,6 +71,8 @@
   --link: #1f47b8;
   --gain: #1b6b43;
   --loss: #a3231b;
+  --chart-up: #0b8f5e;
+  --chart-down: #d6334a;
   --tarja-ambar: #f2b01e;
   --on-ambar: #1a1300;
   --tarja-vermelha: #b71c1c;

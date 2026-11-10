@@ -11,6 +11,7 @@ const idleDatabase = {
   latestEligibleQuote: () => Promise.resolve(null),
   latestBarStart: () => Promise.resolve(null),
   listBars: () => Promise.resolve({ source: null, bars: [] }),
+  lastCloseBefore: () => Promise.resolve(null),
 };
 
 describe("convenções HTTP da API (spec 050 / spec 080)", () => {

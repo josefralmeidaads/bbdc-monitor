@@ -61,6 +61,8 @@
   --color-link: var(--link);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
+  --color-chart-up: var(--chart-up);
+  --color-chart-down: var(--chart-down);
   --color-tarja-ambar: var(--tarja-ambar);
   --color-on-ambar: var(--on-ambar);
   --color-tarja-vermelha: var(--tarja-vermelha);

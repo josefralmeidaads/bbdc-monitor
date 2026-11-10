@@ -68,6 +68,17 @@ export async function latestBarStart(dataSource: DataSource, symbol: string, mar
   return row?.barStart ?? null;
 }
 
+/** Fechamento da última barra antes de `before` (pregão anterior), ou `null`. */
+export async function lastCloseBefore(dataSource: DataSource, symbol: string, market: MarketSegment, before: Date): Promise<string | null> {
+  const row = await dataSource
+    .getRepository<QuoteBarRow>(QuoteBarSchema)
+    .createQueryBuilder("bar")
+    .where("bar.symbol = :symbol AND bar.market = :market AND bar.barStart < :before", { symbol, market, before })
+    .orderBy("bar.barStart", "DESC")
+    .getOne();
+  return row ? toFixed2(row.close) : null;
+}
+
 /** Barras M1 com `from <= início < to`, em ordem; preços normalizados para 2 casas (NUMERIC volta com 4). */
 export async function listBars(dataSource: DataSource, symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars> {
   const rows = await dataSource

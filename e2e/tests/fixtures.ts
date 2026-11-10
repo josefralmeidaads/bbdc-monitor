@@ -145,10 +145,11 @@ export const barsToday: BarsResponse = barsResponseSchema.parse({
     { start: "2026-11-10T13:15:00.000Z", open: "13.58", high: "13.58", low: "13.52", close: "13.55", volume: "38000" },
   ],
   lastBarAt: "2026-11-10T13:19:00.000Z",
+  quote: { last: "13.55", previousClose: "13.42", changePct: "0.97" },
   servedAt: "2026-11-10T13:20:00.000Z",
 });
 
-export const barsEmpty: BarsResponse = barsResponseSchema.parse({ ...barsToday, source: null, bars: [], lastBarAt: null });
+export const barsEmpty: BarsResponse = barsResponseSchema.parse({ ...barsToday, source: null, bars: [], lastBarAt: null, quote: null });
 
 export async function mockBars(page: Page, body: BarsResponse): Promise<void> {
   await page.route("**/api/v1/bars**", (route) => {

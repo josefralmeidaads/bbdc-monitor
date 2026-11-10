@@ -52,6 +52,15 @@ export const barsResponseSchema = z.object({
   /** `null` quando não há barras. Nunca “ao vivo” (ADR-0006). */
   source: quoteSourceSchema.nullable(),
   bars: z.array(barDtoSchema),
+  /** Cabeçalho como o Home Broker: último preço e variação contra o fechamento do pregão anterior (M1 gravado). */
+  quote: z
+    .object({
+      last: price,
+      previousClose: price.nullable(),
+      /** Percentual com 2 casas ("1.19" = +1,19%); `null` sem pregão anterior gravado. */
+      changePct: z.string().regex(/^-?\d+\.\d{2}$/).nullable(),
+    })
+    .nullable(),
   /** Início da barra mais recente gravada (qualquer período); `null` = nenhuma. */
   lastBarAt: z.iso.datetime().nullable(),
   servedAt: z.iso.datetime(),

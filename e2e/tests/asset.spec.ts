@@ -1,53 +1,63 @@
 import AxeBuilder from "@axe-core/playwright";
 import { barsEmpty, expect, mockBars, test } from "./fixtures.js";
 
-// Tela do ativo (ticket 17d, ADR-0011): candle padrão como o Home Broker da XP, para leigo e trader.
+// Tela do ativo (ticket 17d, ADR-0011): no modelo do Home Broker da XP, para leigo e trader.
 test.describe("Ativo BBDC3 — gráfico de preço", () => {
-  test("abre em candle de 5 min do último pregão, com OHLCV da última barra, fonte e custo médio", async ({ page }) => {
+  test("abre em candle de 1 min como o Home Broker: ativo, preço, variação e OHLCV na mesma barra", async ({ page }) => {
     await page.goto("/ativo");
 
     await expect(page.getByRole("heading", { level: 1, name: "Ativo BBDC3" })).toBeVisible();
+    const toolbar = page.getByRole("toolbar", { name: "Gráfico de BBDC3" });
+    await expect(toolbar).toContainText("BBDC3");
+    await expect(toolbar).toContainText("13,55");
+    await expect(toolbar).toContainText("+0,97%");
     await expect(page.getByRole("radio", { name: "Candle" })).toBeChecked();
-    await expect(page.getByLabel("Tempo do candle")).toHaveValue("5m");
-    await expect(page.getByLabel("Período")).toHaveValue("1D");
+    await expect(page.getByLabel("Tempo do candle")).toHaveValue("1m");
 
     const ohlc = page.getByTestId("ohlcv");
-    await expect(ohlc).toContainText("Abr 13,58");
-    await expect(ohlc).toContainText("Máx 13,58");
-    await expect(ohlc).toContainText("Mín 13,52");
-    await expect(ohlc).toContainText("Fch 13,55");
-    await expect(ohlc).toContainText("Vol 38 mil");
+    for (const text of ["Abr 13,58", "Máx 13,58", "Mín 13,52", "Fch 13,55", "Vol 38 mil"]) await expect(ohlc).toContainText(text);
 
     const chart = page.getByRole("img", { name: /Gráfico de candles de BBDC3/ });
-    await expect(chart).toBeVisible();
-    await expect(chart).toHaveAccessibleName(/4 candles de 5 min.*último R\$\s13,55/);
+    await expect(chart).toHaveAccessibleName(/4 candles de 1 min.*último R\$\s13,55/);
     await expect(page.locator("canvas").first()).toBeVisible();
-
     await expect(page.getByText("MT5 · corretora", { exact: true })).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo|12,65/i);
+  });
+
+  test("custo médio: botão traz a linha para a tela; a legenda explica em linguagem simples", async ({ page }) => {
+    await page.goto("/ativo");
+
+    const cost = page.getByRole("button", { name: /Custo médio R\$\s12,71/ });
+    await expect(cost).toHaveAttribute("aria-pressed", "false");
+    await cost.click();
+    await expect(cost).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByText("Como ler este gráfico").click();
     const legend = page.getByRole("list", { name: "Como ler o gráfico" });
     await expect(legend).toContainText("fechou acima da abertura");
     await expect(legend).toContainText("fechou abaixo da abertura");
-    await expect(legend).toContainText(/Seu custo médio R\$\s12,71/);
-    await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo|12,65/i);
+    await expect(legend).toContainText(/seu custo médio/i);
   });
 
   test("troca de tipo (linha, área, barras) mantém os mesmos dados", async ({ page }) => {
     await page.goto("/ativo");
 
     for (const [name, word] of [["Linha", "linha"], ["Área", "área"], ["Barras", "barras OHLC"], ["Candle", "candles"]] as const) {
-      await page.locator("label").filter({ hasText: new RegExp(`^${name}$`) }).click(); // o rádio é sr-only; clica-se no rótulo
+      await page.getByRole("radio", { name }).click();
       await expect(page.getByRole("radio", { name })).toBeChecked();
       await expect(page.getByRole("img", { name: new RegExp(`Gráfico de ${word} de BBDC3`) })).toBeVisible();
     }
   });
 
-  test("tempo de 1 min só oferece períodos até 5 dias", async ({ page }) => {
+  test("trocar o tempo pede as barras certas à API", async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (r) => r.url().includes("/api/v1/bars") && requests.push(new URL(r.url()).search));
     await page.goto("/ativo");
 
-    await page.getByLabel("Tempo do candle").selectOption("1m");
+    await page.getByLabel("Tempo do candle").selectOption("1D");
 
-    const options = await page.getByLabel("Período").locator("option").allTextContents();
-    expect(options).toEqual(["Último pregão", "5 dias"]);
+    await expect.poll(() => requests.at(-1)).toContain("timeframe=1D");
+    expect(requests[0]).toContain("timeframe=1m&range=5D");
   });
 
   test("tabela alternativa com as mesmas barras, para leitor de tela e teclado", async ({ page }) => {
@@ -55,7 +65,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
 
     await page.getByText("Ver os dados em tabela").click();
 
-    const table = page.getByRole("table", { name: /Candles de 5 min de BBDC3/ });
+    const table = page.getByRole("table", { name: /Candles de 1 min de BBDC3/ });
     await expect(table.getByRole("row")).toHaveCount(5); // cabeçalho + 4 barras
     await expect(table.getByRole("row").nth(1)).toContainText("10:15");
     await expect(table.getByRole("row").nth(1)).toContainText("13,55");

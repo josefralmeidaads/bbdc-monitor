@@ -9,6 +9,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  TickMarkType,
   type IChartApi,
   type ISeriesApi,
   type MouseEventParams,
@@ -45,8 +46,8 @@ interface Palette {
   ink2: string;
   ink3: string;
   rule: string;
-  gain: string;
-  loss: string;
+  up: string;
+  down: string;
   link: string;
 }
 
@@ -54,7 +55,7 @@ interface Palette {
 function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
-  return { sheet: v("--sheet"), ink2: v("--ink-2"), ink3: v("--ink-3"), rule: v("--rule"), gain: v("--gain"), loss: v("--loss"), link: v("--link") };
+  return { sheet: v("--sheet"), ink2: v("--ink-2"), ink3: v("--ink-3"), rule: v("--rule"), up: v("--chart-up"), down: v("--chart-down"), link: v("--link") };
 }
 
 function usePalette(): Palette {
@@ -76,17 +77,10 @@ function usePalette(): Palette {
 function addPriceSeries(chart: IChartApi, kind: ChartKind, p: Palette): ISeriesApi<SeriesType> {
   switch (kind) {
     case "candle":
-      // Alta = corpo cheio; baixa = corpo vazado (não depende só da cor — daltonismo).
-      return chart.addSeries(CandlestickSeries, {
-        upColor: p.gain,
-        borderUpColor: p.gain,
-        wickUpColor: p.gain,
-        downColor: p.sheet,
-        borderDownColor: p.loss,
-        wickDownColor: p.loss,
-      });
+      // Como o Home Broker: corpos cheios verde/vermelho. A cor não está sozinha: OHLCV, legenda e tabela dizem o mesmo.
+      return chart.addSeries(CandlestickSeries, { upColor: p.up, downColor: p.down, borderVisible: false, wickUpColor: p.up, wickDownColor: p.down });
     case "bar":
-      return chart.addSeries(BarSeries, { upColor: p.gain, downColor: p.loss, thinBars: false });
+      return chart.addSeries(BarSeries, { upColor: p.up, downColor: p.down, thinBars: false });
     case "line":
       return chart.addSeries(LineSeries, { color: p.link, lineWidth: 2 });
     case "area":
@@ -111,10 +105,29 @@ export default function PriceChart({ bars, kind, averageCost, keepCostInView, on
         fontFamily: getComputedStyle(document.body).fontFamily,
         attributionLogo: false, // atribuição da licença em texto, fora do gráfico (ver AssetPage)
       },
-      grid: { vertLines: { visible: false }, horzLines: { color: palette.rule } },
-      rightPriceScale: { borderColor: palette.rule },
-      timeScale: { borderColor: palette.rule, timeVisible: true, secondsVisible: false, rightOffset: 4 },
-      crosshair: { mode: CrosshairMode.Normal },
+      grid: { vertLines: { visible: false }, horzLines: { color: `${palette.rule}99` } },
+      rightPriceScale: { borderVisible: false },
+      timeScale: {
+        borderVisible: false,
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 6,
+        minBarSpacing: 2,
+        // Separador de dia como no Home Broker ("10/11"); o horário já vem deslocado para São Paulo.
+        tickMarkFormatter: (time: number, type: TickMarkType) => {
+          const d = new Date(time * 1000);
+          const two = (n: number) => String(n).padStart(2, "0");
+          if (type === TickMarkType.DayOfMonth) return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
+          if (type === TickMarkType.Month) return `${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+          if (type === TickMarkType.Year) return String(d.getUTCFullYear());
+          return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+        },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: palette.ink3, style: LineStyle.Solid, width: 1, labelBackgroundColor: palette.ink3 },
+        horzLine: { color: palette.ink3, style: LineStyle.Dashed, labelBackgroundColor: palette.ink3 },
+      },
       localization: { locale: "pt-BR", priceFormatter: (value: number) => priceText.format(value) },
     });
 
@@ -128,7 +141,8 @@ export default function PriceChart({ bars, kind, averageCost, keepCostInView, on
         return { ...range, priceRange: { minValue: Math.min(range.priceRange.minValue, cost), maxValue: Math.max(range.priceRange.maxValue, cost) } };
       },
     });
-    series.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.26 } });
+    series.applyOptions({ priceLineStyle: LineStyle.Dashed, priceLineWidth: 1 });
+    series.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.16 } });
     const ohlc = kind === "candle" || kind === "bar";
     series.setData(
       bars.map((b) =>
@@ -139,13 +153,14 @@ export default function PriceChart({ bars, kind, averageCost, keepCostInView, on
     );
 
     const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false });
-    volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    // Volume discreto na faixa de baixo, sem disputar com o preço.
+    volume.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
     volume.setData(
-      bars.map((b) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${toPlot(b.close) >= toPlot(b.open) ? palette.gain : palette.loss}66` })),
+      bars.map((b) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${toPlot(b.close) >= toPlot(b.open) ? palette.up : palette.down}40` })),
     );
 
     if (cost !== null) {
-      series.createPriceLine({ price: cost, color: palette.link, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "Seu custo" });
+      series.createPriceLine({ price: cost, color: palette.link, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: "Custo médio" });
     }
 
     const byTime = new Map(bars.map((b) => [toChartTime(b.start), b]));
@@ -153,7 +168,10 @@ export default function PriceChart({ bars, kind, averageCost, keepCostInView, on
       hover.current(param.time === undefined ? null : (byTime.get(param.time as UTCTimestamp) ?? null));
     };
     chart.subscribeCrosshairMove(onMove);
-    chart.timeScale().fitContent();
+    // Como o Home Broker: abre nos ~180 candles mais recentes; arrastar para a esquerda mostra o resto.
+    const visible = 180;
+    if (bars.length > visible) chart.timeScale().setVisibleLogicalRange({ from: bars.length - visible, to: bars.length + 6 });
+    else chart.timeScale().fitContent();
     return () => {
       chart.unsubscribeCrosshairMove(onMove);
       chart.remove();

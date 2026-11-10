@@ -5,7 +5,7 @@ import { describeDatabaseError } from "./errors.js";
 import { lastHeartbeatAt, lastJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
 import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
-import { latestBarStart, listBars, saveBars, type SaveBarsInput, type StoredBars } from "./bars.js";
+import { lastCloseBefore, latestBarStart, listBars, saveBars, type SaveBarsInput, type StoredBars } from "./bars.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
 
@@ -21,6 +21,7 @@ export interface Database {
   saveBars(input: SaveBarsInput): Promise<number>;
   latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
   listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars>;
+  lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null>;
   /** Estado da leitura do MT5 (ADR-0010). */
   recordRealtimeCollection(run: JobRunRecord): Promise<void>;
   lastRealtimeCollection(): Promise<JobRunRecord | null>;
@@ -72,6 +73,10 @@ class TypeOrmDatabase implements Database {
 
   async latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null> {
     return latestBarStart(await this.connected(), symbol, market);
+  }
+
+  async lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null> {
+    return lastCloseBefore(await this.connected(), symbol, market, before);
   }
 
   async listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars> {
