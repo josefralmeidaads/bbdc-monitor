@@ -1,4 +1,4 @@
-import { apiAddressEnvSchema, loadRootEnvFile, parseEnv } from "@bbdc/config";
+import { PERMISSIONS_POLICY, apiAddressEnvSchema, loadRootEnvFile, parseEnv } from "@bbdc/config";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -33,8 +33,14 @@ const pageHeaders = (mode: "dev" | "build") => ({
   "content-security-policy": contentSecurityPolicy(mode),
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "permissions-policy": PERMISSIONS_POLICY,
 });
+
+// `/api` vai para a API local, tanto no dev quanto no preview do celular (sem mudar o Host: CSRF/cookie ficam na mesma origem).
+const apiProxy = { "/api": { target: `http://${api.API_HOST}:${api.API_PORT}`, changeOrigin: false } };
+
+// Celular via `tailscale serve` (pnpm celular): o Host chega como <máquina>.<tailnet>.ts.net. Continua escutando só em 127.0.0.1.
+const allowedHosts = [".ts.net"];
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -42,10 +48,10 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    // Celular via `tailscale serve` (pnpm celular): o Host chega como <máquina>.<tailnet>.ts.net. Continua escutando só em 127.0.0.1.
-    allowedHosts: [".ts.net"],
-    proxy: { "/api": { target: `http://${api.API_HOST}:${api.API_PORT}`, changeOrigin: false } },
+    allowedHosts,
+    proxy: apiProxy,
     headers: pageHeaders("dev"),
   },
-  preview: { headers: pageHeaders("build"), proxy: { "/api": { target: `http://${api.API_HOST}:${api.API_PORT}`, changeOrigin: false } } },
+  // Build servido ao celular por `pnpm celular` (porta 4180 fixada no script); CSP estrita.
+  preview: { allowedHosts, proxy: apiProxy, headers: pageHeaders("build") },
 });

@@ -17,6 +17,9 @@
 | P&L realizado | `realizedPnl` | Resultado de vendas, separado do bruto. |
 | Resultado do dia | `dayResult` | Variação desde o fechamento anterior (DR-07). |
 | Rótulos da tela no padrão XP | — | Decisão de 10/11/2026: a Início usa os nomes do cartão da XP para conferir item a item. **Preço médio** (tela) = Custo médio `averageCost` R$ 12,71, **nunca** o preço médio da corretora (R$ 12,65); **Preço atual** = preço elegível; **Posição** (tela) = `marketValue`; **Resultado total** (tela) = P&L bruto não realizado `grossPnl`, distinto do Resultado do dia; **Valor aplicado** (tela) = Custo total efetivo `actualTotalCost`. |
+| Credencial | `AppCredential` (`app_credential`) | A senha única do investidor para entrar no app, guardada só como hash Argon2id; definida/trocada por `pnpm auth:senha`. Não tem relação com a senha da XP ou do MT5, que nunca entram no app. |
+| Sessão | `AuthSession` (`auth_sessions`) | Acesso de um aparelho depois do login: cookie `__Host-bbdc_session` opaco (banco guarda só o SHA-256), 30 dias renovando com o uso, com token CSRF próprio. “Sair deste aparelho” encerra só ela (ADR-0012). |
+| Espera progressiva | `lockoutAfter` | Depois de 5 senhas erradas, o login fica fechado por 1 min, dobrando a cada nova série até 15 min; `pnpm auth:senha` zera. Mensagem sempre genérica. |
 | Cotação | `Quote` | Preço normalizado com proveniência e frescor. |
 | Snapshot de cotação | `QuoteSnapshot` | Cotação persistida, imutável. |
 | Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). No contrato de `GET /portfolio` aparece como `mark.price` (e `markPrice` no domínio). |

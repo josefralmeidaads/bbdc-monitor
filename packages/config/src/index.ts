@@ -60,6 +60,9 @@ export const workerEnvSchema = databaseEnvSchema.extend({
   MT5_SERVER_UTC_OFFSET_HOURS: z.coerce.number().int().min(-12).max(14).default(-3),
 });
 
+/** Permissions-Policy mínima, igual na API e na página (spec 080; o helmet não cobre este cabeçalho). */
+export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
+
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
 export type TestDatabaseEnv = z.infer<typeof testDatabaseEnvSchema>;
 export type ApiAddressEnv = z.infer<typeof apiAddressEnvSchema>;

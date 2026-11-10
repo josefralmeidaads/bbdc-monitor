@@ -1,3 +1,4 @@
+import { PERMISSIONS_POLICY } from "@bbdc/config";
 import { barsQuerySchema, type Problem } from "@bbdc/contracts";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
@@ -25,9 +26,6 @@ export interface AppOptions {
   /** Só dev/teste (`ALLOW_FAKE_QUOTES=true`): a fonte FAKE pode marcar a posição. */
   allowFakeQuotes?: boolean;
 }
-
-/** O helmet não cobre a Permissions-Policy; o resto dos cabeçalhos de segurança vem dele (spec 080). */
-const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
 
 function sendProblem(
   request: FastifyRequest,

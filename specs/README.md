@@ -42,7 +42,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-11 | 23 | E2E consentimento | — |
 | RF-12 | 05 ✅ (tema), 29 | E2E configurações | [05-atlas-finance](evidence/05-atlas-finance/README.md) |
 | RF-13 | 12 | integração cash_ledger | — |
-| RF-14 / critério final 9 | 19, 32 | integração 401/403 | — |
+| RF-14 / critério final 9 | 19 ✅, 32 | integração 401/403/429 + E2E de login e CSP ([ADR-0012](adr/0012-login-and-session.md)) | — |
 | RF-15 | 25 | E2E experimento | — |
 | RF-16 | 20 | E2E offline | — |
 | Critério final 1 | 04 ✅ | onboarding + `pnpm dev` ponta a ponta | [04-skeleton](evidence/04-skeleton/README.md) |

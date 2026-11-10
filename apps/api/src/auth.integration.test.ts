@@ -5,7 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { SESSION_COOKIE as COOKIE } from "./auth/plugin.js";
-import { TEST_PASSWORD as PASSWORD, testDatabaseUrl } from "./test-support.js";
+import { TEST_PASSWORD as PASSWORD, sessionCookieOf as cookieOf, testDatabaseUrl } from "./test-support.js";
 
 describe("login single-user, sessão e CSRF (ticket 19, spec 080)", () => {
   let database: Database;
@@ -25,10 +25,6 @@ describe("login single-user, sessão e CSRF (ticket 19, spec 080)", () => {
   });
 
   const login = (password: string) => app.inject({ method: "POST", url: "/api/v1/auth/login", payload: { password } });
-  const cookieOf = (response: Awaited<ReturnType<typeof login>>) => {
-    const raw = ([] as string[]).concat(response.headers["set-cookie"] ?? []).find((c) => c.startsWith(`${COOKIE}=`));
-    return raw ? raw.split(";")[0]! : "";
-  };
 
   it("sem sessão, carteira e barras respondem 401 em problem+json; /health continua aberto", async () => {
     for (const url of ["/api/v1/portfolio", "/api/v1/bars", "/api/v1/auth/session"]) {
