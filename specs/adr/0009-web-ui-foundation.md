@@ -26,7 +26,7 @@
 
 **Adendo 10/11/2026 (ticket 37, shadcn/ui + Radix):** componentes do `packages/ui` seguem o padrão **shadcn/ui** (cva + `cn()` + primitivos do pacote único **`radix-ui@1.8.1`**), com as cores Atlas/JFA. Regras:
 - `tokens.css` continua a única fonte de cor; os nomes do shadcn (`background`, `card`, `muted`, `border`, `ring`…) são **apelidos** em `styles.css` para os mesmos tokens, nunca valor novo. `cn()` conhece a escala própria (o `tailwind-merge` padrão apagaria `text-note` ao lado de `text-ink-2`): token novo de cor, texto ou raio entra também em `cn.ts`.
-- **CSP estrita (ADR-0012):** primitivo do Radix que injeta `<style>` (trava de rolagem do `react-remove-scroll`: `DropdownMenu` modal, `Dialog`, `Select`) é bloqueado no celular. Hoje: `DropdownMenu` sempre `modal={false}`; `Popover` é não-modal por padrão. `Dialog`/`Select` exigem decidir nonce antes do primeiro uso.
+- **CSP estrita (ADR-0012):** primitivo do Radix que injeta `<style>` (trava de rolagem do `react-remove-scroll`: `DropdownMenu` modal, `Dialog`, `Select`) é bloqueado no celular. Hoje: `DropdownMenu` sempre `modal={false}`; `Popover` é não-modal por padrão. **Sessão 9 (10/11, provado no build):** `Dialog`/`Select` do Radix não serão usados; o design system terá `Dialog` sobre `<dialog>` nativo (`showModal`, trava de rolagem por classe) e `NativeSelect`. Nonce por requisição no preview fica só como alternativa, se um dia for indispensável.
 - Portais do Radix abrem dentro do `<main>` do `AppShell` (`portalContainer()`), para o conteúdo flutuante ficar num landmark (axe `region`) e herdar o tema.
 - Telas montam só componentes do design system; Tailwind no app é layout (grid, espaçamento), não estilo de componente.
 

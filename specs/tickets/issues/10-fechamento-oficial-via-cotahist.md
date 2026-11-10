@@ -15,3 +15,4 @@
 **Testes:** parser com fixture de linhas reais públicas; integração idempotente.
 
 ## Comments
+- 10/11/2026 (sessão 9): **decisão do investidor** — até este ticket existir, o último candle do pregão no MT5 vale como fechamento do provedor (DR-10); o COTAHIST passa a conferir/corrigir e a diferença fica registrada (ticket 39).

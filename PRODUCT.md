@@ -28,10 +28,10 @@ Acompanhamento no pregão (B3 negocia 10h–17h55, call até 18h, grade de 03/11
 
 ## Capabilities and Constraints
 
-- Telas: Início, Ativo BBDC3, Plano e alertas, Notícias, Histórico, Configurações (no celular, Histórico e Configurações ficam em “Mais”); painel “Transparência da cotação” planejado (ticket 07).
+- Telas: Início, **Posição** (carteira compacta no formato do app da corretora: Conselheiro → Total em Bolsa → Meus ativos), Ativo BBDC3, Plano e alertas, Notícias, Histórico, Configurações (no celular a barra é Início · Posição · Ativo · Plano · Mais; Notícias, Histórico e Configurações ficam em “Mais”); painel “Transparência da cotação” planejado (ticket 07).
 - Nunca: credenciais XP no app, ordens automáticas ou qualquer controle de compra/venda, scraping, promessa de tempo real, som customizado em background.
 - Push só para eventos materiais, com horário silencioso 21h–8h; conteúdo genérico na tela bloqueada.
-- Ainda sem login (ticket 19, o próximo): o acesso pelo celular via Tailscale fica restrito ao tailnet e deve ser desligado quando não estiver em uso.
+- Login single-user com senha (ticket 19, ADR-0012); o celular acessa pelo Tailscale (só o tailnet do investidor, HTTPS :8443), servido pelo build com CSP estrita.
 
 ## Brand Commitments
 

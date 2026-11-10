@@ -34,7 +34,7 @@
 
 **DR-09 — Default.** Sem gatilho ativo ⇒ `MANTER`, com texto “Nenhuma condição do plano exige ação. Próxima revisão: <data>”.
 
-**DR-10 — Gates de dados.** `AVALIAR_COMPRA`/`AVALIAR_VENDA` só com base **fechamento** (`ULTIMO_FECHAMENTO`, fonte oficial ou provedor) do pregão mais recente. Com dado intradiário `ATRASADO`, somente eventos **preliminares** in-app (sem push por padrão). `DESATUALIZADO`/`INDISPONIVEL` ⇒ `DADOS_INSUFICIENTES`.
+**DR-10 — Gates de dados.** `AVALIAR_COMPRA`/`AVALIAR_VENDA` só com base **fechamento** (`ULTIMO_FECHAMENTO`, fonte oficial ou provedor) do pregão mais recente. Com dado intradiário `ATRASADO`, somente eventos **preliminares** in-app (sem push por padrão). `DESATUALIZADO`/`INDISPONIVEL` ⇒ `DADOS_INSUFICIENTES`. **Fonte do fechamento (decisão do investidor, 10/11/2026):** o último candle do pregão no MT5 da corretora vale como fechamento do provedor; o COTAHIST oficial (ticket 10) confere/corrige depois, com a diferença registrada.
 
 **DR-11 — Confirmação de recuperação (aprovada pelo investidor em 09/11/2026).** Dois fechamentos oficiais consecutivos ≥ R$ 13,40 **e**, se houver volume, volume do pregão ≥ média de 20 pregões. Sem volume ⇒ confiança “baixa: volume não verificado”.
 

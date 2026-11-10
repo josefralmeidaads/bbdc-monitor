@@ -15,3 +15,4 @@
 
 ## Comments
 - 09/11/2026 (ticket 09): mínimo entregue — `B3_CALENDAR` em `packages/domain/src/b3-calendar.ts` (feriados 2026 com texto literal da página oficial lida em 09/11/2026; Cinzas 18/02 às 13h) e `marketClock` (5 status, data de São Paulo) com 31 testes. **2027 não publicado pela B3** ⇒ datas de 2027 ficam “não configuradas” e o worker para e avisa (decisão do investidor). **Falta aqui:** status na UI, grade anterior (horário de verão dos EUA) e 2027 quando publicado.
+- 10/11/2026 (sessão 9): **decisão do investidor** — polling da carteira (e das barras) 2 s no pregão e **60 s fora dele**, usando o status do mercado deste ticket (`usePortfolio` em `apps/web/src/pages/portfolio.tsx`).
