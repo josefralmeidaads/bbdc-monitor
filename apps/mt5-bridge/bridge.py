@@ -39,7 +39,33 @@ def tick_payload(mt5: Any, symbol: str) -> Payload:
     # Sem negocio no dia, `last` vem 0: nunca usamos bid/ask como se fossem preco negociado.
     if tick is None or not tick.last or tick.last <= 0:
         return 404, {"error": "NO_TRADES"}
-    return 200, {"symbol": symbol, "last": tick.last, "bid": tick.bid, "ask": tick.ask, "timeMsc": tick.time_msc}
+    # `tick.time_msc` muda tambem quando so bid/ask mudam (visto em 09/11/2026: 18:25:10 com ultimo negocio
+    # as 18:06:14). Preco e horario vem do ultimo tick de NEGOCIO; o tick serve so de relogio do servidor.
+    trade = last_trade(mt5, symbol, int(tick.time_msc) // 1000)
+    if trade is TICKS_UNAVAILABLE:
+        return 503, {"error": "TICKS_UNAVAILABLE"}
+    if trade is None:
+        return 404, {"error": "NO_TRADES"}
+    last, time_msc = trade
+    return 200, {"symbol": symbol, "last": last, "bid": float(tick.bid), "ask": float(tick.ask), "timeMsc": time_msc}
+
+
+# Janelas crescentes: BBDC3 negocia a cada segundo (a 1a janela basta e le poucos ticks); BBDC3F pode
+# ficar horas sem negocio. Nada em 24 h => negocio de outro pregao, que nao vale como cotacao de hoje.
+TRADE_LOOKBACK_SECONDS = (60, 15 * 60, 3 * 3600, 24 * 3600)
+TICKS_UNAVAILABLE = object()
+
+
+def last_trade(mt5: Any, symbol: str, server_now: int) -> tuple[float, int] | None | object:
+    """Ultimo negocio (preco, time_msc cru do servidor) ate `server_now` (segundos, relogio do servidor)."""
+    for lookback in TRADE_LOOKBACK_SECONDS:
+        rows = mt5.copy_ticks_range(symbol, server_now - lookback, server_now + 1, mt5.COPY_TICKS_TRADE)
+        if rows is None:
+            return TICKS_UNAVAILABLE
+        for row in reversed(list(rows)):
+            if float(row["last"]) > 0:
+                return float(row["last"]), int(row["time_msc"])
+    return None
 
 
 class TerminalLink:
