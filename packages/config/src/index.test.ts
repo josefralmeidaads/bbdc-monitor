@@ -24,26 +24,18 @@ describe("parseEnv", () => {
     }
   });
 
-  it("BRAPI_TOKEN é opcional no worker; vazio conta como ausente (coleta desligada, ticket 09)", () => {
-    const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
+  it("brapi removida (10/11/2026): BRAPI_TOKEN não existe mais no schema do worker", () => {
+    const env = parseEnv(workerEnvSchema, { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", BRAPI_TOKEN: "abcdefghij123" });
 
-    expect(parseEnv(workerEnvSchema, base).BRAPI_TOKEN).toBeUndefined();
-    expect(parseEnv(workerEnvSchema, { ...base, BRAPI_TOKEN: "" }).BRAPI_TOKEN).toBeUndefined();
-    expect(parseEnv(workerEnvSchema, { ...base, BRAPI_TOKEN: "abcdefghij123" }).BRAPI_TOKEN).toBe("abcdefghij123");
+    expect(env).not.toHaveProperty("BRAPI_TOKEN");
   });
 
-  it("BRAPI_TOKEN malformado é recusado sem ecoar o valor", () => {
-    expect(() => parseEnv(workerEnvSchema, { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", BRAPI_TOKEN: "com espaço secreto" })).toThrow(
-      /^(?![\s\S]*secreto)[\s\S]*BRAPI_TOKEN/,
-    );
-  });
-
-  it("MT5 desligado por padrão; ponte só em 127.0.0.1; servidor da corretora em UTC−3 (ADR-0010)", () => {
+  it("MT5 ligado por padrão (fonte padrão desde 10/11/2026); ponte só em 127.0.0.1; servidor da corretora em UTC−3 (ADR-0010)", () => {
     const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
 
-    expect(parseEnv(workerEnvSchema, base)).toMatchObject({ MT5_ENABLED: false, MT5_BRIDGE_URL: "http://127.0.0.1:3340", MT5_SERVER_UTC_OFFSET_HOURS: -3 });
-    expect(parseEnv(workerEnvSchema, { ...base, MT5_ENABLED: "true", MT5_SERVER_UTC_OFFSET_HOURS: "0" })).toMatchObject({
-      MT5_ENABLED: true,
+    expect(parseEnv(workerEnvSchema, base)).toMatchObject({ MT5_ENABLED: true, MT5_BRIDGE_URL: "http://127.0.0.1:3340", MT5_SERVER_UTC_OFFSET_HOURS: -3 });
+    expect(parseEnv(workerEnvSchema, { ...base, MT5_ENABLED: "false", MT5_SERVER_UTC_OFFSET_HOURS: "0" })).toMatchObject({
+      MT5_ENABLED: false,
       MT5_SERVER_UTC_OFFSET_HOURS: 0,
     });
     expect(() => parseEnv(workerEnvSchema, { ...base, MT5_BRIDGE_URL: "http://192.168.0.10:3340" })).toThrow(/MT5_BRIDGE_URL/);

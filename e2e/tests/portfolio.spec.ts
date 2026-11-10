@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, healthWithoutToken, mockHealth, mockPortfolio, portfolioWithBrapiQuote, portfolioWithManualQuote, portfolioWithMt5Quote, portfolioWithoutQuote, setStoredTheme, test } from "./fixtures.js";
+import { expect, healthMt5Down, mockHealth, mockPortfolio, portfolioWithManualQuote, portfolioWithMt5Quote, portfolioWithoutQuote, setStoredTheme, test } from "./fixtures.js";
 
 // Dinheiro aparece como "R$ 531,20" (espaço inquebrável); \s cobre os dois espaços.
 const brl = (text: string) => new RegExp(text.replace("R$ ", "R\\$\\s").replace(/[+−]/, (s) => `\\${s}`));
@@ -35,17 +35,6 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
   });
 
-  test("cotação da brapi ⇒ selo “brapi · ~30 min”, horário informado pela fonte e qualidade “atrasado”, nunca “ao vivo”", async ({ page }) => {
-    await mockPortfolio(page, portfolioWithBrapiQuote);
-    await page.goto("/");
-
-    const position = section(page, "Quanto vale a posição?");
-    await expect(position.getByText("brapi · ~30 min", { exact: true })).toBeVisible();
-    await expect(position).toContainText("horário informado pela brapi: 09/11/2026 17:04 · há 2 min · atrasado");
-    await expect(position).not.toContainText("Cotação desatualizada");
-    await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
-  });
-
   test("cotação do MT5 da corretora ⇒ selo “MT5 · corretora”, horário do tick em segundos, sem “ao vivo” antes da verificação", async ({ page }) => {
     await mockPortfolio(page, portfolioWithMt5Quote);
     await page.goto("/");
@@ -66,13 +55,13 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await expect(position).toContainText("Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.");
   });
 
-  test("coleta parada sem token ⇒ o status do sistema mostra o motivo", async ({ page }) => {
-    await mockHealth(page, healthWithoutToken);
+  test("MT5 fora do ar ⇒ o status do sistema mostra o motivo; nenhuma linha de brapi", async ({ page }) => {
+    await mockHealth(page, healthMt5Down);
     await page.goto("/");
 
     const status = section(page, "O sistema está funcionando?");
-    await expect(status).toContainText("Coleta de cotações");
-    await expect(status).toContainText("BRAPI_TOKEN ausente no .env: coleta de cotações desligada.");
+    await expect(status).not.toContainText("Coleta de cotações");
+    await expect(status).not.toContainText(/brapi/i);
     await expect(status).toContainText("MetaTrader 5");
     await expect(status).toContainText("MT5 sem resposta (terminal fechado, deslogado ou ponte desligada)");
   });

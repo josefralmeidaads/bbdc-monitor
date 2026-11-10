@@ -30,13 +30,13 @@ const SOURCE_TEXT: Record<QuoteSourceDto["name"], string> = {
   MT5: "MT5 · corretora",
 };
 
-/** Selo da fonte com o atraso **declarado** (nunca medido, nunca “ao vivo”): “brapi · ~30 min”. */
+/** Selo da fonte com o atraso **declarado** (nunca medido, nunca “ao vivo”). BRAPI fica só para snapshots antigos do banco, que nunca marcam a posição. */
 function sourceSeal(source: QuoteSourceDto): string {
   const name = SOURCE_TEXT[source.name];
   return source.declaredDelaySeconds ? `${name} · ~${Math.round(source.declaredDelaySeconds / 60)} min` : name;
 }
 
-/** O que o horário significa para cada fonte. Na brapi a semântica não é documentada (PoC R-03). */
+/** O que o horário significa para cada fonte. */
 const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
   FAKE: "negócio de ",
   BRAPI: "horário informado pela brapi: ",

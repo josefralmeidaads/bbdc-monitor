@@ -8,7 +8,7 @@ import { testDatabaseUrl } from "./test-support.js";
 
 const NOW = new Date("2026-11-09T21:30:00.000Z");
 
-/** Coleta pelo FakeProvider e persiste o snapshot, como o worker fará com a brapi (ticket 09). */
+/** Coleta pelo FakeProvider e persiste o snapshot, como o worker faz com o MT5. */
 async function collect(database: Database, provider: FakeProvider): Promise<void> {
   const result = await provider.getQuotes(["BBDC3", "BBDC3F"]);
   if (!result.ok) throw new Error(`FakeProvider falhou: ${result.error.code}`);
@@ -138,15 +138,28 @@ describe("GET /api/v1/portfolio", () => {
   });
 
   it("fonte FAKE nunca marca a posição fora de dev/teste, mesmo sendo a mais recente (ticket 09)", async () => {
-    const brapi = { name: "BRAPI", plan: "FREE", declaredDelaySeconds: 1800, termsUrl: "https://brapi.dev/pricing" } as const;
-    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.42", marketTimestamp: new Date("2026-11-09T20:59:00.000Z") }), source: brapi });
+    const mt5 = { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null } as const;
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.42", marketTimestamp: new Date("2026-11-09T20:59:00.000Z") }), source: mt5 });
     await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "99.00", marketTimestamp: new Date("2026-11-09T21:10:00.000Z") })] }));
 
     const body = portfolioResponseSchema.parse((await getPortfolio(database, { allowFakeQuotes: false })).json());
 
     expect(body.holdings[0]).toMatchObject({ marketValue: "536.80", grossPnl: "28.40" });
     // 17h59 em São Paulo, depois do início do call de fechamento ⇒ último fechamento (spec 040).
-    expect(body.holdings[0]?.mark).toMatchObject({ price: "13.42", dataQuality: "ULTIMO_FECHAMENTO", source: brapi });
+    expect(body.holdings[0]?.mark).toMatchObject({ price: "13.42", dataQuality: "ULTIMO_FECHAMENTO", source: mt5 });
+  });
+
+  it("snapshot antigo da brapi nunca marca a posição, mesmo com horário mais novo que o do MT5 (10/11/2026)", async () => {
+    // Medido em 10/11: a brapi carimbou 10:14:30 num 13,42 velho enquanto o MT5 já negociava 13,55 desde 10:03:58.
+    const mt5 = { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null } as const;
+    const brapi = { name: "BRAPI", plan: "FREE", declaredDelaySeconds: 1800, termsUrl: "https://brapi.dev/pricing" } as const;
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.55", marketTimestamp: new Date("2026-11-09T20:14:20.000Z") }), source: mt5 });
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.42", marketTimestamp: new Date("2026-11-09T20:14:30.000Z") }), source: brapi });
+
+    const body = portfolioResponseSchema.parse((await getPortfolio(database, { allowFakeQuotes: false })).json());
+
+    expect(body.holdings[0]?.mark).toMatchObject({ price: "13.55", source: mt5 });
+    expect(body.holdings[0]).toMatchObject({ marketValue: "542.00", grossPnl: "33.60" });
   });
 
   it("cotação do MT5 (migration AddMt5QuoteSource) marca a posição como a mais recente", async () => {

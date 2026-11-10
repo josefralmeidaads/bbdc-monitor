@@ -4,6 +4,7 @@ import type { DecimalString } from "./decimal.js";
 export type MarketSegment = "LOTE_PADRAO" | "FRACIONARIO";
 
 /** `MT5`: terminal MetaTrader 5 da corretora do investidor, via ponte local (ADR-0010). */
+/** `BRAPI` só existe em snapshots antigos do banco (fonte removida em 10/11/2026; nunca marca a posição). */
 export type QuoteSourceName = "FAKE" | "BRAPI" | "B3_COTAHIST" | "MANUAL" | "MT5";
 
 /** Proveniência obrigatória de toda cotação (ADR-0006 §1). */
@@ -34,7 +35,7 @@ export type ProviderError =
 
 export type ProviderResult = { ok: true; quotes: NormalizedQuote[] } | { ok: false; error: ProviderError };
 
-/** Adapter de fonte de cotação (ADR-0005): brapi, COTAHIST, manual e fake implementam esta porta. */
+/** Adapter de fonte de cotação (ADR-0005/0010): MT5, COTAHIST, manual e fake implementam esta porta. */
 export interface MarketDataProvider {
   getQuotes(symbols: readonly string[]): Promise<ProviderResult>;
 }

@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 e aprovação do investidor para criar conta/token na brapi
 
-**Status:** in-progress (código pronto; falta a PoC de 5 pregões — R-03)
+**Status:** wontfix — cancelado em 10/11/2026 por decisão do investidor (MT5 = fonte padrão; brapi removida do código). Ver ADR-0010.
 
 - **Alias:** M-03 / R-03 · **Prioridade/estimativa:** P0 · 5 pts · **Épico:** [EPIC-03-market-data](../EPIC-03-market-data.md)
 
@@ -26,3 +26,4 @@
   - **Adiado com motivo:** `out_of_order` e `provider_inconsistency` (spec 040) ⇒ ticket 07; erro no 2º ativo descarta o lote (porta tudo-ou-nada); grade anterior/2027 ⇒ ticket 08 quando a B3 publicar; `code-review` ao fechar o ticket (depois da PoC).
   - **Pesquisa “tempo real grátis” (pedido do investidor):** nenhuma API pública gratuita entrega B3 em tempo real; ver resposta da sessão e decisão registrada no handoff.
 - 10/11/2026 (dia 2 da PoC): **a brapi Gratuita carimba horário recente em preço velho.** Às 10:00:41 devolveu BBDC3 13,42 com `regularMarketTime` 09:59:30 (sem negócio ainda); às 10:15:41 ainda 13,42 com 10:14:30, enquanto o mercado estava em 13,55–13,60 desde 10:03:58 (MT5 e Home Broker). `previousClose` veio 13,03 (fechamento de 06/11, não o de 09/11 = 13,42). Ou seja: o horário da brapi não é o do último negócio, e o atraso real do preço passou de 11 min. Risco no app: o preço elegível é o mais recente por `marketTimestamp`; hoje o MT5 venceu porque tinha negócio mais novo, mas com o MT5 fora do ar a brapi mostraria 13,42 como se fosse de ~1 min atrás. **Tratar no ticket 09** (ex.: não confiar no `regularMarketTime` da brapi para frescor/eleição; usar `receivedAt − atraso declarado` ou exigir mudança de preço).
+- 10/11/2026: **cancelado.** O investidor decidiu usar o MT5 como fonte padrão sempre e tirar a brapi (seleção). Removidos: `BrapiProvider`, `QuoteCollector`, `collectionSlot`, fixtures `brapi/`, `BRAPI_TOKEN`, check `quotes.lastCollection` do `/health` e a linha “Coleta de cotações” da Início. Snapshots `BRAPI` antigos ficam no banco e nunca marcam a posição (teste de integração novo, visto vermelho antes). O token da brapi no `.env` do investidor deixou de ser lido; pode ser apagado e revogado em brapi.dev.

@@ -20,7 +20,7 @@ pnpm db:up                  # PostgreSQL 17 em Docker, só em 127.0.0.1:5434 (PO
 pnpm db:migrate             # aplica as migrations (pnpm db:revert desfaz a última)
 pnpm db:seed                # carteira inicial: 40 BBDC3 (R$ 508,40), orçamento e caixa R$ 486,56 (idempotente)
 pnpm quote:manual 13,43 "09/11/2026 16:51"   # opcional: cotação observada (fonte MANUAL, horário de São Paulo)
-# opcional: BRAPI_TOKEN=... no .env (conta gratuita em brapi.dev) liga a coleta automática no worker
+pnpm mt5:setup              # uma vez por máquina: ambiente Python da ponte MetaTrader 5 (fonte padrão de cotação)
 pnpm dev                    # web (http://127.0.0.1:5173) + API (http://127.0.0.1:3333) + worker
 ```
 Com o banco desligado, `pnpm dev` avisa no terminal e sobe mesmo assim: `GET /api/v1/health` responde **503** com uma mensagem amigável até o PostgreSQL voltar.
@@ -55,7 +55,7 @@ e2e/            testes Playwright + axe
 ```
 apps/web        React + Vite + React Router 7 (AppShell; Início com plano, posição e caixa; demais telas provisórias)
 apps/api        Fastify — GET /api/v1/health, GET /api/v1/portfolio
-apps/worker     heartbeat + coleta brapi (15 em 15 min no pregão + pós-fechamento; exige BRAPI_TOKEN) + quote:fake/quote:manual
+apps/worker     heartbeat + leitura do MT5 a cada 5 s no pregão (ADR-0010) + quote:fake/quote:manual
 packages/domain     regras puras com decimal.js (computePortfolio, parseManualQuote, calendário B3, classifyFreshness, porta MarketDataProvider)
 packages/testing    FakeProvider e fixtures de teste
 packages/config     carregamento do .env (Node nativo) + validação Zod

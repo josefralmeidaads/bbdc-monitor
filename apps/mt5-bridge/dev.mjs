@@ -38,14 +38,14 @@ function portInUse(port) {
 }
 
 async function main() {
-  if ((process.env.MT5_ENABLED ?? "").trim().toLowerCase() !== "true") {
-    console.log("MT5 desligado (MT5_ENABLED não é true no .env): ponte não iniciada; a brapi segue como fonte.");
+  if ((process.env.MT5_ENABLED ?? "").trim().toLowerCase() === "false") {
+    console.log("MT5 desligado (MT5_ENABLED=false no .env): ponte não iniciada; o app fica só com a última cotação gravada.");
     return idle();
   }
 
   const python = join(here, ".venv", process.platform === "win32" ? "Scripts\\python.exe" : "bin/python");
   if (!existsSync(python)) {
-    console.warn("⚠ Ambiente Python da ponte não encontrado. Rode uma vez: pnpm mt5:setup  (a brapi segue como fonte).");
+    console.warn("⚠ Ambiente Python da ponte não encontrado. Rode uma vez: pnpm mt5:setup  (sem a ponte, o app fica só com a última cotação gravada).");
     return idle();
   }
 
@@ -68,8 +68,8 @@ async function main() {
   process.once("SIGTERM", stop);
   child.on("exit", (code) => {
     if (stopping) process.exit(0);
-    // Queda da ponte não derruba web/API/worker: o worker avisa no /health e usa a brapi.
-    console.warn(`⚠ Ponte MT5 saiu (código ${code ?? "?"}); a brapi segue como reserva. Reinicie o pnpm dev para tentar de novo.`);
+    // Queda da ponte não derruba web/API/worker: o worker avisa no /health.
+    console.warn(`⚠ Ponte MT5 saiu (código ${code ?? "?"}); a Início avisa “MT5 sem resposta”. Reinicie o pnpm dev para tentar de novo.`);
     idle();
   });
 }

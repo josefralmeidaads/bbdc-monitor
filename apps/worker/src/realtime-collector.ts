@@ -1,6 +1,11 @@
 import type { JobRunRecord, SaveQuoteResult } from "@bbdc/database";
 import { lastClosedSession, marketClock, type B3Calendar, type MarketDataProvider, type NormalizedQuote, type ProviderError } from "@bbdc/domain";
-import type { CollectorLog } from "./quote-collector.js";
+
+export interface CollectorLog {
+  info(obj: object, msg: string): void;
+  warn(obj: object, msg: string): void;
+  error(obj: object, msg: string): void;
+}
 
 export interface RealtimeCollectorDeps {
   provider: MarketDataProvider;
@@ -16,7 +21,7 @@ export type RealtimeTickOutcome = { kind: "collected"; inserted: number } | { ki
 /** O leilão de fechamento da B3 é publicado depois do fim do call (visto em 09/11/2026: tick às 18:06:14). */
 const POST_CLOSE_WINDOW_MS = 30 * 60_000;
 
-const DOWN_MESSAGE = "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva.";
+const DOWN_MESSAGE = "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada.";
 
 /**
  * Consulta o MT5 a cada tick (5 s) enquanto o pregão está aberto (ADR-0010). Snapshots repetidos

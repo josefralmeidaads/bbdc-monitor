@@ -39,35 +39,21 @@ describe("GET /api/v1/health", () => {
     await app.close();
   });
 
-  it("mostra a última coleta de cotações com o motivo em pt-BR (ticket 09)", async () => {
+  it("cotações no health = só o estado do MT5 (brapi removida em 10/11/2026)", async () => {
     const app = await buildApp({ database });
-    const before = healthResponseSchema.parse((await app.inject({ method: "GET", url: "/api/v1/health" })).json());
-    expect(before.checks.quotes.lastCollection).toBeNull();
 
-    await database.recordQuoteCollection({
-      status: "failed",
-      startedAt: new Date("2026-11-09T21:00:00.000Z"),
-      finishedAt: new Date("2026-11-09T21:00:01.000Z"),
-      error: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada.",
-    });
-    const after = healthResponseSchema.parse((await app.inject({ method: "GET", url: "/api/v1/health" })).json());
+    const raw = (await app.inject({ method: "GET", url: "/api/v1/health" })).json<{ checks: { quotes: Record<string, unknown> } }>();
 
-    expect(after.status).toBe("ok"); // coleta parada não derruba a API: é aviso, não indisponibilidade
-    expect(after.checks.quotes.realtime).toBeNull(); // MT5 nunca ligado
-    expect(after.checks.quotes.lastCollection).toEqual({
-      status: "failed",
-      at: "2026-11-09T21:00:01.000Z",
-      message: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada.",
-    });
+    expect(raw.checks.quotes).toEqual({ realtime: null }); // MT5 nunca ligado neste banco de teste
     await app.close();
   });
 
-  it("mostra o último estado do MT5 (ADR-0010), separado da coleta da brapi", async () => {
+  it("mostra o último estado do MT5 (ADR-0010)", async () => {
     await database.recordRealtimeCollection({
       status: "failed",
       startedAt: new Date("2026-11-10T14:00:05.000Z"),
       finishedAt: new Date("2026-11-10T14:00:05.000Z"),
-      error: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva.",
+      error: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada.",
     });
     const app = await buildApp({ database });
 
@@ -76,7 +62,7 @@ describe("GET /api/v1/health", () => {
     expect(body.checks.quotes.realtime).toEqual({
       status: "failed",
       at: "2026-11-10T14:00:05.000Z",
-      message: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva.",
+      message: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada.",
     });
     await app.close();
   });

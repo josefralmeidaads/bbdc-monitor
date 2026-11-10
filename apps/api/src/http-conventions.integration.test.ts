@@ -5,7 +5,6 @@ import { buildApp } from "./app.js";
 const idleDatabase = {
   ping: () => Promise.resolve({ status: "down" as const, message: "não usado neste teste" }),
   lastHeartbeatAt: () => Promise.resolve(null),
-  lastQuoteCollection: () => Promise.resolve(null),
   lastRealtimeCollection: () => Promise.resolve(null),
   listTransactions: () => Promise.resolve([]),
   listCashLedger: () => Promise.resolve([]),

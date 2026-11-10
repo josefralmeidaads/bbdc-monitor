@@ -51,10 +51,12 @@ export interface FactProps {
   label: string;
   /** Subtítulo de 13 px explicando a base do número (pode conter um `<Seal>`). */
   hint?: ReactNode;
+  /** Valor em texto livre (ex.: motivo de falha) pode quebrar linha; números/dinheiro nunca quebram. */
+  wrap?: boolean;
   children: ReactNode;
 }
 
-export function Fact({ label, hint, children }: FactProps) {
+export function Fact({ label, hint, wrap = false, children }: FactProps) {
   return (
     <div className="flex items-baseline gap-2 py-2">
       {/* O pontilhado é pseudo-elemento: dentro de <dl> o <div> só pode conter <dt> e <dd>. */}
@@ -64,7 +66,7 @@ export function Fact({ label, hint, children }: FactProps) {
           {hint && <span className="block text-note text-ink-3">{hint}</span>}
         </span>
       </dt>
-      <dd className="m-0 text-right font-semibold whitespace-nowrap">{children}</dd>
+      <dd className={wrap ? "m-0 min-w-0 text-right font-semibold [overflow-wrap:anywhere]" : "m-0 text-right font-semibold whitespace-nowrap"}>{children}</dd>
     </div>
   );
 }

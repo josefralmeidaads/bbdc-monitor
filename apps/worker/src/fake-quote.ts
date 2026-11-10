@@ -5,7 +5,7 @@ import { FakeProvider, fakeQuote } from "@bbdc/testing";
 /**
  * Só desenvolvimento: coleta uma cotação do FakeProvider (BBDC3, lote padrão) e a grava no banco local,
  * com horário do negócio = agora. A UI a mostra com o selo “Fonte de teste”.
- * Uso: `pnpm quote:fake 13.28`. A coleta real (brapi) chega no ticket 09.
+ * Uso: `pnpm quote:fake 13.28`. A coleta real é a do MT5 (ADR-0010).
  */
 const price = process.argv[2] ?? "13.28";
 if (!/^\d+\.\d{2}$/.test(price) || /^0+\.00$/.test(price)) {

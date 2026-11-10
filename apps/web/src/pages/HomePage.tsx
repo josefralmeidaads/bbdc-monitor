@@ -18,18 +18,11 @@ async function fetchHealth(): Promise<HealthFetchResult> {
 
 const formatHeartbeat = (iso: string | null): string => (iso ? formatDateTime(iso) : "nenhum registro ainda");
 
-/** Estado do MT5 da corretora (ADR-0010): só aparece depois de ligado (`MT5_ENABLED=true`). */
+/** Estado do MT5 da corretora (ADR-0010, fonte padrão): conectado ou o motivo da queda. */
 function formatRealtime(state: HealthResponse["checks"]["quotes"]["realtime"]): string {
   if (!state) return "desligado";
   if (state.status === "succeeded") return `conectado desde ${formatDateTime(state.at)}`;
   return `${state.message ?? "sem resposta"} (${formatDateTime(state.at)})`;
-}
-
-/** Última coleta de cotações (ticket 09): sucesso com horário, ou o motivo em pt-BR vindo do worker. */
-function formatCollection(collection: HealthResponse["checks"]["quotes"]["lastCollection"]): string {
-  if (!collection) return "nenhuma coleta ainda";
-  if (collection.status === "succeeded") return `ok · ${formatDateTime(collection.at)}`;
-  return `${collection.message ?? "falhou"} (${formatDateTime(collection.at)})`;
 }
 
 export function HomePage() {
@@ -84,10 +77,7 @@ function HealthDetails({ result }: { result: HealthFetchResult }) {
         <Fact label="Último sinal do worker">
           {db.status === "down" ? "não verificável (banco fora)" : formatHeartbeat(body.checks.worker.lastHeartbeatAt)}
         </Fact>
-        <Fact label="Coleta de cotações">
-          {db.status === "down" ? "não verificável (banco fora)" : formatCollection(body.checks.quotes.lastCollection)}
-        </Fact>
-        <Fact label="MetaTrader 5">
+        <Fact label="MetaTrader 5" wrap>
           {db.status === "down" ? "não verificável (banco fora)" : formatRealtime(body.checks.quotes.realtime)}
         </Fact>
         <Fact label="Verificado em">{formatDateTime(body.checkedAt)}</Fact>

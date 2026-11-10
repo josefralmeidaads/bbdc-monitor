@@ -18,18 +18,17 @@ const health: HealthResponse = {
   checks: {
     database: { status: "up", latencyMs: 3, message: null },
     worker: { lastHeartbeatAt: "2026-11-09T20:59:30.000Z" },
-    quotes: { lastCollection: { status: "succeeded", at: "2026-11-09T20:06:35.000Z", message: null }, realtime: null },
+    quotes: { realtime: { status: "succeeded", at: "2026-11-09T13:00:01.000Z", message: null } },
   },
 };
 
-/** Health com a coleta parada por falta de token (ticket 09). */
-export const healthWithoutToken: HealthResponse = {
+/** Health com o MT5 fora do ar (terminal fechado ou deslogado). */
+export const healthMt5Down: HealthResponse = {
   ...health,
   checks: {
     ...health.checks,
     quotes: {
-      lastCollection: { status: "failed", at: "2026-11-09T21:00:00.000Z", message: "BRAPI_TOKEN ausente no .env: coleta de cotações desligada." },
-      realtime: { status: "failed", at: "2026-11-09T20:00:05.000Z", message: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva." },
+      realtime: { status: "failed", at: "2026-11-09T20:00:05.000Z", message: "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada." },
     },
   },
 };
@@ -87,27 +86,6 @@ export const portfolioWithManualQuote: PortfolioResponse = portfolioResponseSche
     },
   ],
   servedAt: "2026-11-09T19:40:00.000Z",
-});
-
-/** Cotação real da brapi gravada em 09/11/2026 17:06 (regularMarketTime 17:04:30), atraso declarado ~30 min. */
-export const portfolioWithBrapiQuote: PortfolioResponse = portfolioResponseSchema.parse({
-  ...portfolioWithManualQuote,
-  holdings: [
-    {
-      ...portfolioWithManualQuote.holdings[0],
-      mark: {
-        quoteId: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
-        price: "13.42",
-        marketTimestamp: "2026-11-09T20:04:30.000Z",
-        receivedAt: "2026-11-09T20:06:34.000Z",
-        quoteAgeSeconds: 124,
-        dataQuality: "ATRASADO",
-        isRealtimeVerified: false,
-        source: { name: "BRAPI", plan: "FREE", declaredDelaySeconds: 1800, termsUrl: "https://brapi.dev/pricing" },
-      },
-    },
-  ],
-  servedAt: "2026-11-09T20:06:34.000Z",
 });
 
 /** Tick do MT5 da corretora (ADR-0010): captura XP 17:19 a R$ 13,40, recebido 2 s depois. */

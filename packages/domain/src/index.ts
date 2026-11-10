@@ -19,7 +19,6 @@ export type {
 export { B3_CALENDAR } from "./b3-calendar.js";
 export { classifyFreshness, type DataQuality, type FreshnessInput } from "./freshness.js";
 export {
-  collectionSlot,
   lastClosedSession,
   marketClock,
   type B3Calendar,

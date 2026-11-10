@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { B3_CALENDAR } from "./b3-calendar.js";
-import { collectionSlot, lastClosedSession, marketClock } from "./market-calendar.js";
+import { lastClosedSession, marketClock } from "./market-calendar.js";
 
 // Horários de São Paulo (UTC−3 fixo, sem horário de verão desde 2019) escritos como literais UTC.
 const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`);
@@ -57,38 +57,5 @@ describe("lastClosedSession — último pregão encerrado", () => {
 
   it("se algum dia no caminho não está configurado ⇒ null", () => {
     expect(lastClosedSession(sp("2027-01-04", "11:00"), B3_CALENDAR)).toBeNull();
-  });
-});
-
-describe("collectionSlot — a cada 15 min no pregão + 1 pós-fechamento (ADR-0005)", () => {
-  it.each([
-    ["2026-11-10", "10:00", "2026-11-10T10:00"],
-    ["2026-11-10", "10:07", "2026-11-10T10:00"],
-    ["2026-11-10", "10:15", "2026-11-10T10:15"],
-    ["2026-11-10", "17:58", "2026-11-10T17:45"], // call de fechamento ainda é pregão
-    ["2026-11-10", "18:45", "2026-11-10:pos-fechamento"],
-    ["2026-11-10", "23:30", "2026-11-10:pos-fechamento"], // worker que voltou tarde ainda faz a coleta do dia
-  ] as const)("%s %s ⇒ %s", (date, time, slot) => {
-    expect(collectionSlot(sp(date, time), B3_CALENDAR)).toBe(slot);
-  });
-
-  it.each([
-    ["2026-11-10", "09:50"], // pré-abertura
-    ["2026-11-10", "18:20"], // fechado, antes da coleta pós-fechamento (dado da brapi ~30 min atrasado)
-    ["2026-11-14", "11:00"], // sábado
-    ["2026-11-20", "11:00"], // feriado
-    ["2027-01-04", "11:00"], // calendário não configurado
-  ] as const)("%s %s ⇒ sem coleta", (date, time) => {
-    expect(collectionSlot(sp(date, time), B3_CALENDAR)).toBeNull();
-  });
-
-  it("um pregão gera 33 coletas por ativo (32 no horário + 1 pós) ⇒ 2 ativos × 22 pregões ≈ 1.452 req/mês, < 25% de 15.000", () => {
-    const slots = new Set<string>();
-    for (let minute = 0; minute < 24 * 60; minute += 1) {
-      const slot = collectionSlot(new Date(sp("2026-11-10", "00:00").getTime() + minute * 60_000), B3_CALENDAR);
-      if (slot) slots.add(slot);
-    }
-    expect(slots.size).toBe(33);
-    expect(slots.size * 2 * 22).toBeLessThanOrEqual(15_000 * 0.25);
   });
 });

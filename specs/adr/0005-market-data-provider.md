@@ -27,5 +27,7 @@
 ## Interface
 `MarketDataProvider.getQuotes(symbols) → Result<NormalizedQuote[], ProviderError>` com `ProviderError` tipado (`RATE_LIMITED{retryAfter}`, `TIMEOUT`, `UNAVAILABLE`, `INVALID_PAYLOAD`, `UNAUTHORIZED`). Adapters: `BrapiProvider`, `B3CotahistProvider`, `ManualQuoteProvider`, `FakeProvider` (testes/CI).
 
+**Atualização 10/11/2026:** a brapi foi removida; o MT5 da corretora (ADR-0010) é a fonte padrão de intradiário. Ver ADR-0010, “MT5 como fonte padrão”.
+
 ## Consequências
 CI usa apenas `FakeProvider`. O smoke contra a brapi real é manual e opcional, respeitando cota e termos.

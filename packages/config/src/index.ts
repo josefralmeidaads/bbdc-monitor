@@ -48,23 +48,10 @@ export const apiEnvSchema = databaseEnvSchema.extend({
   ALLOW_FAKE_QUOTES: z.stringbool().default(false),
 });
 
-/**
- * Token da brapi (ticket 09): segredo só do servidor (nunca `VITE_*`). Opcional: ausente ou vazio ⇒ o worker
- * não coleta e o /health avisa. A mensagem de erro nunca repete o valor.
- */
-const brapiToken = z.preprocess(
-  (value) => (value === "" ? undefined : value),
-  z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{10,200}$/, { error: "token da brapi inválido (copie de brapi.dev/dashboard, sem espaços nem aspas)" })
-    .optional(),
-);
-
 export const workerEnvSchema = databaseEnvSchema.extend({
   WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
-  BRAPI_TOKEN: brapiToken,
-  /** ADR-0010: liga a leitura do MetaTrader 5 (ponte `apps/mt5-bridge`) a cada 5 s no pregão. */
-  MT5_ENABLED: z.stringbool().default(false),
+  /** ADR-0010: leitura do MetaTrader 5 (ponte `apps/mt5-bridge`) a cada 5 s no pregão. Fonte padrão desde 10/11/2026. */
+  MT5_ENABLED: z.stringbool().default(true),
   /** A ponte nunca sai da máquina: só 127.0.0.1. */
   MT5_BRIDGE_URL: z
     .url({ protocol: /^http$/, hostname: /^127\.0\.0\.1$/, error: "precisa ser http://127.0.0.1:<porta> (a ponte MT5 é só local)" })

@@ -36,8 +36,6 @@ export interface ClosedSession {
 /** São Paulo: UTC−3 fixo (sem horário de verão desde 2019). */
 const SAO_PAULO_OFFSET_MS = -3 * 3_600_000;
 const DAY_MS = 86_400_000;
-/** Coleta pós-fechamento: 45 min depois do fim do call, para o atraso de ~30 min da brapi já ter passado. */
-const POST_CLOSE_DELAY_MIN = 45;
 const SLOT_MINUTES = 15;
 /** Quantos dias para trás procurar o último pregão (cobre feriados emendados). */
 const MAX_LOOKBACK_DAYS = 10;
@@ -115,24 +113,5 @@ export function lastClosedSession(now: Date, calendar: B3Calendar): ClosedSessio
     date = previousDate(date);
     weekday = (weekday + 6) % 7;
   }
-  return null;
-}
-
-/**
- * Janela de coleta que `now` ocupa (ADR-0005: a cada 15 min no pregão + 1 pós-fechamento), ou `null`.
- * O worker coleta uma vez por janela; a chave é estável para deduplicar entre ticks e reinícios.
- */
-export function collectionSlot(now: Date, calendar: B3Calendar): string | null {
-  const { date, minutes, weekday } = localParts(now);
-  const schedule = scheduleFor(date, weekday, calendar);
-  if (!schedule) return null;
-  const status = statusAt(minutes, schedule);
-  if (status === "ABERTO" || status === "CALL_FECHAMENTO") {
-    const slot = minutes - (minutes % SLOT_MINUTES);
-    const hh = String(Math.floor(slot / 60)).padStart(2, "0");
-    const mm = String(slot % 60).padStart(2, "0");
-    return `${date}T${hh}:${mm}`;
-  }
-  if (status === "FECHADO" && minutes >= toMinutes(schedule.hours.close) + POST_CLOSE_DELAY_MIN) return `${date}:pos-fechamento`;
   return null;
 }

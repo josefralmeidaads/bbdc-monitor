@@ -20,10 +20,8 @@ export const healthResponseSchema = z.object({
     worker: z.object({
       lastHeartbeatAt: z.iso.datetime().nullable(),
     }),
-    /** Coletas de cotação. Falha de coleta é aviso: não torna o status `degraded`. */
+    /** Cotações. Falha de leitura é aviso: não torna o status `degraded`. */
     quotes: z.object({
-      /** brapi a cada 15 min (ticket 09). */
-      lastCollection: collectionRunSchema.nullable(),
       /** MT5 da corretora a cada 5 s (ADR-0010): último estado (conectou/caiu); `null` = nunca ligado. */
       realtime: collectionRunSchema.nullable(),
     }),

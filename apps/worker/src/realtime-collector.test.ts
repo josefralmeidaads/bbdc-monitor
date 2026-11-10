@@ -82,7 +82,7 @@ describe("RealtimeCollector — MT5 a cada 5 s durante o pregão (ADR-0010)", ()
 
     expect(runs.map((r) => [r.status, r.error])).toEqual([
       ["succeeded", null],
-      ["failed", "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a brapi segue como reserva."],
+      ["failed", "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada."],
       ["succeeded", null],
     ]);
   });

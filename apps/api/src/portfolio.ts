@@ -28,6 +28,12 @@ export interface PortfolioOptions {
   calendar?: B3Calendar;
 }
 
+/**
+ * Fontes que nunca marcam a posição. BRAPI: desligada em 10/11/2026 (decisão do investidor, ADR-0010) porque
+ * carimbava horário recente em preço velho; os snapshots antigos ficam no banco só como histórico.
+ */
+const NEVER_MARKS: readonly QuoteSourceName[] = ["BRAPI"];
+
 /** A posição é marcada sempre pelo lote padrão, nunca pelo fracionário (ADR-0006 §4). */
 const MARK_MARKET: MarketSegment = "LOTE_PADRAO";
 
@@ -42,7 +48,7 @@ export async function getPortfolio(
   const [transactions, cashLedger, quote] = await Promise.all([
     port.listTransactions(),
     port.listCashLedger(),
-    port.latestEligibleQuote(PLAN_SYMBOL, MARK_MARKET, { excludeSources: allowFakeQuotes ? [] : ["FAKE"] }),
+    port.latestEligibleQuote(PLAN_SYMBOL, MARK_MARKET, { excludeSources: allowFakeQuotes ? NEVER_MARKS : [...NEVER_MARKS, "FAKE"] }),
   ]);
   const markTimestamp = quote?.marketTimestamp ?? null;
   const dataQuality = quote ? classifyFreshness({ marketTimestamp: markTimestamp, declaredDelaySeconds: quote.source.declaredDelaySeconds }, now, calendar) : null;
