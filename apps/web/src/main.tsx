@@ -1,12 +1,16 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App.js";
+import { handleUnauthorized, UnauthorizedError } from "./auth.js";
 import "./styles.css";
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } },
+// 401 em qualquer busca ou ação ⇒ volta ao login (ticket 19); 401 nunca é repetido.
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (error) => handleUnauthorized(queryClient, error) }),
+  mutationCache: new MutationCache({ onError: (error) => handleUnauthorized(queryClient, error) }),
+  defaultOptions: { queries: { refetchOnWindowFocus: true, retry: (failures, error) => !(error instanceof UnauthorizedError) && failures < 1 } },
 });
 
 const root = document.getElementById("root");

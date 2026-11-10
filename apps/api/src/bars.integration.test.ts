@@ -4,7 +4,7 @@ import type { PriceBar } from "@bbdc/domain";
 import { fakeQuote } from "@bbdc/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
-import { testDatabaseUrl } from "./test-support.js";
+import { signIn, testDatabaseUrl } from "./test-support.js";
 
 const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`);
 const m1 = (date: string, time: string, open: string, high: string, low: string, close: string, volume: string): PriceBar => ({
@@ -19,7 +19,8 @@ const NOW = sp("2026-11-10", "10:07");
 
 async function getBars(database: Database, query: string) {
   const app = await buildApp({ database, now: () => NOW });
-  const response = await app.inject({ method: "GET", url: `/api/v1/bars${query}` });
+  const cookie = await signIn(app, database);
+  const response = await app.inject({ method: "GET", url: `/api/v1/bars${query}`, headers: { cookie } });
   await app.close();
   return response;
 }

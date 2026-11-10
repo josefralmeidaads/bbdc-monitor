@@ -6,6 +6,7 @@ import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEv
 import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { AssetLogo } from "../../AssetLogo.js";
+import { apiFetch } from "../../auth.js";
 import { QUALITY_TEXT, usePortfolio } from "../portfolio.js";
 import type { ChartKind } from "./PriceChart.js";
 
@@ -31,7 +32,7 @@ async function fetchBars(timeframe: BarTimeframeDto, since: string | undefined, 
   const query = new URLSearchParams({ symbol: PLAN_SYMBOL, timeframe, range: MAX_RANGE_FOR_TIMEFRAME[timeframe] });
   if (since) query.set("since", since);
   // `signal`: o React Query cancela a busca que ficou velha (troca de tempo, saída da tela).
-  const response = await fetch(`/api/v1/bars?${query}`, { headers: { accept: "application/json" }, signal });
+  const response = await apiFetch(`/api/v1/bars?${query}`, { signal });
   if (!response.ok) throw new Error(`GET /bars respondeu ${response.status}`);
   return barsResponseSchema.parse(await response.json());
 }

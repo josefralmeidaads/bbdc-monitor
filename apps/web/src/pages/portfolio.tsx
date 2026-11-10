@@ -1,10 +1,11 @@
 import { PLAN_SYMBOL, portfolioResponseSchema, type DataQualityDto, type HoldingDto, type PortfolioResponse, type QuoteSourceDto, type RecommendationLabel } from "@bbdc/contracts";
+import { apiFetch } from "../auth.js";
 import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { directionOf, formatAge, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrl, formatSignedPct } from "../format.js";
 
 async function fetchPortfolio(signal: AbortSignal): Promise<PortfolioResponse> {
-  const response = await fetch("/api/v1/portfolio", { headers: { accept: "application/json" }, signal });
+  const response = await apiFetch("/api/v1/portfolio", { signal });
   if (!response.ok) throw new Error(`GET /portfolio respondeu ${response.status}`);
   return portfolioResponseSchema.parse(await response.json());
 }

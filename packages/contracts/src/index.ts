@@ -1,3 +1,4 @@
+export * from "./auth.js";
 export * from "./bars.js";
 export * from "./health.js";
 export * from "./portfolio.js";

@@ -1,6 +1,7 @@
 import { APP_NAME, AppShell, type ShellLinkProps } from "@bbdc/ui";
 import { useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
+import { AuthGate } from "./auth.js";
 import { bottomItems, paths, sidebarItems } from "./navigation.js";
 import { HomePage } from "./pages/HomePage.js";
 import { AssetPage } from "./pages/asset/AssetPage.js";
@@ -23,7 +24,7 @@ function useFocusMainOnNavigate(pathname: string) {
   }, [pathname]);
 }
 
-export function App() {
+function Shell() {
   const { pathname } = useLocation();
   useFocusMainOnNavigate(pathname);
 
@@ -47,5 +48,14 @@ export function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>
+  );
+}
+
+/** Sem sessão, só o login: nem a navegação nem os dados da carteira aparecem antes (ticket 19). */
+export function App() {
+  return (
+    <AuthGate>
+      <Shell />
+    </AuthGate>
   );
 }

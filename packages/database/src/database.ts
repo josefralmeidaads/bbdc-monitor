@@ -1,3 +1,4 @@
+import { createSession, findActiveSession, getCredential, registerLoginFailure, renewSession, resetLoginFailures, revokeSession, setPasswordHash, type ActiveSession, type NewSession, type StoredCredential } from "./auth.js";
 import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } from "@bbdc/domain";
 import type { DataSource } from "typeorm";
 import { createDataSource } from "./data-source.js";
@@ -33,6 +34,17 @@ export interface Database {
   latestEligibleQuote(symbol: string, market: MarketSegment, options?: EligibleQuoteOptions): Promise<StoredQuote | null>;
   /** Lançamentos iniciais da carteira (DR-02); idempotente. */
   seedInitialPortfolio(): Promise<SeedResult>;
+  /** Login single-user (ticket 19): credencial (só hash Argon2id) e sessões por aparelho. */
+  getCredential(): Promise<StoredCredential | null>;
+  /** Grava a senha e encerra todas as sessões abertas (troca de senha = sair de todos os aparelhos). */
+  setPasswordHash(passwordHash: string, now: Date): Promise<void>;
+  /** Soma um erro de senha e aplica a espera, de forma atômica. */
+  registerLoginFailure(now: Date, lockoutFor: (failures: number) => number): Promise<void>;
+  resetLoginFailures(now: Date): Promise<void>;
+  createSession(session: NewSession): Promise<void>;
+  findActiveSession(tokenHash: string, now: Date): Promise<ActiveSession | null>;
+  renewSession(id: string, now: Date, expiresAt: Date): Promise<void>;
+  revokeSession(id: string, now: Date): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -111,6 +123,38 @@ class TypeOrmDatabase implements Database {
     return seedInitialPortfolio(await this.connected());
   }
 
+  async getCredential(): Promise<StoredCredential | null> {
+    return getCredential(await this.connected());
+  }
+
+  async setPasswordHash(passwordHash: string, now: Date): Promise<void> {
+    await setPasswordHash(await this.connected(), passwordHash, now);
+  }
+
+  async registerLoginFailure(now: Date, lockoutFor: (failures: number) => number): Promise<void> {
+    await registerLoginFailure(await this.connected(), now, lockoutFor);
+  }
+
+  async resetLoginFailures(now: Date): Promise<void> {
+    await resetLoginFailures(await this.connected(), now);
+  }
+
+  async createSession(session: NewSession): Promise<void> {
+    await createSession(await this.connected(), session);
+  }
+
+  async findActiveSession(tokenHash: string, now: Date): Promise<ActiveSession | null> {
+    return findActiveSession(await this.connected(), tokenHash, now);
+  }
+
+  async renewSession(id: string, now: Date, expiresAt: Date): Promise<void> {
+    await renewSession(await this.connected(), id, now, expiresAt);
+  }
+
+  async revokeSession(id: string, now: Date): Promise<void> {
+    await revokeSession(await this.connected(), id, now);
+  }
+
   async close(): Promise<void> {
     if (this.dataSource.isInitialized) await this.dataSource.destroy();
   }
@@ -131,6 +175,6 @@ export async function prepareTestDatabase(url: string): Promise<Database> {
   const dataSource = createDataSource({ url });
   await dataSource.initialize();
   await dataSource.runMigrations({ transaction: "each" });
-  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots", "quote_bars"`);
+  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots", "quote_bars", "app_credential", "auth_sessions"`);
   return new TypeOrmDatabase(dataSource);
 }

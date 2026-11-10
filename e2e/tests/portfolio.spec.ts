@@ -13,9 +13,10 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await page.goto("/");
 
     const position = section(page, "Quanto vale a posição?");
-    const terms = (await position.getByRole("term").allTextContents()).map((t) => t.trim());
     const labels = ["Quantidade", "Preço médio", "Preço atual", "Posição", "Resultado total", "Valor aplicado"];
-    expect(terms).toHaveLength(labels.length);
+    // `allTextContents` não espera: aguarda as linhas aparecerem (o portão do login confere a sessão antes).
+    await expect(position.getByRole("term")).toHaveCount(labels.length);
+    const terms = (await position.getByRole("term").allTextContents()).map((t) => t.trim());
     labels.forEach((label, i) => expect(terms[i]?.startsWith(label), `${i}: ${terms[i]}`).toBe(true));
 
     const values = position.getByRole("definition");

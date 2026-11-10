@@ -12,6 +12,13 @@ const idleDatabase = {
   latestBarStart: () => Promise.resolve(null),
   listBars: () => Promise.resolve({ source: null, bars: [] }),
   lastCloseBefore: () => Promise.resolve(null),
+  getCredential: () => Promise.resolve(null),
+  registerLoginFailure: () => Promise.resolve(),
+  resetLoginFailures: () => Promise.resolve(),
+  createSession: () => Promise.resolve(),
+  findActiveSession: () => Promise.resolve(null),
+  renewSession: () => Promise.resolve(),
+  revokeSession: () => Promise.resolve(),
 };
 
 describe("convenções HTTP da API (spec 050 / spec 080)", () => {
@@ -38,11 +45,10 @@ describe("convenções HTTP da API (spec 050 / spec 080)", () => {
 
     const response = await app.inject({ method: "GET", url: "/api/v1/health" });
 
-    expect(response.headers).toMatchObject({
-      "x-content-type-options": "nosniff",
-      "referrer-policy": "no-referrer",
-      "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
-    });
+    expect(response.headers).toMatchObject({ "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+    // Gerado pelo helmet (ticket 19): a API não carrega nem deixa embutir nada.
+    expect(response.headers["content-security-policy"]).toBe("default-src 'none';frame-ancestors 'none'");
+    expect(response.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
     await app.close();
   });
 });

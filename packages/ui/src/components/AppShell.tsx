@@ -4,7 +4,7 @@ import { BRAND_MARK } from "../brand.js";
 import { isNavItemActive, type NavMatch } from "../nav.js";
 
 /** Selo “JFA” (mesmo desenho do favicon): quadrado arredondado amarelo com letras escuras. */
-function BrandSeal() {
+export function BrandSeal() {
   return (
     <span data-testid="brand-seal" className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-primary px-1.5 text-detail font-black tracking-tight text-on-primary">
       {BRAND_MARK}

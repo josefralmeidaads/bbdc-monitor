@@ -4,7 +4,7 @@ import { parseManualQuote } from "@bbdc/domain";
 import { FakeProvider, fakeQuote } from "@bbdc/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
-import { testDatabaseUrl } from "./test-support.js";
+import { signIn, testDatabaseUrl } from "./test-support.js";
 
 const NOW = new Date("2026-11-09T21:30:00.000Z");
 
@@ -18,7 +18,8 @@ async function collect(database: Database, provider: FakeProvider): Promise<void
 /** Estes testes usam a fonte FAKE de propósito; fora de dev/teste ela não marca a posição. */
 async function getPortfolio(database: Database, { allowFakeQuotes = true }: { allowFakeQuotes?: boolean } = {}) {
   const app = await buildApp({ database, now: () => NOW, allowFakeQuotes });
-  const response = await app.inject({ method: "GET", url: "/api/v1/portfolio" });
+  const cookie = await signIn(app, database);
+  const response = await app.inject({ method: "GET", url: "/api/v1/portfolio", headers: { cookie } });
   await app.close();
   return response;
 }

@@ -1,4 +1,4 @@
-import { barsResponseSchema, portfolioResponseSchema, type BarsResponse, type HealthResponse, type PortfolioResponse } from "@bbdc/contracts";
+import { barsResponseSchema, portfolioResponseSchema, sessionResponseSchema, type BarsResponse, type HealthResponse, type PortfolioResponse, type SessionResponse } from "@bbdc/contracts";
 import { test as base, type Page } from "@playwright/test";
 
 export const routes = [
@@ -171,8 +171,19 @@ export async function setStoredTheme(page: Page, theme: "dark" | "light" | "syst
   await page.addInitScript((value) => window.localStorage.setItem("bbdc.theme", value), theme);
 }
 
+/** Sessão sintética (ticket 19): os testes de tela entram já logados; os de login usam `mockSignedOut`. */
+export const sessionOk: SessionResponse = sessionResponseSchema.parse({ csrfToken: "c".repeat(43), expiresAt: "2026-12-10T13:00:00.000Z" });
+
+const unauthorized = { status: 401, contentType: "application/problem+json", json: { type: "about:blank", title: "Sessão necessária", status: 401, detail: "Entre com a senha do BBDC Monitor para ver a carteira.", correlationId: "e2e-0000-0000" } };
+
+/** Sem sessão: a API protegida responde 401 (registrado depois, vence os mocks padrão). */
+export async function mockSignedOut(page: Page): Promise<void> {
+  for (const url of ["**/api/v1/auth/session", "**/api/v1/portfolio", "**/api/v1/bars**"]) await page.route(url, (route) => route.fulfill(unauthorized));
+}
+
 export const test = base.extend({
   page: async ({ page }, use) => {
+    await page.route("**/api/v1/auth/session", (route) => route.fulfill({ json: sessionOk }));
     await page.route("**/api/v1/health", (route) => route.fulfill({ json: health }));
     await mockPortfolio(page, portfolioWithQuote);
     await mockBars(page, barsToday);
