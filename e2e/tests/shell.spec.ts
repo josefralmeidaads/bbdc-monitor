@@ -94,11 +94,17 @@ test.describe("AppShell", () => {
     await expect(page.locator("#conteudo")).toBeFocused();
   });
 
-  test("'Mais' agrupa Histórico e Configurações no celular", async ({ page }, info) => {
+  test("'Mais' agrupa Notícias, Histórico e Configurações no celular", async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "item só existe na barra inferior");
     await page.goto("/historico");
     const nav = await visibleNav(page);
     await expect(nav.getByRole("link", { name: "Mais" })).toHaveAttribute("aria-current", "page");
+    // Com a Posição na barra (ticket 36), Notícias passou para “Mais” (decisão do investidor, 10/11/2026).
+    await expect(nav.getByRole("link")).toHaveText(["Início", "Posição", "Ativo", "Plano", "Mais"]);
+    await page.goto("/noticias");
+    await expect(nav.getByRole("link", { name: "Mais" })).toHaveAttribute("aria-current", "page");
+    await page.goto("/mais");
+    await expect(page.getByRole("link", { name: /^Notícias/ })).toBeVisible();
     await page.goto("/mais");
     await page.getByRole("link", { name: /^Configurações/ }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Configurações");
@@ -110,7 +116,7 @@ test.describe("AppShell", () => {
     await page.goto("/");
     expect(await shown()).toBe(5);
     await page.setViewportSize({ width: 1024, height: 800 });
-    await expect.poll(shown).toBe(6);
+    await expect.poll(shown).toBe(7); // Posição entrou na sidebar (ticket 36)
   });
 
   // RNF-05: todas as larguras listadas, todas as telas.

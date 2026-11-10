@@ -105,7 +105,8 @@ Fonte da verdade: `packages/contracts/src/portfolio.ts` (`portfolioResponseSchem
 - **Sem cotação elegível:** `mark`, `marketValue`, `grossPnl` e `grossPnlPct` = `null` (UI mostra “—”) e `recommendation = { "label": "DADOS_INSUFICIENTES", "explanation": "Sem cotação válida de BBDC3. Nenhum preço é estimado ou inventado.", "evaluatedAt": "…" }`.
 - `mark.dataQuality` = `classifyFreshness` no momento da resposta (calendário B3, ticket 09). A fonte `FAKE` só marca a posição com `ALLOW_FAKE_QUOTES=true` (dev/teste); `BRAPI` (histórico) nunca marca.
 - `GET /health` traz `checks.quotes.realtime` (estado do MT5: `status`, `at`, `message` em pt-BR; `null` = nenhuma leitura ainda); MT5 fora é aviso e não deixa o status `degraded`. `checks.quotes.lastCollection` (brapi) foi removido em 10/11/2026.
-- **Planejado (não existe ainda):** `dayResult`/`dayResultPct`/`dayResultPctBasis` (ticket 13); `concentration`; e na `recommendation` os campos `ruleId`, `planVersion`, `basis`, `confidence`, `limitations`, `suggestedManualAction` (ticket 14). Entram no schema Zod quando implementados.
+- **`holdings[].day`** (ticket 36, 10/11/2026): `{ sessionDate, quantity, reference, dayResult, dayPct }` ou `null` — resultado do dia (DR-07) pelo mesmo preço que marca a posição; `reference` = fechamento (última barra M1 do lote padrão) do pregão anterior ao da cotação; `dayPct` sobre `quantity × reference`. `null` sem cotação elegível, sem fechamento anterior ou sem posição na abertura. Ex.: 13,27 contra 13,42 ⇒ `{"sessionDate":"2026-11-10","quantity":40,"reference":"13.42","dayResult":"-6.00","dayPct":"-1.12"}`.
+- **Planejado (não existe ainda):** `dayResultPctBasis` e cenários (ticket 13); `concentration`; e na `recommendation` os campos `ruleId`, `planVersion`, `basis`, `confidence`, `limitations`, `suggestedManualAction` (ticket 14). Entram no schema Zod quando implementados.
 
 ## Exemplo — `POST /transactions`
 ```http

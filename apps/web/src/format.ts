@@ -101,3 +101,13 @@ const dayMonth = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-di
 export const formatTime = (iso: string): string => time.format(new Date(iso));
 /** "10/11" no fuso de São Paulo. */
 export const formatDayMonth = (iso: string): string => dayMonth.format(new Date(iso));
+
+/** "+R$ 22,40 (+4,41%)": resultado em reais e em percentual, os dois com sinal. */
+export const formatSignedBrlPct = (brl: string, pct: string): string => `${formatSignedBrl(brl)} (${formatSignedPct(pct)})`;
+
+const isoDate = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo" });
+/** Pregão (`AAAA-MM-DD`) de São Paulo de um instante ISO: "2026-11-10T02:30Z" ⇒ "2026-11-09". */
+export const saoPauloSessionDate = (iso: string): string => isoDate.format(new Date(iso));
+
+/** Data de pregão da API ("2026-11-09") ⇒ "09/11" só por texto: `new Date("2026-11-09")` é meia-noite UTC e daria 08/11 em SP. */
+export const formatSessionDayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;

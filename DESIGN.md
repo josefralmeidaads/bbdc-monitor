@@ -239,7 +239,7 @@ Paleta de home broker em dois temas, com um único acento de marca (o amarelo JF
 
 ## Layout
 
-- Mobile-first: coluna única abaixo de 1024 px, barra inferior fixa de 64 px (`--nav-h`) com 5 itens (Início, Ativo, Plano, Notícias, Mais). A partir de 1024 px: barra lateral fixa de 248 px (`--sidebar-w`); conteúdo até 1180 px (`--content-max`), centralizado.
+- Mobile-first: coluna única abaixo de 1024 px, barra inferior fixa de 64 px (`--nav-h`) com 5 itens (Início, Posição, Ativo, Plano, Mais; Notícias, Histórico e Configurações em “Mais”). A partir de 1024 px: barra lateral fixa de 248 px (`--sidebar-w`); conteúdo até 1180 px (`--content-max`), centralizado.
 - Margens laterais (`gutter-x`): 16 px (< 768), 32 px (768–1439), 64 px (≥ 1440). Sem rolagem horizontal de 320 a 1920 px (E2E).
 - Espaço na escala de 4 px do Tailwind (4, 8, 12, 16, 24, 32, 48, 64 px).
 - Breakpoints do preset: `sm 360`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1440`, `3xl 1920`.
@@ -258,10 +258,14 @@ Raios do preset (o padrão do Tailwind é zerado): `xs` 4 px, `sm` 6 px (selects
 
 ## Components
 
+**Padrão (ticket 37, ADR-0009):** componentes do `@bbdc/ui` no padrão **shadcn/ui** — `cva` para variantes, `cn()` para juntar classes, primitivos do **Radix** (`radix-ui`) para menu, popover e separador — sempre com os tokens Atlas/JFA. As telas só montam esses componentes; Tailwind no app é layout.
+
 ### Buttons
-- **Forma:** raio `md` (10 px), altura mínima 44 px, padding horizontal 24 px, peso 600.
+- **Forma:** raio `md` (10 px), altura mínima 44 px, padding horizontal 24 px, peso 600. `Button` aceita `asChild` (um `<Link>` com cara de botão).
 - **Primário:** fundo amarelo JFA, texto `--on-primary`; hover sobe 1 px.
 - **Secundário:** contorno `--rule-strong`, fundo transparente; hover com folha elevada.
+- **Suave** (`soft`): amarelo a 15% com texto `--link`; ação de apoio ao lado da primária (“Detalhes”).
+- **Fantasma** (`ghost`, “Ordenar”) e **folha** (`surface`, voltar redondo); tamanhos `default`, `compact` (16 px de padding, 14 px de texto) e `icon` (44 × 44, redondo, exige `aria-label`).
 - Destrutivo ainda não existe (virá isolado, com zona de perigo).
 
 ### Chips e seletores do gráfico
@@ -278,7 +282,16 @@ Raios do preset (o padrão do Tailwind é zerado): `xs` 4 px, `sm` 6 px (selects
 - **Painel do Ativo:** folha com borda `--rule`, raio `md`; barra de ferramentas e gráfico formam um bloco só.
 - **DataTable** (`packages/ui`): painel com cabeçalho (título + fonte), cabeçalho de colunas em folha elevada a 60%, linhas com separador `--rule` a 50% e hover suave em folha elevada a 50%, colunas ordenáveis (`aria-sort`, ícone de setas), rodapé “1–20 de N candles” com linhas por página (20/50/100) e anterior/próxima de 44 px. Montada só quando aberta.
 
+- **Card** (`Card` + `CardHeader/Title/Eyebrow/Description/Content/Footer`): folha `--sheet`, borda `--rule`, raio `md`, 16 px de padding. Rodapé em duas colunas para os botões.
+- **StatList/StatItem:** lista rótulo → valor compacta (sem pontilhado). `layout="value-first"` põe o valor antes do rótulo (“+R$ 22,40 (+4,41%) Resultado total”); no HTML o `dt` vem sempre antes do `dd`.
+- **InfoTip:** ícone (i) de 16 px com área de toque de 44 px que abre um **Popover** (toque, clique ou Enter; nunca tooltip de hover).
+- **DropdownMenu:** menu do Radix com itens de 44 px e marca de seleção (“Ordenar”); não-modal por causa da CSP; abre dentro do `<main>`.
+
+### Tela Posição (ticket 36)
+Compacta, no formato do cartão “Carteira” do app da corretora, com a marca JFA. Cabeçalho compacto (voltar redondo + título de 22 px). Ordem pedida pelo investidor: **Conselheiro JFA** (card) → **Total em Bolsa de Valores** (`type-figure`, 30–40 px) com resultado total e do dia (valor antes do rótulo, sinal + ícone + palavra), procedência e **Valor aplicado** após um separador → **Meus ativos (N)** + “Ordenar” → cartões do ativo (logo 40 px, ticker, emissor em caixa alta, 5 linhas, **Detalhes** suave + **Ver no gráfico** primário; nunca “Negociar”). ≥ 1280 px: Conselheiro e resumo numa coluna de 300–380 px à esquerda e cartões em grade à direita.
+
 ### Navigation
+- Barra inferior do celular: Início · Posição · Ativo · Plano · Mais (Notícias, Histórico e Configurações ficam em “Mais”).
 - Barra lateral (desktop) e barra inferior (celular) com ícones Lucide (traço 1,75; 2,25 no ativo) e rótulos de 12 px; item ativo com folha elevada e negrito. Selo **JFA** (quadrado amarelo de 28 px, raio 10 px, letras pretas) + “BBDC MONITOR” na barra lateral e na barra superior do celular.
 
 ### Gráfico de preço (signature)
@@ -297,6 +310,7 @@ Raios do preset (o padrão do Tailwind é zerado): `xs` 4 px, `sm` 6 px (selects
 - **Erro:** ícone de alerta em tinta (sem cor de estado), problema + o que fazer, `role="alert"`, ação “Tentar de novo”.
 - **Sem conexão:** linha tracejada com ícone e o horário do último dado salvo, `role="status"`.
 - **Carregando:** esqueleto na largura do texto que vem, contêiner com `aria-busy` e texto para leitor de tela.
+- **Número-resposta:** `type-figure` (30–40 px, peso 700, largura 90%, tabular): só o total da Posição.
 - **Procedência:** selo em pílula com a fonte (“MT5 · corretora”) e “negócio hh:mm:ss · há N s · atrasado” (qualidade pela regra da spec 040).
 - Veredito e tarja são **do plano**: saúde técnica usa estados comuns, nunca veredito nem tarja.
 

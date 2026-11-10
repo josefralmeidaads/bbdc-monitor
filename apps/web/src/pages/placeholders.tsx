@@ -36,6 +36,7 @@ export function HistoryPage() {
 
 export function MorePage() {
   const hints: Partial<Record<string, string>> = {
+    [paths.news]: "Comunicados oficiais, com fonte e data",
     [paths.history]: "Lançamentos e auditoria",
     [paths.settings]: "Tema e, depois, avisos",
   };

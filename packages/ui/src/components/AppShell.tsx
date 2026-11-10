@@ -37,7 +37,11 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-const MAIN_ID = "conteudo";
+/** Id do `<main>`: alvo do skip link, do foco na troca de tela e dos portais do Radix (menus/popovers ficam num landmark). */
+export const MAIN_ID = "conteudo";
+
+/** Onde menus e popovers abrem: dentro do `<main>` (axe `region`); sem AppShell, o Radix usa o `<body>`. */
+export const portalContainer = (): HTMLElement | null => (typeof document === "undefined" ? null : document.getElementById(MAIN_ID));
 
 export function AppShell({
   brand,

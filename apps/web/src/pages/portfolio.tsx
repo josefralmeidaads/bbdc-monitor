@@ -2,7 +2,8 @@ import { PLAN_SYMBOL, portfolioResponseSchema, type DataQualityDto, type Holding
 import { apiFetch } from "../auth.js";
 import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { directionOf, formatAge, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrl, formatSignedPct } from "../format.js";
+import type { ReactNode } from "react";
+import { directionOf, formatAge, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrlPct } from "../format.js";
 
 async function fetchPortfolio(signal: AbortSignal): Promise<PortfolioResponse> {
   const response = await apiFetch("/api/v1/portfolio", { signal });
@@ -16,7 +17,7 @@ export function usePortfolio<T = PortfolioResponse>(select?: (portfolio: Portfol
   return useQuery({ queryKey: ["portfolio"], queryFn: ({ signal }) => fetchPortfolio(signal), refetchInterval: 2_000, select: select ?? ((p) => p as T) });
 }
 
-const LABEL_TEXT: Record<RecommendationLabel, string> = {
+export const LABEL_TEXT: Record<RecommendationLabel, string> = {
   MANTER: "Manter",
   AVALIAR_COMPRA: "Avaliar compra",
   AVALIAR_VENDA: "Avaliar venda",
@@ -33,13 +34,13 @@ const SOURCE_TEXT: Record<QuoteSourceDto["name"], string> = {
 };
 
 /** Selo da fonte com o atraso **declarado** (nunca medido, nunca “ao vivo”). BRAPI fica só para snapshots antigos do banco, que nunca marcam a posição. */
-function sourceSeal(source: QuoteSourceDto): string {
+export function sourceSeal(source: QuoteSourceDto): string {
   const name = SOURCE_TEXT[source.name];
   return source.declaredDelaySeconds ? `${name} · ~${Math.round(source.declaredDelaySeconds / 60)} min` : name;
 }
 
 /** O que o horário significa para cada fonte. */
-const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
+export const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
   FAKE: "negócio de ",
   BRAPI: "horário informado pela brapi: ",
   B3_COTAHIST: "pregão de ",
@@ -57,6 +58,38 @@ export const QUALITY_TEXT: Record<DataQualityDto, string> = {
 };
 
 const DASH = "—";
+
+type MarkDto = NonNullable<HoldingDto["mark"]>;
+
+/**
+ * Procedência do preço que marcou a posição (ADR-0006): selo da fonte, o que o horário significa, horário, idade e qualidade.
+ * Mesma linha na Início e na Posição; `lead` entra entre o selo e o horário (ex.: "BBDC3 a 13,27 · ").
+ */
+export function QuoteProvenance({ mark, lead }: { mark: MarkDto; lead?: ReactNode }) {
+  return (
+    <>
+      <Seal>{sourceSeal(mark.source)}</Seal> {lead}
+      {TIMESTAMP_PREFIX[mark.source.name]}
+      {mark.source.name === "MT5" ? formatDateTimeSeconds(mark.marketTimestamp) : formatDateTime(mark.marketTimestamp)} · {formatAge(mark.quoteAgeSeconds)} ·{" "}
+      {QUALITY_TEXT[mark.dataQuality]}
+    </>
+  );
+}
+
+/** DR-04: desatualizado ainda marca a posição, mas sempre com aviso explícito (sem cor: texto basta). */
+export function StaleQuoteNotice({ mark, className = "mt-0 mb-3" }: { mark: MarkDto | null; className?: string }) {
+  if (mark?.dataQuality !== "DESATUALIZADO") return null;
+  return <p className={`${className} max-w-[65ch] text-note font-bold`}>Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.</p>;
+}
+
+/** Sem posição lançada (antes do seed): mesmo texto na Início e na Posição. */
+export function NoHoldingState() {
+  return (
+    <EmptyState title="Nenhuma posição lançada.">
+      A compra de 40 BBDC3 aparece aqui depois do seed da carteira (<code>pnpm db:seed</code>).
+    </EmptyState>
+  );
+}
 
 /** Tarja do plano no topo do Início. Hoje só o gate de dados a emite (tarja preta). */
 export function portfolioTarja(portfolio: PortfolioResponse | undefined) {
@@ -122,13 +155,7 @@ export function PositionSection({ portfolio }: { portfolio: PortfolioResponse })
   const holding = portfolio.holdings.find((h) => h.symbol === PLAN_SYMBOL);
   return (
     <Section id="posicao" question="Quanto vale a posição?">
-      {holding ? (
-        <HoldingFacts holding={holding} />
-      ) : (
-        <EmptyState title="Nenhuma posição lançada.">
-          A compra de 40 BBDC3 aparece aqui depois do seed da carteira (<code>pnpm db:seed</code>).
-        </EmptyState>
-      )}
+      {holding ? <HoldingFacts holding={holding} /> : <NoHoldingState />}
     </Section>
   );
 }
@@ -138,12 +165,7 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
   const price = mark ? formatBrl(mark.price) : DASH;
   return (
     <>
-      {mark?.dataQuality === "DESATUALIZADO" && (
-        // DR-04: desatualizado ainda marca a posição, mas sempre com aviso explícito (sem cor: texto basta).
-        <p className="mt-0 mb-3 max-w-[65ch] text-note font-bold">
-          Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.
-        </p>
-      )}
+      <StaleQuoteNotice mark={mark} />
       {/* Mesmas linhas, nomes e ordem do cartão da XP (decisão 10/11/2026) para conferir item a item. */}
       <FactList>
         <Fact label="Quantidade">
@@ -156,11 +178,7 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
           label="Preço atual"
           hint={
             mark ? (
-              <>
-                <Seal>{sourceSeal(mark.source)}</Seal> {TIMESTAMP_PREFIX[mark.source.name]}
-                {mark.source.name === "MT5" ? formatDateTimeSeconds(mark.marketTimestamp) : formatDateTime(mark.marketTimestamp)} ·{" "}
-                {formatAge(mark.quoteAgeSeconds)} · {QUALITY_TEXT[mark.dataQuality]}
-              </>
+              <QuoteProvenance mark={mark} />
             ) : (
               "nenhuma cotação válida"
             )
@@ -174,7 +192,7 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
         <Fact label="Resultado total" hint="lucro não realizado, desde a compra">
           {holding.grossPnl && holding.grossPnlPct ? (
             <Delta direction={directionOf(holding.grossPnl)}>
-              {`${formatSignedBrl(holding.grossPnl)} (${formatSignedPct(holding.grossPnlPct)})`}
+              {formatSignedBrlPct(holding.grossPnl, holding.grossPnlPct)}
             </Delta>
           ) : (
             DASH

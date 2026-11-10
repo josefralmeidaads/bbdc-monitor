@@ -26,7 +26,7 @@ Uma régua horizontal de preço com as faixas do plano (risco 11,50/12,00/12,40 
 Contraste de cada par texto/fundo a validar automaticamente (ticket D-01); valores podem ser ajustados para atingir AA.
 
 ## Componentes base (shadcn/ui + Radix, Lucide)
-> **Ticket 05:** base feita com elementos nativos + Tailwind + Lucide (`packages/ui`), sem shadcn/Radix: nada ainda precisa de diálogo, menu ou popover. shadcn/ui + Radix entram no primeiro componente que precise de foco preso (`ExplainDialog`, ticket 14).
+> **Ticket 05:** base feita com elementos nativos + Tailwind + Lucide (`packages/ui`), sem shadcn/Radix: nada ainda precisa de diálogo, menu ou popover. shadcn/ui + Radix entraram no ticket 37 (10/11/2026): `cn()`, cva, Card, Popover/InfoTip, DropdownMenu, StatList, Separator (ADR-0009, adendo). `Dialog` (foco preso, `ExplainDialog` do ticket 14) exige nonce na CSP antes do primeiro uso.
 
 `AppShell` (bottom nav < 1024, sidebar ≥ 1024), `MoneyValue` (pt-BR, sinal textual “+”/“−” e ícone ▲▼), `FreshnessBadge`, `QuoteTransparencyPanel`, `PlanRuler`, `RecommendationCard` + `ExplainDialog`, `ScenarioTable`, `TransactionForm` com confirmação, `AlertHistoryList`, `EmptyState`, `ErrorState`, `OfflineBanner`, `Skeleton`, `ChartWithTable` (Recharts lazy + tabela alternativa).
 

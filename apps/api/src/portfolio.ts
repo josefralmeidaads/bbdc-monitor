@@ -1,8 +1,12 @@
 import { DECISION_SUPPORT_DISCLAIMER, PLAN_SYMBOL, type HoldingDto, type PortfolioResponse } from "@bbdc/contracts";
 import {
   B3_CALENDAR,
+  barBucketStart,
   classifyFreshness,
+  computeDayResult,
   computePortfolio,
+  saoPauloDate,
+  toFixed2,
   type B3Calendar,
   type CashLedgerEntry,
   type MarketSegment,
@@ -20,6 +24,8 @@ export interface PortfolioReadPort {
     market: MarketSegment,
     options?: { excludeSources?: readonly QuoteSourceName[] },
   ): Promise<(NormalizedQuote & { id: string }) | null>;
+  /** Fechamento (última barra M1) antes de `before`: a base do resultado do dia, a mesma do gráfico (ADR-0011). */
+  lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null>;
 }
 
 export interface PortfolioOptions {
@@ -57,6 +63,7 @@ export async function getPortfolio(
     quote && markTimestamp && dataQuality && dataQuality !== "INDISPONIVEL" ? { ...quote, marketTimestamp: markTimestamp, dataQuality } : null;
 
   const portfolio = computePortfolio({ transactions, cashLedger, marks: usableQuote ? { [PLAN_SYMBOL]: usableQuote.price } : {} });
+  const day = usableQuote ? await dayResultOf(port, transactions, toFixed2(usableQuote.price), usableQuote.marketTimestamp) : null;
 
   const holdings = portfolio.holdings.map((holding): HoldingDto => {
     const valuation = holding.valuation;
@@ -83,6 +90,7 @@ export async function getPortfolio(
       marketValue: valuation?.marketValue ?? null,
       grossPnl: valuation?.grossPnl ?? null,
       grossPnlPct: valuation?.grossPnlPct ?? null,
+      day: marked ? day : null,
     };
   });
 
@@ -98,4 +106,13 @@ export async function getPortfolio(
     disclaimer: DECISION_SUPPORT_DISCLAIMER,
     servedAt: now.toISOString(),
   };
+}
+
+/** DR-07 com o preço que marcou a posição e o fechamento do pregão anterior ao da cotação (lote padrão, como o gráfico). */
+async function dayResultOf(port: PortfolioReadPort, transactions: Transaction[], price: string, markTimestamp: Date): Promise<HoldingDto["day"]> {
+  const sessionStart = barBucketStart(markTimestamp, "1D");
+  const sessionDate = saoPauloDate(sessionStart);
+  const previousClose = await port.lastCloseBefore(PLAN_SYMBOL, MARK_MARKET, sessionStart);
+  const day = computeDayResult({ transactions, symbol: PLAN_SYMBOL, sessionDate, price, previousClose });
+  return day && { sessionDate, ...day };
 }

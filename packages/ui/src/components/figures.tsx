@@ -1,5 +1,7 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { cva, type VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
+import { cn } from "../cn.js";
 
 export type DeltaDirection = "up" | "down" | "flat";
 
@@ -27,23 +29,28 @@ export function Delta({ direction, children, stale = false }: DeltaProps) {
   );
 }
 
-export type BadgeTone = "gain" | "loss" | "neutral";
+// Fundo e borda com opacidade baixa: lê bem nos dois temas sem pesar (contraste AA vem do texto).
+export const badgeVariants = cva("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-detail font-semibold", {
+  variants: {
+    tone: {
+      gain: "border-gain/30 bg-gain/10 text-gain",
+      loss: "border-loss/30 bg-loss/10 text-loss",
+      neutral: "border-rule bg-sheet-2 text-ink-2",
+    },
+  },
+});
+
+export type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>["tone"]>;
 
 export interface BadgeProps {
   tone: BadgeTone;
   /** Palavra (e ícone Lucide, se houver): “Alta”, “Queda”. A cor só reforça. */
   children: ReactNode;
+  className?: string;
 }
 
-// Fundo e borda com opacidade baixa: lê bem nos dois temas sem pesar (contraste AA vem do texto).
-const badgeTone: Record<BadgeTone, string> = {
-  gain: "border-gain/30 bg-gain/10 text-gain",
-  loss: "border-loss/30 bg-loss/10 text-loss",
-  neutral: "border-rule bg-sheet-2 text-ink-2",
-};
-
-export function Badge({ tone, children }: BadgeProps) {
-  return <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-detail font-semibold ${badgeTone[tone]}`}>{children}</span>;
+export function Badge({ tone, children, className }: BadgeProps) {
+  return <span className={cn(badgeVariants({ tone }), className)}>{children}</span>;
 }
 
 export interface SealProps {

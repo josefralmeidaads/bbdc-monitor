@@ -2,10 +2,12 @@ import { barsResponseSchema, MAX_RANGE_FOR_TIMEFRAME, PLAN_SYMBOL, type BarDto, 
 import { Badge, Button, compareDecimal, DataTable, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton, type BadgeTone, type DataTableColumn } from "@bbdc/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
-import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { AssetLogo } from "../../AssetLogo.js";
+import { ASSET_TABLE_ID } from "../../navigation.js";
 import { apiFetch } from "../../auth.js";
 import { QUALITY_TEXT, usePortfolio } from "../portfolio.js";
 import type { ChartKind } from "./PriceChart.js";
@@ -187,12 +189,21 @@ function barColumns(timeframe: BarTimeframeDto, lastDay: string): Array<DataTabl
 }
 
 /** Tabela alternativa (leitor de tela, teclado, conferência): montada só quando aberta; 20 por página. */
+// `#tabela` (botão “Detalhes” da Posição, ticket 36): já abre a tabela e rola até ela.
 function BarsTable({ bars, symbol, timeframe, word }: { bars: readonly BarDto[]; symbol: ChartSymbol; timeframe: BarTimeframeDto; word: string }) {
-  const [open, setOpen] = useState(false);
+  const { hash } = useLocation();
+  const [open, setOpen] = useState(hash === `#${ASSET_TABLE_ID}`);
+  const ref = useRef<HTMLDetailsElement>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (hash !== `#${ASSET_TABLE_ID}` || scrolled.current) return;
+    scrolled.current = true;
+    ref.current?.scrollIntoView({ block: "start" });
+  }, [hash]);
   const lastDay = bars.length ? formatDayMonth(bars.at(-1)!.start) : "";
   const columns = useMemo(() => barColumns(timeframe, lastDay), [timeframe, lastDay]);
   return (
-    <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details id={ASSET_TABLE_ID} ref={ref} open={open} className="mt-1 scroll-mt-20" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="min-h-11 cursor-pointer py-2 text-link">Ver os dados em tabela</summary>
       {open && (
         <div className="mt-2">

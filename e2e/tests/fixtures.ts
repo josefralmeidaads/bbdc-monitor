@@ -3,6 +3,7 @@ import { test as base, type Page } from "@playwright/test";
 
 export const routes = [
   { path: "/", title: "Início" },
+  { path: "/posicao", title: "Posição" },
   { path: "/ativo", title: "Ativo BBDC3" },
   { path: "/plano", title: "Plano e alertas" },
   { path: "/noticias", title: "Notícias" },
@@ -56,6 +57,8 @@ export const portfolioWithQuote: PortfolioResponse = portfolioResponseSchema.par
       marketValue: "531.20",
       grossPnl: "22.80",
       grossPnlPct: "4.48",
+      // CA do ticket 13: 13,28 contra o fechamento anterior 13,03 ⇒ R$ 10,00 (+1,92%, base 521,20).
+      day: { sessionDate: "2026-11-09", quantity: 40, reference: "13.03", dayResult: "10.00", dayPct: "1.92" },
     },
   ],
   cash: { unappliedBalance: "486.56", budget: "1000.00", reconciledAt: "2026-11-09T16:02:00.000Z" },
@@ -83,6 +86,7 @@ export const portfolioWithManualQuote: PortfolioResponse = portfolioResponseSche
       marketValue: "536.80",
       grossPnl: "28.40",
       grossPnlPct: "5.59",
+      day: { sessionDate: "2026-11-09", quantity: 40, reference: "13.03", dayResult: "15.60", dayPct: "2.99" },
     },
   ],
   servedAt: "2026-11-09T19:40:00.000Z",
@@ -107,9 +111,38 @@ export const portfolioWithMt5Quote: PortfolioResponse = portfolioResponseSchema.
       marketValue: "536.00",
       grossPnl: "27.60",
       grossPnlPct: "5.43",
+      day: { sessionDate: "2026-11-09", quantity: 40, reference: "13.03", dayResult: "14.80", dayPct: "2.84" },
     },
   ],
   servedAt: "2026-11-09T20:19:41.000Z",
+});
+
+/**
+ * Cenário do print do app XP (10/11/2026 14:27), usado só para validar a tela Posição: 40 × 13,27 = 530,80;
+ * resultado total +22,40 (+4,41% sobre 508,40); dia −6,00 contra 13,42 (−1,12% pela base DR-07; a XP mostra −1,18%).
+ */
+export const portfolioLikeXpPrint: PortfolioResponse = portfolioResponseSchema.parse({
+  ...portfolioWithMt5Quote,
+  holdings: [
+    {
+      ...portfolioWithMt5Quote.holdings[0],
+      mark: {
+        quoteId: "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+        price: "13.27",
+        marketTimestamp: "2026-11-10T17:27:00.000Z",
+        receivedAt: "2026-11-10T17:27:02.000Z",
+        quoteAgeSeconds: 2,
+        dataQuality: "ATRASADO",
+        isRealtimeVerified: false,
+        source: { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null },
+      },
+      marketValue: "530.80",
+      grossPnl: "22.40",
+      grossPnlPct: "4.41",
+      day: { sessionDate: "2026-11-10", quantity: 40, reference: "13.42", dayResult: "-6.00", dayPct: "-1.12" },
+    },
+  ],
+  servedAt: "2026-11-10T17:27:02.000Z",
 });
 
 export async function mockHealth(page: Page, body: HealthResponse): Promise<void> {
@@ -119,7 +152,7 @@ export async function mockHealth(page: Page, body: HealthResponse): Promise<void
 /** Mesma carteira sem nenhuma cotação utilizável. */
 export const portfolioWithoutQuote: PortfolioResponse = portfolioResponseSchema.parse({
   ...portfolioWithQuote,
-  holdings: [{ ...portfolioWithQuote.holdings[0]!, mark: null, marketValue: null, grossPnl: null, grossPnlPct: null }],
+  holdings: [{ ...portfolioWithQuote.holdings[0]!, mark: null, marketValue: null, grossPnl: null, grossPnlPct: null, day: null }],
   recommendation: {
     label: "DADOS_INSUFICIENTES",
     explanation: "Sem cotação válida de BBDC3. Nenhum preço é estimado ou inventado.",

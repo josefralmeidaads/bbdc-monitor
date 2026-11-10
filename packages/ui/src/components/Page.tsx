@@ -6,16 +6,25 @@ export interface PageProps {
   title: string;
   /** `<Tarja>` do plano, acima do título: fica fora da coluna de conteúdo para sangrar até a borda. */
   tarja?: ReactNode;
+  /** Controle à esquerda do título (ex.: voltar). Com ele, o cabeçalho fica compacto como no app da corretora (tela Posição). */
+  leading?: ReactNode;
   children: ReactNode;
 }
 
-export function Page({ title, tarja, children }: PageProps) {
+export function Page({ title, tarja, leading, children }: PageProps) {
   return (
     <>
       {tarja}
       <div className="mx-auto max-w-(--content-max)">
         <title>{`${title} · ${APP_TITLE}`}</title>
-        <h1 className="type-page-title mt-6 mb-2">{title}</h1>
+        {leading ? (
+          <div className="mt-4 mb-2 flex items-center gap-3">
+            {leading}
+            <h1 className="type-dialog-title m-0">{title}</h1>
+          </div>
+        ) : (
+          <h1 className="type-page-title mt-6 mb-2">{title}</h1>
+        )}
         {children}
       </div>
     </>

@@ -5,6 +5,7 @@ import { AuthGate } from "./auth.js";
 import { bottomItems, paths, sidebarItems } from "./navigation.js";
 import { HomePage } from "./pages/HomePage.js";
 import { AssetPage } from "./pages/asset/AssetPage.js";
+import { PositionPage } from "./pages/position/PositionPage.js";
 import { HistoryPage, MorePage, NewsPage, NotFoundPage, PlanPage } from "./pages/placeholders.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 
@@ -39,6 +40,7 @@ function Shell() {
     >
       <Routes>
         <Route path={paths.home} element={<HomePage />} />
+        <Route path={paths.position} element={<PositionPage />} />
         <Route path={paths.asset} element={<AssetPage />} />
         <Route path={paths.plan} element={<PlanPage />} />
         <Route path={paths.news} element={<NewsPage />} />

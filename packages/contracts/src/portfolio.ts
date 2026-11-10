@@ -47,6 +47,22 @@ export const holdingSchema = z.object({
   marketValue: money.nullable(),
   grossPnl: money.nullable(),
   grossPnlPct: percent.nullable(),
+  /**
+   * Resultado do dia (DR-07) pelo MESMO preço que marca a posição: `quantidade na abertura × (preço − fechamento anterior)`.
+   * Base do % = `quantidade × fechamento anterior` (a XP usa o valor aplicado e pode mostrar outro %). Fechamento anterior =
+   * última barra M1 do LOTE PADRÃO antes do pregão da cotação (nunca o fracionário, ADR-0006 §4). `null` sem cotação
+   * elegível, sem barra do pregão anterior ou sem posição na abertura (compra no próprio dia) — nunca zero inventado.
+   */
+  day: z
+    .object({
+      /** Pregão da cotação (`AAAA-MM-DD`, São Paulo): com cotação velha, o resultado é daquele pregão, não de hoje. */
+      sessionDate: z.iso.date(),
+      quantity: z.number().int().positive(),
+      reference: money,
+      dayResult: money,
+      dayPct: percent,
+    })
+    .nullable(),
 });
 
 export const portfolioResponseSchema = z.object({

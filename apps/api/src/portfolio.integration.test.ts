@@ -1,6 +1,6 @@
 import { portfolioResponseSchema } from "@bbdc/contracts";
 import { prepareTestDatabase, type Database } from "@bbdc/database";
-import { parseManualQuote } from "@bbdc/domain";
+import { parseManualQuote, type PriceBar } from "@bbdc/domain";
 import { FakeProvider, fakeQuote } from "@bbdc/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
@@ -69,6 +69,7 @@ describe("GET /api/v1/portfolio", () => {
         marketValue: row.marketValue,
         grossPnl: row.grossPnl,
         grossPnlPct: row.grossPnlPct,
+        day: null, // nenhuma barra do pregão anterior gravada
       },
     ]);
     expect(body.recommendation).toBeNull(); // plano ainda não avaliado (ticket 14)
@@ -202,5 +203,55 @@ describe("GET /api/v1/portfolio", () => {
 
     expect(response.body).not.toContain("12.65");
     expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
+  describe("resultado do dia (DR-07, tela Posição — ticket 36)", () => {
+    const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`);
+    /** Última barra M1 de um pregão (17:54 SP soma o leilão), só o fechamento importa aqui. */
+    const closeBar = (date: string, close: string): PriceBar => ({ start: sp(date, "17:54"), open: close, high: close, low: close, close, volume: "1000" });
+    const saveClose = (symbol: "BBDC3" | "BBDC3F", date: string, close: string) =>
+      database.saveBars({ symbol, market: symbol === "BBDC3" ? "LOTE_PADRAO" : "FRACIONARIO", source: "MT5", bars: [closeBar(date, close)], receivedAt: NOW });
+
+    // Casos independentes (valores conferidos à mão, não recalculados como o código faz):
+    // - print do app XP (10/11/2026 14:27): 13,27 contra fechamento anterior 13,42 ⇒ −R$ 6,00; XP mostra −1,18% (base valor aplicado,
+    //   6,00 ÷ 508,40); DR-07 usa a base do fechamento anterior: 6,00 ÷ (40 × 13,42 = 536,80) = −1,12%.
+    // - captura do ticket 13 (09/11/2026 16:51): 13,43 contra 13,03 ⇒ +R$ 16,00; base 521,20 ⇒ +3,07% (XP: 3,15%).
+    it.each([
+      { case: "print XP 14:27", price: "13.27", previousClose: "13.42", dayResult: "-6.00", dayPct: "-1.12" },
+      { case: "captura 16:51", price: "13.43", previousClose: "13.03", dayResult: "16.00", dayPct: "3.07" },
+    ])("$case: $price contra $previousClose ⇒ $dayResult ($dayPct%)", async (row) => {
+      await saveClose("BBDC3", "2026-11-06", row.previousClose);
+      await saveClose("BBDC3F", "2026-11-06", "13.60"); // fracionário nunca é a base (ADR-0006 §4)
+      await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: row.price, marketTimestamp: sp("2026-11-09", "14:27") })] }));
+
+      const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+      expect(body.holdings[0]?.day).toEqual({ sessionDate: "2026-11-09", quantity: 40, reference: row.previousClose, dayResult: row.dayResult, dayPct: row.dayPct });
+    });
+
+    it("sem barra do pregão anterior ⇒ `day: null` (nunca zero inventado)", async () => {
+      await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "13.27", marketTimestamp: sp("2026-11-09", "14:27") })] }));
+
+      const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+      expect(body.holdings[0]?.day).toBeNull();
+    });
+
+    it("no pregão da compra (06/11) não há posição na abertura ⇒ `day: null`", async () => {
+      await saveClose("BBDC3", "2026-11-05", "12.80");
+      await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "12.90", marketTimestamp: sp("2026-11-06", "15:00") })] }));
+
+      const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+      expect(body.holdings[0]?.day).toBeNull();
+    });
+
+    it("sem cotação elegível ⇒ `day: null`", async () => {
+      await saveClose("BBDC3", "2026-11-06", "13.42");
+
+      const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
+
+      expect(body.holdings[0]?.day).toBeNull();
+    });
   });
 });

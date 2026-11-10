@@ -31,9 +31,9 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 |---|---|---|---|
 | RF-01 / critérios finais 2–3 | 06 ✅ | domínio DR-19 + integração `GET /portfolio` + E2E Visão geral | [06-carteira](evidence/06-carteira/README.md) |
 | RF-02 | 14 | `evaluatePlan` + E2E “Entender motivo” | — |
-| RF-03 | 13 | domínio DR-07 | — |
+| RF-03 | 13, 36 ✅ (dia em `GET /portfolio`) | domínio DR-07 + integração `GET /portfolio` (`day`) + E2E Posição | [36-tela-posicao](evidence/36-tela-posicao/README.md) |
 | RF-04 | 13 | domínio DR-19 | — |
-| RF-05 | 17 ✅, 35 ✅ (BBDC3F) | E2E por viewport + axe (legenda e tabela abertas) + integração `GET /bars` | [17-tela-do-ativo](evidence/17-tela-do-ativo/README.md) |
+| RF-05 | 17 ✅, 35 ✅ (BBDC3F), 36 ✅ (tela Posição), 37 (shadcn/Radix, fase 1 ✅) | E2E por viewport + axe (legenda e tabela abertas) + integração `GET /bars` | [17-tela-do-ativo](evidence/17-tela-do-ativo/README.md) |
 | RF-06 | 14, 15, 16 | dedup/histerese + integração concorrente | — |
 | RF-07 | 11 | domínio custo médio + integração transacional | — |
 | RF-08 / critério final 4 | 07, 34 (MT5; 09 brapi cancelado em 10/11) | `classifyFreshness` (casos 090 §3) + `Mt5Provider` + ponte (`test_bridge.py`) | [R-03](research/2026-11-09-r03-brapi-poc.md) |

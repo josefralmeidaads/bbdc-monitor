@@ -43,7 +43,8 @@
 | 33 | S-08 | Estudo de hospedagem (sem contratar) | 06 | P2 | 2 | 32 |
 | 34 | M-10 | Cotação em segundos via MetaTrader 5 da corretora ✅ | 03 | P1 | 5 | — |
 | 35 | M-11 | Série BBDC3F (fracionário) no gráfico do ativo | 03 | P3 | 2 | 17 |
-| 36 | P-08 | Tela “Posição” no menu (cartão da carteira no estilo do app XP; adendo de 10/11) | 02 | P2 | 3 | 35 |
+| 36 | P-08 | Tela “Posição” no menu (cartão da carteira no estilo do app XP; adendo de 10/11) ✅ | 02 | P2 | 3 | 35 |
+| 37 | D-03 | Fundação shadcn/ui + Radix no design system (A1; fase 1 ✅, fase 2 ready) | 05 | P1 | 5 | — |
 
 \*P0 antes de qualquer exposição fora do localhost. Estimativa relativa em pontos (1, 2, 3, 5, 8).
 

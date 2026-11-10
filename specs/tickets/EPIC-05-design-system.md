@@ -18,3 +18,6 @@ Objetivo: UI calma, legível e acessível em 320–1920 px. Requisitos: RNF-03..
 - [ ] `prefers-reduced-motion` zera animações; foco visível em todos os controles.
 - [ ] Fontes self-hosted (sem Google Fonts em runtime, se possível — CSP).
 **Testes:** unit de contraste; E2E de navegação por teclado + axe.
+
+## 37 · Fundação shadcn/ui + Radix (D-03) — P1 · 5 pts
+**Entrega:** `cn()`, cva, primitivos do Radix e apelidos do shadcn sobre os tokens Atlas/JFA; Button/Badge migrados; Card, Popover, InfoTip, DropdownMenu, StatList, Separator. Estado e CA no arquivo do ticket: [37](issues/37-fundacao-shadcn-radix.md).

@@ -71,6 +71,29 @@
   --color-on-preta: var(--on-preta);
   --color-focus: var(--focus);
   --shadow-dialog: var(--shadow-dialog);
+
+  /*
+   * Apelidos do shadcn/ui (ticket 37): os MESMOS tokens com o nome que o CLI do shadcn gera, para colar um
+   * componente sem inventar cor. Não há valor novo aqui — a fonte de verdade continua sendo tokens.css.
+   * Nos componentes deste pacote, prefira os nomes Atlas (ground, sheet, ink…).
+   */
+  --color-background: var(--ground);
+  --color-foreground: var(--ink);
+  --color-card: var(--sheet);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--sheet);
+  --color-popover-foreground: var(--ink);
+  --color-primary-foreground: var(--on-primary);
+  --color-secondary: var(--sheet-2);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--sheet-2);
+  --color-muted-foreground: var(--ink-2);
+  --color-accent: var(--sheet-2);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--loss);
+  --color-border: var(--rule);
+  --color-input: var(--rule-strong);
+  --color-ring: var(--focus);
 }
 
 /* ---------- Papéis tipográficos (DESIGN.md › Typography) ---------- */
@@ -98,6 +121,16 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   text-wrap: balance;
+}
+/* Número-resposta da tela Posição (“Total em Bolsa”): grande, mas sem a caixa alta do veredito. */
+@utility type-figure {
+  font-size: clamp(30px, 8.5vw, 40px);
+  font-weight: 700;
+  font-stretch: 90%;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 @utility type-dialog-title {
   font-size: 22px;
