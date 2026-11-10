@@ -297,10 +297,10 @@ Compacta, no formato do cartão “Carteira” do app da corretora, com a marca 
 ### Gráfico de preço (signature)
 `lightweight-charts@5.2.1` (ADR-0011), barras de 1 min do MT5.
 - **Cabeçalho:** sem cursor, o **dia** — `Dia 10/11 · Fech. ant. 13,42 · Abr 13,48 · Máx 13,63 · Mín 13,18 · Fch 13,31` (“Fch” só com o pregão encerrado; antes “Atual”); com o cursor, o candle (com Vol). Abaixo do gráfico, seção **“Como foi o dia de BBDC3?”** (`StatList`) na ordem do app da corretora.
-- **Candles:** corpos cheios `--chart-up`/`--chart-down`, sem borda; volume embaixo (14% da altura, 35% de opacidade).
+- **Candles:** corpos cheios `--chart-up`/`--chart-down`, sem borda; **doji (abertura = fechamento) em traço neutro `--ink-2`**, como o traço branco/cinza do Home Broker; volume embaixo (14% da altura, 35% de opacidade), doji também neutro.
 - **Eixo:** preço com 4 casas à direita; dia “10/11” e hora no eixo de tempo; grade horizontal em `--rule`.
 - **Cursor:** linhas sólidas (horizontal `--ink-2`, vertical `--ink-3`); etiqueta de preço **cinza com ponta** (`--rule-strong`, texto `--ink`); etiqueta de hora escura “10/11 11:23”.
-- **Último preço:** linha tracejada e etiqueta **com ponta** na cor do último candle (verde subiu, vermelho caiu).
+- **Último preço:** linha tracejada e etiqueta **com ponta** na direção do último candle pela regra do **tick zero** (ticket 41): corpo decide; doji compara com o fechamento anterior; no mesmo preço, herda a última direção que mudou (leilão 18:05 a 13,31 depois de 13,32→13,31 ⇒ vermelho, como a corretora). Sem nenhuma mudança: cinza `--ink-2` com texto `--sheet`.
 - **Linha da posição:** tracejada verde no fechamento anterior; etiqueta do eixo verde-escura com letras verdes e ponta; à esquerda, chip **“40 C”** com ícone de carteira (mesmo verde-escuro) + pílula clara com o resultado do dia. **Sem o “×” de zerar**: o app não negocia.
 - **Custo médio:** linha amarela tracejada com título; entra na escala só pelo botão.
 - **Logo do emissor** (`AssetLogo`): círculo vermelho Bradesco com o símbolo em branco, 18–20 px, decorativo (`alt=""`), ao lado do ticker.

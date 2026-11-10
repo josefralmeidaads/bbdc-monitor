@@ -25,8 +25,8 @@ import {
 } from "lightweight-charts";
 import { Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { compareDecimal } from "@bbdc/ui";
 import { formatBrl } from "../../format.js";
+import { bodyTrend, isDoji, trendAt, type CandleTrend } from "./candle-trend.js";
 import type { HoverStore } from "./hover-store.js";
 
 export type ChartKind = "candle" | "line" | "area" | "bar";
@@ -139,8 +139,8 @@ function axisText(decimal: string): string {
   const [int = "0", frac = ""] = decimal.split(".");
   return `${int},${frac.padEnd(4, "0")}`;
 }
-/** Subiu ou ficou igual? Comparação de string decimal (sem float, DR-01). */
-const closedUp = (b: BarDto) => compareDecimal(b.close, b.open) >= 0;
+/** Cor de cada direção (`candleTrend`): doji/estável é a tinta neutra, como o traço branco/cinza do Home Broker. */
+const trendColor = (trend: CandleTrend, p: Palette) => ({ up: p.up, down: p.down, flat: p.ink2 })[trend];
 /** Fundo verde escuro das etiquetas da posição: mesmo 15% do chip HTML (`color-mix(var(--gain) 15%, var(--sheet))`). */
 const POSITION_TINT = 0.15;
 
@@ -285,7 +285,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   hoverRef.current = hover;
   const fittedFor = useRef<string | null>(null);
   /** O que já está desenhado: decide entre `update` (só a cauda mudou) e `setData` (histórico novo). */
-  const drawn = useRef<{ series: ISeriesApi<SeriesType>; bars: readonly BarDto[] } | null>(null);
+  const drawn = useRef<{ series: ISeriesApi<SeriesType>; bars: readonly BarDto[]; palette: Palette } | null>(null);
 
   // Um gráfico por montagem: tema, tipo e dados mudam por `applyOptions`/`setData`, sem recriar o canvas.
   useEffect(() => {
@@ -369,15 +369,19 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   useEffect(() => {
     if (!series || !seriesKind || !chart) return;
     const ohlc = isOhlc(seriesKind);
+    // Doji (abertura = fechamento) desenhado neutro, como na corretora; os demais usam o verde/vermelho da série.
+    const neutral = palette.ink2;
+    const dojiColors = seriesKind === "candle" ? { color: neutral, wickColor: neutral, borderColor: neutral } : { color: neutral };
     const point = (b: BarDto) =>
       ohlc
-        ? { time: toChartTime(b.start), open: toPlot(b.open), high: toPlot(b.high), low: toPlot(b.low), close: toPlot(b.close) }
+        ? { time: toChartTime(b.start), open: toPlot(b.open), high: toPlot(b.high), low: toPlot(b.low), close: toPlot(b.close), ...(isDoji(b) ? dojiColors : {}) }
         : { time: toChartTime(b.start), value: toPlot(b.close) };
-    const tail = tailFrom(drawn.current?.series === series ? drawn.current.bars : null, bars);
+    const sameDrawing = drawn.current?.series === series && drawn.current.palette === palette;
+    const tail = tailFrom(sameDrawing ? drawn.current!.bars : null, bars);
     // A cada 2 s no pregão só o candle corrente muda (ou nasce um): `update` redesenha a ponta, não ~2.000 pontos.
     if (tail === null) series.setData(bars.map(point));
     else for (const b of bars.slice(tail)) series.update(point(b));
-    drawn.current = { series, bars };
+    drawn.current = { series, bars, palette };
     // Só ao abrir ou trocar o tempo: o incremento de 2 s não tira o usuário de onde ele arrastou.
     if (fittedFor.current === viewKey) return;
     fittedFor.current = viewKey;
@@ -385,12 +389,12 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     const visible = 180;
     if (bars.length > visible) chart.timeScale().setVisibleLogicalRange({ from: bars.length - visible, to: bars.length + 6 });
     else chart.timeScale().fitContent();
-  }, [chart, series, seriesKind, bars, viewKey]);
+  }, [chart, series, seriesKind, bars, viewKey, palette]);
 
   const volumeDrawn = useRef<{ volume: ISeriesApi<"Histogram">; bars: readonly BarDto[]; palette: Palette } | null>(null);
   useEffect(() => {
     if (!volume) return;
-    const point = (b: BarDto) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${closedUp(b) ? palette.up : palette.down}59` });
+    const point = (b: BarDto) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${trendColor(bodyTrend(b), palette)}59` });
     const previous = volumeDrawn.current;
     const tail = previous?.volume === volume && previous.palette === palette ? tailFrom(previous.bars, bars) : null;
     if (tail === null) volume.setData(bars.map(point));
@@ -400,20 +404,25 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
   const reference = position?.reference ?? null;
-  // Etiqueta com ponta do último preço: cor do último candle (na linha/área, a cor da série).
+  // Etiqueta com ponta do último preço: direção do último candle como a corretora — num doji, contra o fechamento do
+  // anterior (leilão das 18:05 a 13,31 depois de 13,32 ⇒ vermelho; ticket 41). Na linha/área, a cor da série.
   const lastBar = bars.at(-1);
+  // Por valor (string): o incremento de 2 s traz objetos novos, mas a cor só muda quando a direção muda.
+  const lastTrend = bars.length ? trendAt(bars, bars.length - 1) : "flat";
   useEffect(() => {
     if (!series || !seriesKind || !lastBar) return;
     const tag = new AxisTag();
     series.attachPrimitive(tag);
     const ohlc = isOhlc(seriesKind);
-    const color = !ohlc ? palette.link : closedUp(lastBar) ? palette.up : palette.down;
+    const trend = ohlc ? lastTrend : null;
+    const color = trend ? trendColor(trend, palette) : palette.link;
     series.applyOptions({ priceLineColor: color }); // linha tracejada e etiqueta com a mesma cor, como a XP
-    tag.set({ price: toPlot(lastBar.close), text: axisText(lastBar.close), color, textColor: palette.onPrimary, font: tagFont() });
+    // Estável (cinza): texto na cor da folha, que contrasta com a tinta nos dois temas.
+    tag.set({ price: toPlot(lastBar.close), text: axisText(lastBar.close), color, textColor: trend === "flat" ? palette.sheet : palette.onPrimary, font: tagFont() });
     return () => {
       whenAlive(() => series.detachPrimitive(tag));
     };
-  }, [series, seriesKind, lastBar, palette]);
+  }, [series, seriesKind, lastBar, lastTrend, palette]);
 
   // Cursor: etiqueta cinza com ponta no preço sob o mouse (no máximo 1 desenho por quadro, a biblioteca agrupa).
   useEffect(() => {
