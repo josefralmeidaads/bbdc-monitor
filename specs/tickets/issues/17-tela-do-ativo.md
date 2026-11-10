@@ -2,9 +2,9 @@
 
 **What to build:** gráfico 1D/1S/1M/3M/6M (Recharts lazy) com faixas do plano, custo e fonte/atraso; tabela alternativa acessível; BBDC3F em série separada e opcional.
 
-**Blocked by:** 10, 14
+**Blocked by:** — (faixas do plano entram quando o 14 existir; fechamento oficial quando o 10 existir)
 
-**Status:** ready-for-agent
+**Status:** in-progress (10/11/2026 — ADR-0011)
 
 - **Alias:** M-09 · **Prioridade/estimativa:** P1 · 5 pts · **Épico:** [EPIC-03-market-data](../EPIC-03-market-data.md)
 
@@ -19,3 +19,9 @@
   - Intradiário (1D/H1) pode vir das **barras do MT5** (`mt5.copy_rates_range`, só leitura, novo `GET /rates` na ponte — ADR-0010), já que a brapi gratuita não tem intraday; fechamento diário continua do COTAHIST (10). Mostrar fonte e atraso; nada de “ao vivo”.
   - Recharts não tem candle nativo: avaliar candle com `Bar` customizado ou uma lib leve (aprovar pacote antes de instalar).
   - Sobrepor custo médio R$ 12,71 e as faixas do plano (14) — é o que diferencia do home broker.
+- 10/11/2026 ~10h50 — **decisões do investidor (seleção) ⇒ [ADR-0011](../../adr/0011-price-chart-mt5-bars.md):** barras do MT5 gravadas pelo worker (tabela `quote_bars`); `lightweight-charts@5.2.1` (instalação aprovada); tipos **candle (padrão), linha, área, barras OHLC**; público leigo→trader com **candle + legenda que ensina** (sem botão de modo). Referência visual: captura do Home Broker XP no PC às 10:45 (descrita no ADR-0011; imagem não versionada por conter dados da conta). Fatiado em:
+  - **17a** ponte `GET /rates` (TDD Python, `test_bridge.py`).
+  - **17b** worker grava M1 em `quote_bars` (migration + integração).
+  - **17c** API `GET /api/v1/bars` com agregação 1m/5m/15m/1h/1D (contrato Zod + integração).
+  - **17d** tela do ativo: gráfico (tipos, tempos, OHLCV, último preço, custo médio, volume, legenda, tabela alternativa) + E2E 320–1920 + axe.
+  - **17e** `impeccable` (critique/audit/polish/adapt/clarify) + `ui-ux-pro-max` sobre a tela pronta.

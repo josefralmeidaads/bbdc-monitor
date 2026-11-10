@@ -29,8 +29,9 @@ TRADE_SCAN_SECONDS = 24 * 3600
 Payload = tuple[int, dict[str, Any]]
 
 
-def tick_payload(mt5: Any, symbol: str) -> Payload:
-    """Resposta para GET /tick (pura e testavel). `timeMsc` e o horario cru do servidor da corretora."""
+def market_guard(mt5: Any, symbol: str) -> Payload | None:
+    """Travas comuns a /tick e /rates; `None` = pode ler. Barras so valem se o grafico for de negocios (LAST):
+    com grafico por BID, barra viraria bid disfarcado de preco, entao recusamos em vez de adivinhar."""
     if symbol not in ALLOWED_SYMBOLS:
         return 400, {"error": "SYMBOL_NOT_ALLOWED"}
     info = mt5.terminal_info()
@@ -41,10 +42,48 @@ def tick_payload(mt5: Any, symbol: str) -> Payload:
     info = mt5.symbol_info(symbol)
     if info is None:
         return 404, {"error": "SYMBOL_NOT_FOUND"}
-    # A ultima barra M1 so marca o minuto do ultimo negocio se o grafico for feito de negocios (LAST).
-    # Com grafico por BID, a barra viraria bid disfarcado de preco: recusar em vez de adivinhar.
     if info.chart_mode != mt5.SYMBOL_CHART_MODE_LAST:
         return 503, {"error": "CHART_MODE_NOT_LAST"}
+    return None
+
+
+# Uma chamada de /rates cobre no maximo 31 dias de M1 (~45 mil barras com 24 h; no pregao, ~16 mil).
+MAX_RATES_SECONDS = 31 * 86400
+
+
+def rates_payload(mt5: Any, symbol: str, from_raw: str, to_raw: str) -> Payload:
+    """Resposta para GET /rates (ADR-0011): barras M1 de negocio, horario cru do servidor em segundos."""
+    try:
+        date_from, date_to = int(from_raw), int(to_raw)
+    except ValueError:
+        return 400, {"error": "INVALID_RANGE"}
+    if date_from < 0 or date_to < date_from or date_to - date_from > MAX_RATES_SECONDS:
+        return 400, {"error": "INVALID_RANGE"}
+    blocked = market_guard(mt5, symbol)
+    if blocked:
+        return blocked
+    rows = mt5.copy_rates_range(symbol, mt5.TIMEFRAME_M1, date_from, date_to)
+    if rows is None:
+        return 503, {"error": "RATES_UNAVAILABLE"}
+    bars = [
+        {
+            "time": int(r["time"]),
+            "open": float(r["open"]),
+            "high": float(r["high"]),
+            "low": float(r["low"]),
+            "close": float(r["close"]),
+            "volume": int(r["real_volume"]),  # acoes negociadas (tick_volume e contagem de ticks)
+        }
+        for r in rows
+    ]
+    return 200, {"symbol": symbol, "bars": bars}
+
+
+def tick_payload(mt5: Any, symbol: str) -> Payload:
+    """Resposta para GET /tick (pura e testavel). `timeMsc` e o horario cru do servidor da corretora."""
+    blocked = market_guard(mt5, symbol)
+    if blocked:
+        return blocked
     try:
         trade = last_trade(mt5, symbol)
     except TicksUnavailable:
@@ -127,6 +166,10 @@ def make_handler(mt5: Any, link: TerminalLink) -> type[BaseHTTPRequestHandler]:
                 symbol = parse_qs(url.query).get("symbol", [""])[0]
                 link.ensure()
                 status, body = tick_payload(mt5, symbol)
+            elif url.path == "/rates":
+                query = parse_qs(url.query)
+                link.ensure()
+                status, body = rates_payload(mt5, query.get("symbol", [""])[0], query.get("from", [""])[0], query.get("to", [""])[0])
             elif url.path == "/health":
                 info = mt5.terminal_info()
                 status, body = 200, {"terminalConnected": bool(info is not None and getattr(info, "connected", False))}
@@ -152,7 +195,7 @@ def main() -> None:
     port = int(os.environ.get("MT5_BRIDGE_PORT", "3340"))
     link = TerminalLink(mt5, path=os.environ.get("MT5_TERMINAL_PATH") or None)
     server = ThreadingHTTPServer((HOST, port), make_handler(mt5, link))
-    print(f"Ponte MT5 em http://{HOST}:{port} (GET /tick?symbol=BBDC3, GET /health). Ctrl+C encerra.", flush=True)
+    print(f"Ponte MT5 em http://{HOST}:{port} (GET /tick?symbol=BBDC3, GET /rates?symbol=BBDC3&from=&to=, GET /health). Ctrl+C encerra.", flush=True)
     link.ensure()
     if mt5.terminal_info() is None:
         print(f"Aviso: MT5 nao respondeu ({mt5.last_error()}). Abra e logue o MT5 na corretora; a ponte tenta de novo a cada 30 s.", flush=True)

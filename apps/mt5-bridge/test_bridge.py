@@ -7,7 +7,7 @@ import calendar
 import unittest
 from types import SimpleNamespace
 
-from bridge import TerminalLink, tick_payload
+from bridge import TerminalLink, rates_payload, tick_payload
 
 COPY_TICKS_TRADE = 2  # valores do pacote oficial; o fake só precisa expor as constantes
 SYMBOL_CHART_MODE_BID = 0
@@ -38,6 +38,7 @@ class FakeMt5:
         self.bars = bars or {}
         self.rates_fail = rates_fail
         self.chart_mode = chart_mode
+        self.rates_calls = []
 
     def terminal_info(self):
         return SimpleNamespace(connected=self.connected) if self.connected is not None else None
@@ -59,6 +60,13 @@ class FakeMt5:
             return None
         rows = self.trades.get(symbol, []) if flags == COPY_TICKS_TRADE else []
         return [r for r in rows if date_from <= r["time"] <= date_to]
+
+    def copy_rates_range(self, symbol, timeframe, date_from, date_to):
+        """Como o oficial: barras com `date_from <= time <= date_to` (segundos do servidor), em ordem."""
+        self.rates_calls.append((symbol, timeframe, date_from, date_to))
+        if self.rates_fail:
+            return None
+        return [b for b in self.bars.get(symbol, []) if date_from <= b["time"] <= date_to]
 
     def copy_rates_from_pos(self, symbol, timeframe, start, count):
         """Barra M1 do ultimo negocio, como o terminal com chart_mode LAST; `bars` sobrepoe (ex.: leilao somado)."""
@@ -204,6 +212,42 @@ class TickPayloadTest(unittest.TestCase):
 
     def test_sem_tick_e_404(self):
         self.assertEqual(tick_payload(FakeMt5(ticks={}), "BBDC3"), (404, {"error": "NO_TRADES"}))
+
+
+def bar(minute_msc, o, h, l, c, real_volume, tick_volume=10):
+    return {"time": minute_msc // 1000, "open": o, "high": h, "low": l, "close": c, "real_volume": real_volume, "tick_volume": tick_volume}
+
+
+class RatesPayloadTest(unittest.TestCase):
+    def test_devolve_barras_m1_com_horario_cru_e_volume_negociado(self):
+        mt5 = FakeMt5(bars={"BBDC3": [bar(server_msc(10, 10, 3, 0), 13.48, 13.52, 13.48, 13.52, 485700), bar(server_msc(10, 10, 4, 0), 13.52, 13.54, 13.51, 13.54, 58800)]})
+        start, end = server_msc(10, 10, 0, 0) // 1000, server_msc(10, 10, 5, 0) // 1000
+
+        status, body = rates_payload(mt5, "BBDC3", str(start), str(end))
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["symbol"], "BBDC3")
+        self.assertEqual(body["bars"], [
+            {"time": server_msc(10, 10, 3, 0) // 1000, "open": 13.48, "high": 13.52, "low": 13.48, "close": 13.52, "volume": 485700},
+            {"time": server_msc(10, 10, 4, 0) // 1000, "open": 13.52, "high": 13.54, "low": 13.51, "close": 13.54, "volume": 58800},
+        ])
+        self.assertEqual(mt5.rates_calls, [("BBDC3", mt5.TIMEFRAME_M1, start, end)])
+
+    def test_sem_barras_no_intervalo_e_lista_vazia(self):
+        self.assertEqual(rates_payload(FakeMt5(), "BBDC3", "100", "200"), (200, {"symbol": "BBDC3", "bars": []}))
+
+    def test_parametros_invalidos_sao_400(self):
+        mt5 = FakeMt5()
+        self.assertEqual(rates_payload(mt5, "BBDC3", "abc", "200"), (400, {"error": "INVALID_RANGE"}))
+        self.assertEqual(rates_payload(mt5, "BBDC3", "300", "200"), (400, {"error": "INVALID_RANGE"}))
+        self.assertEqual(rates_payload(mt5, "BBDC3", "0", str(32 * 86400)), (400, {"error": "INVALID_RANGE"}))  # no maximo 31 dias
+        self.assertEqual(mt5.rates_calls, [])
+
+    def test_mesmas_travas_do_tick(self):
+        self.assertEqual(rates_payload(FakeMt5(), "PETR4", "100", "200"), (400, {"error": "SYMBOL_NOT_ALLOWED"}))
+        self.assertEqual(rates_payload(FakeMt5(connected=False), "BBDC3", "100", "200"), (503, {"error": "TERMINAL_NOT_CONNECTED"}))
+        self.assertEqual(rates_payload(FakeMt5(chart_mode=SYMBOL_CHART_MODE_BID), "BBDC3", "100", "200"), (503, {"error": "CHART_MODE_NOT_LAST"}))
+        self.assertEqual(rates_payload(FakeMt5(rates_fail=True), "BBDC3", "100", "200"), (503, {"error": "RATES_UNAVAILABLE"}))
 
 
 class InitCounter(FakeMt5):
