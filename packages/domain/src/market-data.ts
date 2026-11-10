@@ -39,3 +39,6 @@ export type ProviderResult = { ok: true; quotes: NormalizedQuote[] } | { ok: fal
 export interface MarketDataProvider {
   getQuotes(symbols: readonly string[]): Promise<ProviderResult>;
 }
+
+/** MetaTrader 5 da corretora do investidor (ADR-0010): fonte padrão; atraso não declarado ⇒ nunca “ao vivo”. */
+export const MT5_SOURCE: QuoteSource = { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null };

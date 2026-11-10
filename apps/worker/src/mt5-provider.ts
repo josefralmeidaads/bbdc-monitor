@@ -1,11 +1,9 @@
-import { Decimal, toFixed2, type MarketDataProvider, type NormalizedQuote, type ProviderError, type ProviderResult, type QuoteSource } from "@bbdc/domain";
+import { Decimal, toFixed2, type MarketDataProvider, type NormalizedQuote, type PriceBar, type ProviderError, type ProviderResult } from "@bbdc/domain";
 import { z } from "zod";
 
-/**
- * MetaTrader 5 da corretora do investidor, lido pela ponte local `apps/mt5-bridge` (ADR-0010).
- * Atraso não declarado (`null`) até a medição contra a XP: o app nunca diz “ao vivo” sem verificação.
- */
-export const MT5_SOURCE: QuoteSource = { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null };
+/** Fonte MT5 (ADR-0010) mora no domínio; reexportada aqui para os chamadores do worker. */
+export { MT5_SOURCE } from "@bbdc/domain";
+import { MT5_SOURCE } from "@bbdc/domain";
 
 export interface Mt5ProviderOptions {
   /** Só 127.0.0.1: a ponte nunca é exposta na rede. */
@@ -29,6 +27,23 @@ const tickSchema = z.object({
 });
 
 type FetchOne = { ok: true; quote: NormalizedQuote | null } | { ok: false; error: ProviderError };
+
+const ratesSchema = z.object({
+  symbol: z.string(),
+  bars: z.array(
+    z.object({
+      time: z.number().int().nonnegative(),
+      open: z.number().positive(),
+      high: z.number().positive(),
+      low: z.number().positive(),
+      close: z.number().positive(),
+      volume: z.number().int().nonnegative(),
+    }),
+  ),
+});
+
+export type BarsResult = { ok: true; bars: PriceBar[] } | { ok: false; error: ProviderError };
+const price = (value: number) => toFixed2(new Decimal(value.toString()));
 
 export class Mt5Provider implements MarketDataProvider {
   private readonly fetch: typeof fetch;
@@ -89,6 +104,46 @@ export class Mt5Provider implements MarketDataProvider {
         receivedAt: this.now(),
         source: MT5_SOURCE,
       },
+    };
+  }
+
+  /** Barras M1 de `from` até `to` (ADR-0011). O MT5 fala no relógio do servidor “como se fosse UTC”. */
+  async getBars(symbol: string, from: Date, to: Date): Promise<BarsResult> {
+    const offsetSeconds = this.options.serverUtcOffsetHours * 3_600;
+    const url = new URL("/rates", this.options.bridgeUrl);
+    url.searchParams.set("symbol", symbol);
+    url.searchParams.set("from", String(Math.floor(from.getTime() / 1000) + offsetSeconds));
+    url.searchParams.set("to", String(Math.floor(to.getTime() / 1000) + offsetSeconds));
+
+    let response: Response;
+    try {
+      // 7 dias de M1 na 1ª carga: mais folga que o /tick.
+      response = await this.fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(this.timeoutMs * 5) });
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      return { ok: false, error: { code: name === "TimeoutError" || name === "AbortError" ? "TIMEOUT" : "UNAVAILABLE" } };
+    }
+    if (response.status === 404 || response.status >= 500) return { ok: false, error: { code: "UNAVAILABLE" } };
+    if (!response.ok) return { ok: false, error: { code: "INVALID_PAYLOAD" } };
+
+    let json: unknown;
+    try {
+      json = JSON.parse(await response.text());
+    } catch {
+      return { ok: false, error: { code: "INVALID_PAYLOAD" } };
+    }
+    const parsed = ratesSchema.safeParse(json);
+    if (!parsed.success || parsed.data.symbol !== symbol) return { ok: false, error: { code: "INVALID_PAYLOAD" } };
+    return {
+      ok: true,
+      bars: parsed.data.bars.map((b) => ({
+        start: new Date((b.time - offsetSeconds) * 1000),
+        open: price(b.open),
+        high: price(b.high),
+        low: price(b.low),
+        close: price(b.close),
+        volume: String(b.volume),
+      })),
     };
   }
 }

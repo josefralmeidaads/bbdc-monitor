@@ -3,6 +3,7 @@ import { createDatabase } from "@bbdc/database";
 import { B3_CALENDAR } from "@bbdc/domain";
 import { pino } from "pino";
 import { Mt5Provider } from "./mt5-provider.js";
+import { BarCollector } from "./bar-collector.js";
 import { RealtimeCollector } from "./realtime-collector.js";
 
 /**
@@ -36,9 +37,12 @@ async function tick(): Promise<void> {
 const COLLECTED_SYMBOLS = ["BBDC3", "BBDC3F"] as const;
 /** ADR-0010: MT5 da corretora a cada 5 s no pregão (fonte padrão). */
 const REALTIME_TICK_MS = 5_000;
-const realtime = env.MT5_ENABLED
+/** ADR-0011: barras M1 para o gráfico, a cada 30 s no pregão (1ª carga de 7 dias ao subir). */
+const BARS_TICK_MS = 30_000;
+const mt5 = env.MT5_ENABLED ? new Mt5Provider({ bridgeUrl: env.MT5_BRIDGE_URL, serverUtcOffsetHours: env.MT5_SERVER_UTC_OFFSET_HOURS }) : null;
+const realtime = mt5
   ? new RealtimeCollector({
-      provider: new Mt5Provider({ bridgeUrl: env.MT5_BRIDGE_URL, serverUtcOffsetHours: env.MT5_SERVER_UTC_OFFSET_HOURS }),
+      provider: mt5,
       calendar: B3_CALENDAR,
       symbols: COLLECTED_SYMBOLS,
       saveQuote: (quote) => database.saveQuoteSnapshot(quote),
@@ -46,6 +50,30 @@ const realtime = env.MT5_ENABLED
       log,
     })
   : null;
+
+const barCollector = mt5
+  ? new BarCollector({
+      source: mt5,
+      calendar: B3_CALENDAR,
+      symbols: COLLECTED_SYMBOLS,
+      latestBarStart: (symbol, market) => database.latestBarStart(symbol, market),
+      saveBars: (input) => database.saveBars(input),
+      log,
+    })
+  : null;
+
+let readingBars = false;
+async function barsTick(): Promise<void> {
+  if (!barCollector || readingBars) return;
+  readingBars = true;
+  try {
+    await barCollector.tick(new Date());
+  } catch (error) {
+    log.error({ err: error }, "falha ao gravar barras do MT5");
+  } finally {
+    readingBars = false;
+  }
+}
 
 let readingRealtime = false;
 async function realtimeTick(): Promise<void> {
@@ -62,8 +90,10 @@ async function realtimeTick(): Promise<void> {
 
 await tick();
 await realtimeTick();
+void barsTick(); // a 1ª carga (7 dias) não segura a subida do worker
 const timer = setInterval(() => void tick(), env.WORKER_HEARTBEAT_SECONDS * 1000);
 const realtimeTimer = realtime ? setInterval(() => void realtimeTick(), REALTIME_TICK_MS) : null;
+const barsTimer = barCollector ? setInterval(() => void barsTick(), BARS_TICK_MS) : null;
 log.info(
   {
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
@@ -75,6 +105,7 @@ log.info(
 const shutdown = async (): Promise<void> => {
   clearInterval(timer);
   if (realtimeTimer) clearInterval(realtimeTimer);
+  if (barsTimer) clearInterval(barsTimer);
   await database.close();
   process.exit(0);
 };

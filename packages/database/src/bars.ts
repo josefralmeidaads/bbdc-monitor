@@ -1,0 +1,83 @@
+import { toFixed2, type MarketSegment, type PriceBar, type QuoteSourceName } from "@bbdc/domain";
+import { EntitySchema, type DataSource } from "typeorm";
+
+export interface QuoteBarRow {
+  id: string;
+  symbol: string;
+  market: MarketSegment;
+  source: QuoteSourceName;
+  barStart: Date;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: string;
+  receivedAt: Date;
+  createdAt: Date;
+}
+
+export const QuoteBarSchema = new EntitySchema<QuoteBarRow>({
+  name: "QuoteBar",
+  tableName: "quote_bars",
+  columns: {
+    id: { type: "uuid", primary: true, generated: "uuid" },
+    symbol: { type: "text" },
+    market: { type: "text" },
+    source: { type: "text" },
+    barStart: { name: "bar_start", type: "timestamptz" },
+    open: { type: "numeric", precision: 12, scale: 4 },
+    high: { type: "numeric", precision: 12, scale: 4 },
+    low: { type: "numeric", precision: 12, scale: 4 },
+    close: { type: "numeric", precision: 12, scale: 4 },
+    volume: { type: "bigint" },
+    receivedAt: { name: "received_at", type: "timestamptz" },
+    createdAt: { name: "created_at", type: "timestamptz", createDate: true },
+  },
+  uniques: [{ name: "uq_quote_bars_identity", columns: ["symbol", "market", "source", "barStart"] }],
+});
+
+export interface SaveBarsInput {
+  symbol: string;
+  market: MarketSegment;
+  source: QuoteSourceName;
+  bars: readonly PriceBar[];
+  receivedAt: Date;
+}
+
+export interface StoredBars {
+  source: QuoteSourceName | null;
+  bars: PriceBar[];
+}
+
+/** Grava barras M1; a mesma barra (símbolo, mercado, fonte, início) é atualizada — a corrente cresce até fechar. */
+export async function saveBars(dataSource: DataSource, { symbol, market, source, bars, receivedAt }: SaveBarsInput): Promise<number> {
+  if (bars.length === 0) return 0;
+  await dataSource
+    .getRepository<QuoteBarRow>(QuoteBarSchema)
+    .createQueryBuilder()
+    .insert()
+    .values(bars.map((b) => ({ symbol, market, source, barStart: b.start, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume, receivedAt })))
+    .orUpdate(["open", "high", "low", "close", "volume", "received_at"], ["symbol", "market", "source", "bar_start"])
+    .execute();
+  return bars.length;
+}
+
+/** Início da barra mais recente do símbolo/mercado (qualquer fonte), ou `null`. */
+export async function latestBarStart(dataSource: DataSource, symbol: string, market: MarketSegment): Promise<Date | null> {
+  const row = await dataSource.getRepository<QuoteBarRow>(QuoteBarSchema).findOne({ where: { symbol, market }, order: { barStart: "DESC" } });
+  return row?.barStart ?? null;
+}
+
+/** Barras M1 com `from <= início < to`, em ordem; preços normalizados para 2 casas (NUMERIC volta com 4). */
+export async function listBars(dataSource: DataSource, symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars> {
+  const rows = await dataSource
+    .getRepository<QuoteBarRow>(QuoteBarSchema)
+    .createQueryBuilder("bar")
+    .where("bar.symbol = :symbol AND bar.market = :market AND bar.barStart >= :from AND bar.barStart < :to", { symbol, market, from, to })
+    .orderBy("bar.barStart", "ASC")
+    .getMany();
+  return {
+    source: rows.at(-1)?.source ?? null,
+    bars: rows.map((r) => ({ start: r.barStart, open: toFixed2(r.open), high: toFixed2(r.high), low: toFixed2(r.low), close: toFixed2(r.close), volume: String(r.volume) })),
+  };
+}

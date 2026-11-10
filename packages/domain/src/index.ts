@@ -16,8 +16,10 @@ export type {
   QuoteSource,
   QuoteSourceName,
 } from "./market-data.js";
+export { MT5_SOURCE } from "./market-data.js";
 export { B3_CALENDAR } from "./b3-calendar.js";
 export { classifyFreshness, type DataQuality, type FreshnessInput } from "./freshness.js";
+export { aggregateBars, type BarTimeframe, type PriceBar } from "./price-bars.js";
 export {
   lastClosedSession,
   marketClock,

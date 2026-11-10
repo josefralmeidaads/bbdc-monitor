@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { quoteSourceSchema } from "./portfolio.js";
+
+/** Preço da barra: string decimal com 2 casas (spec 050), nunca `number`. */
+const price = z.string().regex(/^\d+\.\d{2}$/, "preço: string decimal com 2 casas");
+
+export const barTimeframeSchema = z.enum(["1m", "5m", "15m", "1h", "1D"]);
+export const barRangeSchema = z.enum(["1D", "5D", "1M", "3M", "6M"]);
+export type BarTimeframeDto = z.infer<typeof barTimeframeSchema>;
+export type BarRangeDto = z.infer<typeof barRangeSchema>;
+
+/** Até onde cada tempo gráfico vai (limita o tamanho da resposta e mantém o gráfico legível). */
+export const MAX_RANGE_FOR_TIMEFRAME: Record<BarTimeframeDto, BarRangeDto> = {
+  "1m": "5D",
+  "5m": "1M",
+  "15m": "1M",
+  "1h": "6M",
+  "1D": "6M",
+};
+const RANGE_ORDER = barRangeSchema.options;
+
+/** Query de `GET /api/v1/bars` (ADR-0011). Padrão: BBDC3, 5 min, último pregão. */
+export const barsQuerySchema = z
+  .object({
+    symbol: z.enum(["BBDC3", "BBDC3F"]).default("BBDC3"),
+    timeframe: barTimeframeSchema.default("5m"),
+    range: barRangeSchema.default("1D"),
+  })
+  .refine((q) => RANGE_ORDER.indexOf(q.range) <= RANGE_ORDER.indexOf(MAX_RANGE_FOR_TIMEFRAME[q.timeframe]), {
+    message: "período longo demais para esse tempo gráfico",
+    path: ["range"],
+  });
+
+export type BarsQuery = z.infer<typeof barsQuerySchema>;
+
+export const barDtoSchema = z.object({
+  start: z.iso.datetime(),
+  open: price,
+  high: price,
+  low: price,
+  close: price,
+  /** Ações negociadas (inteiro em string). */
+  volume: z.string().regex(/^\d+$/),
+});
+export type BarDto = z.infer<typeof barDtoSchema>;
+
+export const barsResponseSchema = z.object({
+  symbol: z.enum(["BBDC3", "BBDC3F"]),
+  market: z.enum(["LOTE_PADRAO", "FRACIONARIO"]),
+  timeframe: barTimeframeSchema,
+  range: barRangeSchema,
+  /** `null` quando não há barras. Nunca “ao vivo” (ADR-0006). */
+  source: quoteSourceSchema.nullable(),
+  bars: z.array(barDtoSchema),
+  /** Início da barra mais recente gravada (qualquer período); `null` = nenhuma. */
+  lastBarAt: z.iso.datetime().nullable(),
+  servedAt: z.iso.datetime(),
+});
+export type BarsResponse = z.infer<typeof barsResponseSchema>;

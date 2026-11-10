@@ -1,11 +1,12 @@
-import type { Problem } from "@bbdc/contracts";
+import { barsQuerySchema, type Problem } from "@bbdc/contracts";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { randomUUID } from "node:crypto";
+import { getBars, type BarsReadPort } from "./bars.js";
 import { checkHealth, type DatabaseHealthPort } from "./health.js";
 import { getPortfolio, type PortfolioReadPort } from "./portfolio.js";
 
 export interface AppOptions {
-  database: DatabaseHealthPort & PortfolioReadPort;
+  database: DatabaseHealthPort & PortfolioReadPort & BarsReadPort;
   logger?: boolean;
   now?: () => Date;
   /** Só dev/teste (`ALLOW_FAKE_QUOTES=true`): a fonte FAKE pode marcar a posição. */
@@ -59,6 +60,17 @@ export async function buildApp({ database, logger = false, now = () => new Date(
     const result = await checkHealth(database, now());
     reply.header("cache-control", "no-store");
     return reply.code(result.httpStatus).send(result.body);
+  });
+
+  app.get("/api/v1/bars", async (request, reply) => {
+    const query = barsQuerySchema.safeParse(request.query ?? {});
+    if (!query.success) {
+      const detail = query.error.issues.map((i) => `${i.path.join(".") || "query"}: ${i.message}`).join("; ");
+      return sendProblem(request, reply, 400, "Parâmetros inválidos", detail);
+    }
+    const body = await getBars(database, query.data, now());
+    reply.header("cache-control", "no-store");
+    return reply.send(body);
   });
 
   app.get("/api/v1/portfolio", async (_request, reply) => {

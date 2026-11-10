@@ -9,6 +9,8 @@ const idleDatabase = {
   listTransactions: () => Promise.resolve([]),
   listCashLedger: () => Promise.resolve([]),
   latestEligibleQuote: () => Promise.resolve(null),
+  latestBarStart: () => Promise.resolve(null),
+  listBars: () => Promise.resolve({ source: null, bars: [] }),
 };
 
 describe("convenções HTTP da API (spec 050 / spec 080)", () => {

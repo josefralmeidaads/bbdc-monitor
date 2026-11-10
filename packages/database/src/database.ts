@@ -5,6 +5,7 @@ import { describeDatabaseError } from "./errors.js";
 import { lastHeartbeatAt, lastJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
 import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
+import { latestBarStart, listBars, saveBars, type SaveBarsInput, type StoredBars } from "./bars.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
 
@@ -16,6 +17,10 @@ export interface Database {
   ping(): Promise<DatabasePing>;
   lastHeartbeatAt(): Promise<Date | null>;
   recordHeartbeat(at?: Date): Promise<void>;
+  /** Barras M1 do gráfico (ADR-0011). */
+  saveBars(input: SaveBarsInput): Promise<number>;
+  latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
+  listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars>;
   /** Estado da leitura do MT5 (ADR-0010). */
   recordRealtimeCollection(run: JobRunRecord): Promise<void>;
   lastRealtimeCollection(): Promise<JobRunRecord | null>;
@@ -59,6 +64,18 @@ class TypeOrmDatabase implements Database {
 
   async recordHeartbeat(at: Date = new Date()): Promise<void> {
     await recordHeartbeat(await this.connected(), at);
+  }
+
+  async saveBars(input: SaveBarsInput): Promise<number> {
+    return saveBars(await this.connected(), input);
+  }
+
+  async latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null> {
+    return latestBarStart(await this.connected(), symbol, market);
+  }
+
+  async listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars> {
+    return listBars(await this.connected(), symbol, market, from, to);
   }
 
   async recordRealtimeCollection(run: JobRunRecord): Promise<void> {
@@ -109,6 +126,6 @@ export async function prepareTestDatabase(url: string): Promise<Database> {
   const dataSource = createDataSource({ url });
   await dataSource.initialize();
   await dataSource.runMigrations({ transaction: "each" });
-  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots"`);
+  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots", "quote_bars"`);
   return new TypeOrmDatabase(dataSource);
 }

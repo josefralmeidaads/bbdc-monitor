@@ -21,6 +21,15 @@ export type RealtimeTickOutcome = { kind: "collected"; inserted: number } | { ki
 /** O leilão de fechamento da B3 é publicado depois do fim do call (visto em 09/11/2026: tick às 18:06:14). */
 const POST_CLOSE_WINDOW_MS = 30 * 60_000;
 
+/** Pregão aberto, call de fechamento ou até 30 min depois do fechamento do próprio dia (MT5 e barras). */
+export function isReadingWindow(now: Date, calendar: B3Calendar): boolean {
+  const clock = marketClock(now, calendar);
+  if (!clock.configured) return false;
+  if (clock.status === "ABERTO" || clock.status === "CALL_FECHAMENTO") return true;
+  const session = lastClosedSession(now, calendar);
+  return session !== null && session.date === clock.date && now.getTime() - session.close.getTime() <= POST_CLOSE_WINDOW_MS;
+}
+
 const DOWN_MESSAGE = "MT5 sem resposta (terminal fechado, deslogado ou ponte desligada): a tela mostra a última cotação gravada.";
 
 /**
@@ -33,7 +42,7 @@ export class RealtimeCollector {
   constructor(private readonly deps: RealtimeCollectorDeps) {}
 
   async tick(now: Date): Promise<RealtimeTickOutcome> {
-    if (!this.shouldRead(now)) return { kind: "idle" };
+    if (!isReadingWindow(now, this.deps.calendar)) return { kind: "idle" };
 
     const result = await this.deps.provider.getQuotes(this.deps.symbols);
     if (!result.ok) {
@@ -46,15 +55,6 @@ export class RealtimeCollector {
     }
     await this.transition("up", now);
     return { kind: "collected", inserted };
-  }
-
-  /** Pregão aberto, call de fechamento ou até 30 min depois do fechamento do próprio dia. */
-  private shouldRead(now: Date): boolean {
-    const clock = marketClock(now, this.deps.calendar);
-    if (!clock.configured) return false;
-    if (clock.status === "ABERTO" || clock.status === "CALL_FECHAMENTO") return true;
-    const session = lastClosedSession(now, this.deps.calendar);
-    return session !== null && session.date === clock.date && now.getTime() - session.close.getTime() <= POST_CLOSE_WINDOW_MS;
   }
 
   private async transition(state: "up" | "down", now: Date, code?: ProviderError["code"]): Promise<void> {
