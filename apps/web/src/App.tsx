@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { bottomItems, paths, sidebarItems } from "./navigation.js";
 import { HomePage } from "./pages/HomePage.js";
-import { AssetPage, HistoryPage, MorePage, NewsPage, NotFoundPage, PlanPage } from "./pages/placeholders.js";
+import { AssetPage } from "./pages/asset/AssetPage.js";
+import { HistoryPage, MorePage, NewsPage, NotFoundPage, PlanPage } from "./pages/placeholders.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 
 function RouterLink({ href, ...rest }: ShellLinkProps) {

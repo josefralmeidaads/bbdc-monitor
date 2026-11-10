@@ -1,4 +1,4 @@
-import { portfolioResponseSchema, type HealthResponse, type PortfolioResponse } from "@bbdc/contracts";
+import { barsResponseSchema, portfolioResponseSchema, type BarsResponse, type HealthResponse, type PortfolioResponse } from "@bbdc/contracts";
 import { test as base, type Page } from "@playwright/test";
 
 export const routes = [
@@ -131,6 +131,34 @@ export async function mockPortfolio(page: Page, body: PortfolioResponse): Promis
   await page.route("**/api/v1/portfolio", (route) => route.fulfill({ json: body }));
 }
 
+/** Barras M1 reais do BBDC3 no MT5 em 10/11/2026, agregadas em 5 min (abertura 10:03:58 a 13,48). */
+export const barsToday: BarsResponse = barsResponseSchema.parse({
+  symbol: "BBDC3",
+  market: "LOTE_PADRAO",
+  timeframe: "5m",
+  range: "1D",
+  source: { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null },
+  bars: [
+    { start: "2026-11-10T13:00:00.000Z", open: "13.48", high: "13.54", low: "13.48", close: "13.54", volume: "40700" },
+    { start: "2026-11-10T13:05:00.000Z", open: "13.55", high: "13.60", low: "13.55", close: "13.59", volume: "31100" },
+    { start: "2026-11-10T13:10:00.000Z", open: "13.59", high: "13.63", low: "13.57", close: "13.58", volume: "52000" },
+    { start: "2026-11-10T13:15:00.000Z", open: "13.58", high: "13.58", low: "13.52", close: "13.55", volume: "38000" },
+  ],
+  lastBarAt: "2026-11-10T13:19:00.000Z",
+  servedAt: "2026-11-10T13:20:00.000Z",
+});
+
+export const barsEmpty: BarsResponse = barsResponseSchema.parse({ ...barsToday, source: null, bars: [], lastBarAt: null });
+
+export async function mockBars(page: Page, body: BarsResponse): Promise<void> {
+  await page.route("**/api/v1/bars**", (route) => {
+    const url = new URL(route.request().url());
+    const timeframe = url.searchParams.get("timeframe") ?? body.timeframe;
+    const range = url.searchParams.get("range") ?? body.range;
+    return route.fulfill({ json: { ...body, timeframe, range } });
+  });
+}
+
 export async function setStoredTheme(page: Page, theme: "dark" | "light" | "system"): Promise<void> {
   await page.addInitScript((value) => window.localStorage.setItem("bbdc.theme", value), theme);
 }
@@ -139,6 +167,7 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     await page.route("**/api/v1/health", (route) => route.fulfill({ json: health }));
     await mockPortfolio(page, portfolioWithQuote);
+    await mockBars(page, barsToday);
     await use(page);
   },
 });

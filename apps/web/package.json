@@ -12,6 +12,7 @@
     "@bbdc/contracts": "workspace:*",
     "@bbdc/ui": "workspace:*",
     "@tanstack/react-query": "5.107.1",
+    "lightweight-charts": "5.2.1",
     "lucide-react": "1.60.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

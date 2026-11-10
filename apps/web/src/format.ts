@@ -82,3 +82,17 @@ export function formatAge(seconds: number): string {
   const days = Math.floor(hours / 24);
   return days === 1 ? "há 1 dia" : `há ${days} dias`;
 }
+
+/** Preço sem o "R$" (eixo e OHLCV do gráfico, como no Home Broker): "13.55" ⇒ "13,55". */
+export const formatPrice = (value: string): string => formatDecimal(value).text;
+
+const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+/** Volume de ações (não é dinheiro): "38000" ⇒ "38 mil"; "1420000" ⇒ "1,4 mi". */
+export const formatVolume = (shares: string): string => compact.format(Number(shares));
+
+const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" });
+const dayMonth = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+/** "10:15" no fuso de São Paulo. */
+export const formatTime = (iso: string): string => time.format(new Date(iso));
+/** "10/11" no fuso de São Paulo. */
+export const formatDayMonth = (iso: string): string => dayMonth.format(new Date(iso));

@@ -4,17 +4,6 @@ import { paths, sidebarItems } from "../navigation.js";
 
 // Telas que ainda não existem: dizem o que vão mostrar e quando chegam, sem números de mentira.
 
-export function AssetPage() {
-  return (
-    <Page title="Ativo BBDC3">
-      <EmptyState title="Ainda sem cotação">
-        Aqui ficarão o preço com fonte, horário do negócio e idade, a régua do plano e a transparência da cotação
-        (tickets 07 e 17).
-      </EmptyState>
-    </Page>
-  );
-}
-
 export function PlanPage() {
   return (
     <Page title="Plano e alertas">
