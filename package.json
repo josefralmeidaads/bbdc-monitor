@@ -23,7 +23,9 @@
     "quote:manual": "pnpm --filter @bbdc/worker quote:manual",
     "mt5:setup": "python -m venv apps/mt5-bridge/.venv && apps\\mt5-bridge\\.venv\\Scripts\\python -m pip install -r apps/mt5-bridge/requirements.txt",
     "mt5:bridge": "apps\\mt5-bridge\\.venv\\Scripts\\python apps/mt5-bridge/bridge.py",
-    "test:mt5-bridge": "python -m unittest discover -s apps/mt5-bridge"
+    "test:mt5-bridge": "python -m unittest discover -s apps/mt5-bridge",
+    "celular": "node scripts/phone.mjs on",
+    "celular:off": "node scripts/phone.mjs off"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
