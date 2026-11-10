@@ -1,8 +1,12 @@
 import { z } from "zod";
-import { quoteSourceSchema } from "./portfolio.js";
+import { dataQualitySchema, quoteSourceSchema } from "./portfolio.js";
 
 /** Preço da barra: string decimal com 2 casas (spec 050), nunca `number`. */
 const price = z.string().regex(/^\d+\.\d{2}$/, "preço: string decimal com 2 casas");
+/** Valor com sinal e 2 casas: percentual ("1.19" = +1,19%) ou resultado em reais ("-4.80"). */
+const signedTwoDecimals = z.string().regex(/^-?\d+\.\d{2}$/);
+/** Ativo do plano no lote padrão ou no fracionário. */
+const chartSymbolSchema = z.enum(["BBDC3", "BBDC3F"]);
 
 export const barTimeframeSchema = z.enum(["1m", "5m", "15m", "1h", "1D"]);
 export const barRangeSchema = z.enum(["1D", "5D", "1M", "3M", "6M"]);
@@ -22,7 +26,7 @@ const RANGE_ORDER = barRangeSchema.options;
 /** Query de `GET /api/v1/bars` (ADR-0011). Padrão: BBDC3, 5 min, último pregão. */
 export const barsQuerySchema = z
   .object({
-    symbol: z.enum(["BBDC3", "BBDC3F"]).default("BBDC3"),
+    symbol: chartSymbolSchema.default("BBDC3"),
     timeframe: barTimeframeSchema.default("5m"),
     range: barRangeSchema.default("1D"),
     /** Incremental: só os candles a partir do que contém este instante (o mais recente que a tela já tem). */
@@ -47,7 +51,7 @@ export const barDtoSchema = z.object({
 export type BarDto = z.infer<typeof barDtoSchema>;
 
 export const barsResponseSchema = z.object({
-  symbol: z.enum(["BBDC3", "BBDC3F"]),
+  symbol: chartSymbolSchema,
   market: z.enum(["LOTE_PADRAO", "FRACIONARIO"]),
   timeframe: barTimeframeSchema,
   range: barRangeSchema,
@@ -60,7 +64,14 @@ export const barsResponseSchema = z.object({
       last: price,
       previousClose: price.nullable(),
       /** Percentual com 2 casas ("1.19" = +1,19%); `null` sem pregão anterior gravado. */
-      changePct: z.string().regex(/^-?\d+\.\d{2}$/).nullable(),
+      changePct: signedTwoDecimals.nullable(),
+      /**
+       * Procedência do último negócio do MT5 (ADR-0006/0011): horário do negócio, idade e qualidade pela mesma regra
+       * da Início (`classifyFreshness`). `null` = nenhum snapshot do MT5 gravado. Nunca “ao vivo”.
+       */
+      lastTrade: z
+        .object({ price, marketTimestamp: z.iso.datetime(), quoteAgeSeconds: z.number().int().nonnegative(), dataQuality: dataQualitySchema })
+        .nullable(),
     })
     .nullable(),
   /**
@@ -71,8 +82,8 @@ export const barsResponseSchema = z.object({
     .object({
       quantity: z.number().int().positive(),
       reference: price,
-      dayResult: z.string().regex(/^-?\d+\.\d{2}$/),
-      dayPct: z.string().regex(/^-?\d+\.\d{2}$/),
+      dayResult: signedTwoDecimals,
+      dayPct: signedTwoDecimals,
     })
     .nullable(),
   /** Início da barra mais recente gravada (qualquer período); `null` = nenhuma. */

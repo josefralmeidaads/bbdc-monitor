@@ -1,10 +1,11 @@
 import type { SaveBarsInput } from "@bbdc/database";
-import type { B3Calendar, MarketSegment, PriceBar, ProviderError } from "@bbdc/domain";
+import { marketOf, type B3Calendar, type MarketSegment, type ProviderError } from "@bbdc/domain";
+import type { BarsResult } from "./mt5-provider.js";
 import { isReadingWindow, type CollectorLog } from "./realtime-collector.js";
 
 /** Porta de leitura de barras; o `Mt5Provider` a satisfaz. */
 export interface BarSource {
-  getBars(symbol: string, from: Date, to: Date): Promise<{ ok: true; bars: PriceBar[] } | { ok: false; error: ProviderError }>;
+  getBars(symbol: string, from: Date, to: Date): Promise<BarsResult>;
 }
 
 export interface BarCollectorDeps {
@@ -36,7 +37,7 @@ export class BarCollector {
     this.ranOnce = true;
     let saved = 0;
     for (const symbol of this.deps.symbols) {
-      const market: MarketSegment = symbol.endsWith("F") ? "FRACIONARIO" : "LOTE_PADRAO";
+      const market = marketOf(symbol);
       const last = await this.deps.latestBarStart(symbol, market);
       const from = last ? new Date(last.getTime() - OVERLAP_MS) : new Date(now.getTime() - BACKFILL_MS);
       const result = await this.deps.source.getBars(symbol, from, new Date(now.getTime() + 60_000));

@@ -1,12 +1,12 @@
 import { barsResponseSchema, MAX_RANGE_FOR_TIMEFRAME, PLAN_SYMBOL, type BarDto, type BarsResponse, type BarTimeframeDto } from "@bbdc/contracts";
 import { Badge, Button, compareDecimal, DataTable, Delta, EmptyState, ErrorState, Page, Seal, Section, Skeleton, type BadgeTone, type DataTableColumn } from "@bbdc/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, type LucideIcon } from "lucide-react";
+import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { directionOf, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatVolume } from "../../format.js";
+import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { AssetLogo } from "../../AssetLogo.js";
-import { usePortfolio } from "../portfolio.js";
+import { QUALITY_TEXT, usePortfolio } from "../portfolio.js";
 import type { ChartKind } from "./PriceChart.js";
 
 // O canvas só carrega nesta tela (ADR-0011, budget do ticket 28).
@@ -26,11 +26,12 @@ const KINDS: ReadonlyArray<{ value: ChartKind; label: string; word: string; icon
   { value: "bar", label: "Barras", word: "barras OHLC", icon: ChartNoAxesColumn },
 ];
 
-async function fetchBars(timeframe: BarTimeframeDto, since?: string): Promise<BarsResponse> {
+async function fetchBars(timeframe: BarTimeframeDto, since: string | undefined, signal: AbortSignal): Promise<BarsResponse> {
   // Como no Home Broker, não há seletor de período: cada tempo traz o máximo que cabe e o usuário arrasta para trás.
   const query = new URLSearchParams({ symbol: PLAN_SYMBOL, timeframe, range: MAX_RANGE_FOR_TIMEFRAME[timeframe] });
   if (since) query.set("since", since);
-  const response = await fetch(`/api/v1/bars?${query}`, { headers: { accept: "application/json" } });
+  // `signal`: o React Query cancela a busca que ficou velha (troca de tempo, saída da tela).
+  const response = await fetch(`/api/v1/bars?${query}`, { headers: { accept: "application/json" }, signal });
   if (!response.ok) throw new Error(`GET /bars respondeu ${response.status}`);
   return barsResponseSchema.parse(await response.json());
 }
@@ -113,11 +114,21 @@ const OhlcvReadout = memo(function OhlcvReadout({ hover, last, timeframe }: { ho
 
 type CandleTrend = "up" | "down" | "flat";
 const TREND_ORDER: Record<CandleTrend, number> = { down: 0, flat: 1, up: 2 };
-const TREND_BADGE: Record<CandleTrend, { tone: BadgeTone; text: string }> = {
-  up: { tone: "gain", text: "▲ Alta" },
-  down: { tone: "loss", text: "▼ Queda" },
-  flat: { tone: "neutral", text: "= Estável" },
+// Ícone Lucide + palavra (DESIGN.md: nada de glifo Unicode como ícone); a cor só reforça.
+const TREND_BADGE: Record<CandleTrend, { tone: BadgeTone; text: string; icon: LucideIcon }> = {
+  up: { tone: "gain", text: "Alta", icon: TrendingUp },
+  down: { tone: "loss", text: "Queda", icon: TrendingDown },
+  flat: { tone: "neutral", text: "Estável", icon: Minus },
 };
+function TrendBadge({ trend }: { trend: CandleTrend }) {
+  const { tone, text, icon: Icon } = TREND_BADGE[trend];
+  return (
+    <Badge tone={tone}>
+      <Icon aria-hidden size={14} strokeWidth={2.25} />
+      {text}
+    </Badge>
+  );
+}
 /** Fechou acima, abaixo ou igual à abertura (comparação de string decimal, sem float). */
 function trendOf(bar: BarDto): CandleTrend {
   const c = compareDecimal(bar.close, bar.open);
@@ -138,7 +149,7 @@ function barColumns(timeframe: BarTimeframeDto, lastDay: string): Array<DataTabl
       key: "trend",
       header: "Candle",
       compare: (a, b) => TREND_ORDER[trendOf(a)] - TREND_ORDER[trendOf(b)],
-      cell: (b) => <Badge tone={TREND_BADGE[trendOf(b)].tone}>{TREND_BADGE[trendOf(b)].text}</Badge>,
+      cell: (b) => <TrendBadge trend={trendOf(b)} />,
     },
     price("open", "Abertura"),
     price("high", "Máxima"),
@@ -187,27 +198,27 @@ export function AssetPage() {
   const [hover] = useState(createHoverStore);
   const timeframeId = useId();
 
-  // 30 s: o worker grava a barra corrente a cada 30 s (ADR-0011).
+  // Histórico inteiro a cada 5 min; o candle corrente vem pelo incremento de 2 s abaixo (ADR-0010/0011).
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["bars", timeframe], queryFn: () => fetchBars(timeframe), refetchInterval: FULL_MS });
+  const query = useQuery({ queryKey: ["bars", timeframe], queryFn: ({ signal }) => fetchBars(timeframe, undefined, signal), refetchInterval: FULL_MS });
   const since = query.data?.bars.at(-1)?.start;
   useQuery({
     queryKey: ["bars", timeframe, "live"],
     enabled: since !== undefined,
     refetchInterval: LIVE_MS,
-    queryFn: async () => {
-      const increment = await fetchBars(timeframe, since);
+    queryFn: async ({ signal }) => {
+      const increment = await fetchBars(timeframe, since, signal);
       queryClient.setQueryData<BarsResponse>(["bars", timeframe], (current) => (current && since ? mergeBars(current, increment, since) : current));
       return increment.servedAt;
     },
   });
-  const portfolio = usePortfolio();
-  const averageCost = portfolio.data?.holdings.find((h) => h.symbol === PLAN_SYMBOL)?.averageCost ?? null;
+  // Só o custo médio: a carteira chega a cada 2 s, mas a tela só re-renderiza quando ele muda.
+  const averageCost = usePortfolio((p) => p.holdings.find((h) => h.symbol === PLAN_SYMBOL)?.averageCost ?? null).data ?? null;
 
   const data = query.data;
   const bars = data?.bars ?? [];
   const last = bars.at(-1);
-  const tf = TIMEFRAMES.find((t) => t.value === timeframe)!;
+  const timeframeInfo = TIMEFRAMES.find((t) => t.value === timeframe)!;
   const kindInfo = KINDS.find((k) => k.value === kind)!;
   const position = data?.position ?? null;
   const summary = useMemo(() => {
@@ -216,8 +227,8 @@ export function AssetPage() {
     const day = position
       ? ` Sua posição: ${position.quantity} ações; resultado do dia ${formatSignedBrl(position.dayResult)} (${formatSignedPct(position.dayPct)}) contra o fechamento anterior R$ ${formatPrice(position.reference)}.`
       : "";
-    return `Gráfico de ${kindInfo.word} de ${PLAN_SYMBOL}: ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${tf.word}, de ${barLabel(first, timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}.${day} Os mesmos dados estão na tabela abaixo.`;
-  }, [bars, last, position, kind, kindInfo.word, tf.word, timeframe]);
+    return `Gráfico de ${kindInfo.word} de ${PLAN_SYMBOL}: ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${timeframeInfo.word}, de ${barLabel(first, timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}.${day} Os mesmos dados estão na tabela abaixo.`;
+  }, [bars, last, position, kind, kindInfo.word, timeframeInfo.word, timeframe]);
 
   return (
     <Page title="Ativo BBDC3">
@@ -233,7 +244,16 @@ export function AssetPage() {
                 <span className="text-answer font-semibold text-ink tabular-nums">{formatPrice(data.quote.last)}</span>
                 {data.quote.changePct && (
                   <span className="text-note font-semibold tabular-nums">
-                    <Delta direction={directionOf(data.quote.changePct)}>{formatSignedPct(data.quote.changePct)}</Delta>
+                    <Delta direction={directionOf(data.quote.changePct)} stale={data.quote.lastTrade?.dataQuality === "DESATUALIZADO"}>
+                      {formatSignedPct(data.quote.changePct)}
+                    </Delta>
+                  </span>
+                )}
+                {data.quote.lastTrade && (
+                  // Procedência do preço (spec 040): horário do negócio, idade e qualidade — consulta de 2 s não é negócio novo.
+                  <span data-testid="quote-provenance" className="text-detail text-ink-3 tabular-nums">
+                    negócio {formatTimeSeconds(data.quote.lastTrade.marketTimestamp)} · {formatAge(data.quote.lastTrade.quoteAgeSeconds)} ·{" "}
+                    {QUALITY_TEXT[data.quote.lastTrade.dataQuality]}
                   </span>
                 )}
               </>
@@ -330,13 +350,13 @@ export function AssetPage() {
                 <li className="flex items-start gap-2">
                   <span aria-hidden className="mt-1 inline-block h-3 w-2 shrink-0 bg-chart-up" />
                   <span>
-                    <strong className="text-ink">Candle verde ▲</strong>: no período, o preço fechou acima da abertura.
+                    <strong className="text-ink">Candle verde (alta)</strong>: no período, o preço fechou acima da abertura.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span aria-hidden className="mt-1 inline-block h-3 w-2 shrink-0 bg-chart-down" />
                   <span>
-                    <strong className="text-ink">Candle vermelho ▼</strong>: fechou abaixo da abertura. Os traços finos são a máxima e a mínima.
+                    <strong className="text-ink">Candle vermelho (queda)</strong>: fechou abaixo da abertura. Os traços finos são a máxima e a mínima.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -357,15 +377,15 @@ export function AssetPage() {
                     <span aria-hidden className="mt-2 inline-block w-4 shrink-0 border-t-2 border-dashed border-gain" />
                     <span>
                       <strong className="text-ink">Linha tracejada verde com “{position.quantity} C”</strong>: o fechamento de ontem, base do seu
-                      resultado do dia (suas {position.quantity} ações × a diferença de preço), como no Home Broker. Fica vermelha quando o dia está
-                      no prejuízo.
+                      resultado do dia (suas {position.quantity} ações × a diferença de preço), como no Home Broker. A linha é sempre verde; o
+                      valor ao lado mostra se o dia está no lucro ou no prejuízo (com “−” na perda).
                     </span>
                   </li>
                 )}
               </ul>
             </details>
 
-            <BarsTable bars={bars} timeframe={timeframe} word={tf.word} />
+            <BarsTable bars={bars} timeframe={timeframe} word={timeframeInfo.word} />
           </>
         )}
       </Section>

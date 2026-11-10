@@ -25,6 +25,7 @@ import {
 } from "lightweight-charts";
 import { Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { compareDecimal } from "@bbdc/ui";
 import { formatBrl } from "../../format.js";
 import type { HoverStore } from "./hover-store.js";
 
@@ -56,12 +57,12 @@ const toChartTime = (iso: string) => (Date.parse(iso) / 1000 + SAO_PAULO_OFFSET_
 const toPlot = (decimal: string) => Number.parseFloat(decimal);
 /** Eixo e etiquetas com 4 casas, como o Home Broker (13,5894 no cursor). */
 const priceText = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-const two = (n: number) => String(n).padStart(2, "0");
+const pad2 = (n: number) => String(n).padStart(2, "0");
 /** Etiqueta do cursor no eixo do tempo: “09/11 17:40”; no diário, “09/11/2026”. */
 function crosshairTime(time: Time): string {
   const d = new Date((time as number) * 1000);
-  const day = `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
-  return d.getUTCHours() === 0 && d.getUTCMinutes() === 0 ? `${day}/${d.getUTCFullYear()}` : `${day} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+  const day = `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}`;
+  return d.getUTCHours() === 0 && d.getUTCMinutes() === 0 ? `${day}/${d.getUTCFullYear()}` : `${day} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 }
 
 interface Palette {
@@ -69,6 +70,8 @@ interface Palette {
   ground: string;
   ink: string;
   onPrimary: string;
+  gain: string;
+  ruleStrong: string;
   ink2: string;
   ink3: string;
   rule: string;
@@ -80,8 +83,8 @@ interface Palette {
 /** Cores só de `tokens.css` (ADR-0009): lidas do tema ativo e relidas quando ele muda. */
 function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
-  const v = (name: string) => css.getPropertyValue(name).trim();
-  return { sheet: v("--sheet"), ground: v("--ground"), ink: v("--ink"), onPrimary: v("--on-primary"), ink2: v("--ink-2"), ink3: v("--ink-3"), rule: v("--rule"), up: v("--chart-up"), down: v("--chart-down"), link: v("--link") };
+  const cssVar = (name: string) => css.getPropertyValue(name).trim();
+  return { sheet: cssVar("--sheet"), ground: cssVar("--ground"), ink: cssVar("--ink"), onPrimary: cssVar("--on-primary"), gain: cssVar("--gain"), ruleStrong: cssVar("--rule-strong"), ink2: cssVar("--ink-2"), ink3: cssVar("--ink-3"), rule: cssVar("--rule"), up: cssVar("--chart-up"), down: cssVar("--chart-down"), link: cssVar("--link") };
 }
 
 function usePalette(): Palette {
@@ -107,6 +110,46 @@ function isDark(hex: string): boolean {
   const [r, g, b] = [m[1], m[2], m[3]].map((x) => Number.parseInt(x!, 16));
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 128;
 }
+/**
+ * Índice a partir do qual `next` difere do que já foi desenhado, quando a mudança é só na cauda (o candle corrente
+ * mudou e/ou nasceram candles depois dele) — o caso do incremento de 2 s. `null` = histórico diferente: redesenhar tudo.
+ */
+function tailFrom(previous: readonly BarDto[] | null, next: readonly BarDto[]): number | null {
+  if (!previous || previous.length === 0 || next.length < previous.length || next[0]?.start !== previous[0]?.start) return null;
+  const last = previous.length - 1;
+  // A busca completa de 5 min traz objetos novos: compara o conteúdo, para uma correção antiga redesenhar tudo.
+  const same = (a: BarDto, b: BarDto) => a === b || (a.start === b.start && a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close && a.volume === b.volume);
+  for (let i = 0; i < last; i++) if (!same(previous[i]!, next[i]!)) return null;
+  return next[last]?.start === previous[last]!.start ? last : null;
+}
+
+/** Fonte das etiquetas do eixo desenhadas por nós (a mesma do app). */
+const tagFont = () => `600 12px ${getComputedStyle(document.body).fontFamily}`;
+const isOhlc = (kind: ChartKind) => kind === "candle" || kind === "bar";
+/** Desmontagem: o efeito do gráfico pode já ter removido tudo, e aí a biblioteca lança erro — ignorável. */
+function whenAlive(cleanup: () => void): void {
+  try {
+    cleanup();
+  } catch {
+    /* gráfico já removido */
+  }
+}
+/** Texto da etiqueta direto da string da API, com as 4 casas do eixo: "13.42" ⇒ "13,4200" (DR-01: texto nunca de float). */
+function axisText(decimal: string): string {
+  const [int = "0", frac = ""] = decimal.split(".");
+  return `${int},${frac.padEnd(4, "0")}`;
+}
+/** Subiu ou ficou igual? Comparação de string decimal (sem float, DR-01). */
+const closedUp = (b: BarDto) => compareDecimal(b.close, b.open) >= 0;
+/** Fundo verde escuro das etiquetas da posição: mesmo 15% do chip HTML (`color-mix(var(--gain) 15%, var(--sheet))`). */
+const POSITION_TINT = 0.15;
+
+/** Mistura opaca de duas cores hex (`t` = peso de `a`): o canvas da biblioteca ignora alfa nas etiquetas. */
+function mixHex(a: string, b: string, t: number): string {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.replace("#", "").padEnd(6, "0").slice(i - 1, i + 1), 16));
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((c, i) => Math.round(c * t + y[i]! * (1 - t)).toString(16).padStart(2, "0")).join("")}`;
+}
 /** Fundo das etiquetas do cursor e da linha da posição: quase preto no escuro, tinta escura no claro. */
 const tagDark = (p: Palette) => (isDark(p.sheet) ? p.ground : p.ink);
 
@@ -117,7 +160,7 @@ function chartColors(p: Palette) {
     crosshair: {
       // Como o Home Broker: linhas sólidas claras e etiquetas no eixo.
       vertLine: { color: p.ink3, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: tagDark(p) },
-      horzLine: { color: p.ink2, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: tagDark(p) },
+      horzLine: { color: p.ink2, style: LineStyle.Solid, width: 1 as const, labelVisible: false },
     },
   };
 }
@@ -142,15 +185,17 @@ function addPriceSeries(chart: IChartApi, kind: ChartKind, p: Palette): ISeriesA
 }
 
 /**
- * Etiqueta do último preço com ponta, como no Home Broker: desenhada no eixo de preço (a biblioteca só faz retângulo).
- * A cor segue o último candle (verde subiu, vermelho caiu); a posição é calculada na hora de pintar.
+ * Etiqueta com ponta no eixo de preço, como no Home Broker (a biblioteca só faz retângulo): usada no último preço
+ * (cor do último candle) e no cursor (cinza). A altura é calculada na hora de pintar, depois da escala.
  */
-class LastPriceTag implements ISeriesPrimitive<Time> {
+class AxisTag implements ISeriesPrimitive<Time> {
+  /** O cursor fica por cima das outras etiquetas (`top`); último preço e posição embaixo (`normal`). */
+  constructor(private readonly layer: "normal" | "top" = "normal") {}
   private series: ISeriesApi<SeriesType> | null = null;
   private requestUpdate: (() => void) | null = null;
-  private value: { price: number; text: string; color: string; textColor: string; font: string } | null = null;
+  private value: { price: number; text: string; color: string; textColor: string; font: string; tip?: boolean } | null = null;
   private readonly view: IPrimitivePaneView = {
-    zOrder: () => "top",
+    zOrder: () => this.layer,
     renderer: () => ({
       draw: (target) => {
         const v = this.value;
@@ -158,11 +203,11 @@ class LastPriceTag implements ISeriesPrimitive<Time> {
         if (!v || y === null || y === undefined) return;
         target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
           const h = 18;
-          const tip = 6;
+          const tip = v.tip === false ? 0 : 6;
           const top = Math.round(y - h / 2);
           const right = mediaSize.width - 1;
           ctx.beginPath();
-          ctx.moveTo(0, y);
+          ctx.moveTo(0, tip ? y : top);
           ctx.lineTo(tip, top);
           ctx.lineTo(right - 3, top);
           ctx.arcTo(right, top, right, top + 3, 3);
@@ -188,7 +233,7 @@ class LastPriceTag implements ISeriesPrimitive<Time> {
     this.series = null;
     this.requestUpdate = null;
   }
-  set(value: LastPriceTag["value"]) {
+  set(value: AxisTag["value"]) {
     this.value = value;
     this.requestUpdate?.();
   }
@@ -239,6 +284,8 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
   const fittedFor = useRef<string | null>(null);
+  /** O que já está desenhado: decide entre `update` (só a cauda mudou) e `setData` (histórico novo). */
+  const drawn = useRef<{ series: ISeriesApi<SeriesType>; bars: readonly BarDto[] } | null>(null);
 
   // Um gráfico por montagem: tema, tipo e dados mudam por `applyOptions`/`setData`, sem recriar o canvas.
   useEffect(() => {
@@ -258,10 +305,10 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
         // Separador de dia como no Home Broker ("10/11"); o horário já vem deslocado para São Paulo.
         tickMarkFormatter: (time: number, type: TickMarkType) => {
           const d = new Date(time * 1000);
-          if (type === TickMarkType.DayOfMonth) return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
-          if (type === TickMarkType.Month) return `${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+          if (type === TickMarkType.DayOfMonth) return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}`;
+          if (type === TickMarkType.Month) return `${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
           if (type === TickMarkType.Year) return String(d.getUTCFullYear());
-          return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+          return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
         },
       },
       crosshair: { ...chartColors(paletteRef.current).crosshair, mode: CrosshairMode.Normal },
@@ -311,11 +358,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     return () => {
       setPriceSeries(null);
       // Desmontagem: o efeito do gráfico já pode ter removido tudo.
-      try {
-        chart.removeSeries(created);
-      } catch {
-        /* gráfico já removido */
-      }
+      whenAlive(() => chart.removeSeries(created));
     };
   }, [chart, kind]);
 
@@ -325,15 +368,17 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   useEffect(() => {
     if (!series || !seriesKind || !chart) return;
-    const ohlc = seriesKind === "candle" || seriesKind === "bar";
-    series.setData(
-      bars.map((b) =>
-        ohlc
-          ? { time: toChartTime(b.start), open: toPlot(b.open), high: toPlot(b.high), low: toPlot(b.low), close: toPlot(b.close) }
-          : { time: toChartTime(b.start), value: toPlot(b.close) },
-      ),
-    );
-    // Só ao abrir ou trocar o tempo: a atualização de 30 s não tira o usuário de onde ele arrastou.
+    const ohlc = isOhlc(seriesKind);
+    const point = (b: BarDto) =>
+      ohlc
+        ? { time: toChartTime(b.start), open: toPlot(b.open), high: toPlot(b.high), low: toPlot(b.low), close: toPlot(b.close) }
+        : { time: toChartTime(b.start), value: toPlot(b.close) };
+    const tail = tailFrom(drawn.current?.series === series ? drawn.current.bars : null, bars);
+    // A cada 2 s no pregão só o candle corrente muda (ou nasce um): `update` redesenha a ponta, não ~2.000 pontos.
+    if (tail === null) series.setData(bars.map(point));
+    else for (const b of bars.slice(tail)) series.update(point(b));
+    drawn.current = { series, bars };
+    // Só ao abrir ou trocar o tempo: o incremento de 2 s não tira o usuário de onde ele arrastou.
     if (fittedFor.current === viewKey) return;
     fittedFor.current = viewKey;
     // Como o Home Broker: abre nos ~180 candles mais recentes; arrastar para a esquerda mostra o resto.
@@ -342,10 +387,15 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     else chart.timeScale().fitContent();
   }, [chart, series, seriesKind, bars, viewKey]);
 
+  const volumeDrawn = useRef<{ volume: ISeriesApi<"Histogram">; bars: readonly BarDto[]; palette: Palette } | null>(null);
   useEffect(() => {
-    volume?.setData(
-      bars.map((b) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${toPlot(b.close) >= toPlot(b.open) ? palette.up : palette.down}59` })),
-    );
+    if (!volume) return;
+    const point = (b: BarDto) => ({ time: toChartTime(b.start), value: toPlot(b.volume), color: `${closedUp(b) ? palette.up : palette.down}59` });
+    const previous = volumeDrawn.current;
+    const tail = previous?.volume === volume && previous.palette === palette ? tailFrom(previous.bars, bars) : null;
+    if (tail === null) volume.setData(bars.map(point));
+    else for (const b of bars.slice(tail)) volume.update(point(b));
+    volumeDrawn.current = { volume, bars, palette };
   }, [volume, bars, palette]);
 
   // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
@@ -354,32 +404,44 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   const lastBar = bars.at(-1);
   useEffect(() => {
     if (!series || !seriesKind || !lastBar) return;
-    const tag = new LastPriceTag();
+    const tag = new AxisTag();
     series.attachPrimitive(tag);
-    const ohlc = seriesKind === "candle" || seriesKind === "bar";
-    const color = !ohlc ? palette.link : toPlot(lastBar.close) >= toPlot(lastBar.open) ? palette.up : palette.down;
+    const ohlc = isOhlc(seriesKind);
+    const color = !ohlc ? palette.link : closedUp(lastBar) ? palette.up : palette.down;
     series.applyOptions({ priceLineColor: color }); // linha tracejada e etiqueta com a mesma cor, como a XP
-    tag.set({ price: toPlot(lastBar.close), text: priceText.format(toPlot(lastBar.close)), color, textColor: palette.onPrimary, font: `600 12px ${getComputedStyle(document.body).fontFamily}` });
+    tag.set({ price: toPlot(lastBar.close), text: axisText(lastBar.close), color, textColor: palette.onPrimary, font: tagFont() });
     return () => {
-      try {
-        series.detachPrimitive(tag);
-      } catch {
-        /* gráfico já removido */
-      }
+      whenAlive(() => series.detachPrimitive(tag));
     };
   }, [series, seriesKind, lastBar, palette]);
+
+  // Cursor: etiqueta cinza com ponta no preço sob o mouse (no máximo 1 desenho por quadro, a biblioteca agrupa).
+  useEffect(() => {
+    if (!chart || !series) return;
+    const tag = new AxisTag("top");
+    series.attachPrimitive(tag);
+        const onMove = (param: MouseEventParams) => {
+      const price = param.point ? series.coordinateToPrice(param.point.y) : null;
+      tag.set(price === null ? null : { price, text: priceText.format(price), color: palette.ruleStrong, textColor: palette.ink, font: tagFont() });
+    };
+    chart.subscribeCrosshairMove(onMove);
+    return () => {
+      chart.unsubscribeCrosshairMove(onMove);
+      whenAlive(() => series.detachPrimitive(tag));
+    };
+  }, [chart, series, palette]);
 
   useEffect(() => {
     if (!series) return;
     const cost = averageCost ? toPlot(averageCost) : null;
     // A base do dia (fechamento anterior) sempre cabe na escala, como a linha da posição no Home Broker;
     // o custo médio só entra com o botão (costuma estar longe e achataria os candles).
-    const keep = [reference !== null ? toPlot(reference) : null, keepCostInView ? cost : null].filter((v): v is number => v !== null);
+    const pricesKeptInView = [reference !== null ? toPlot(reference) : null, keepCostInView ? cost : null].filter((v): v is number => v !== null);
     series.applyOptions({
       autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
         const range = original();
-        if (!range?.priceRange || keep.length === 0) return range;
-        return { ...range, priceRange: { minValue: Math.min(range.priceRange.minValue, ...keep), maxValue: Math.max(range.priceRange.maxValue, ...keep) } };
+        if (!range?.priceRange || pricesKeptInView.length === 0) return range;
+        return { ...range, priceRange: { minValue: Math.min(range.priceRange.minValue, ...pricesKeptInView), maxValue: Math.max(range.priceRange.maxValue, ...pricesKeptInView) } };
       },
     });
     if (cost === null) return;
@@ -396,9 +458,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
       color: palette.up,
       lineWidth: 1,
       lineStyle: LineStyle.LargeDashed,
-      axisLabelVisible: true,
-      axisLabelColor: tagDark(palette),
-      axisLabelTextColor: isDark(palette.sheet) ? palette.ink : palette.sheet,
+      axisLabelVisible: false, // etiqueta própria abaixo (a da biblioteca não aceita fundo translúcido)
       title: "",
     });
     let lastY: number | null = Number.NaN;
@@ -413,14 +473,16 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     });
     const pane = chart.panes()[0]!;
     pane.attachPrimitive(anchor);
-    return () => {
-      try {
+    // Etiqueta no eixo igual ao chip da carteira: verde escuro (15% do verde sobre o painel), letras verdes e ponta.
+    const label = new AxisTag();
+    series.attachPrimitive(label);
+    label.set({ price, text: axisText(reference), color: mixHex(palette.gain, palette.sheet, POSITION_TINT), textColor: palette.gain, font: tagFont() });
+    return () =>
+      whenAlive(() => {
+        series.detachPrimitive(label);
         pane.detachPrimitive(anchor);
         series.removePriceLine(line);
-      } catch {
-        /* gráfico já removido */
-      }
-    };
+      });
   }, [chart, series, reference, palette]);
 
   return (
@@ -435,7 +497,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
           style={{ visibility: "hidden" }}
           className="pointer-events-none absolute top-0 left-2 z-10 flex items-center gap-1 text-detail font-semibold tabular-nums"
         >
-          <span className="inline-flex items-center gap-1 rounded-md border border-gain bg-sheet px-1.5 py-0.5 text-gain">
+          <span className="inline-flex items-center gap-1 rounded-md border border-gain/40 bg-[color-mix(in_srgb,var(--gain)_15%,var(--sheet))] px-1.5 py-0.5 text-gain">
             <Wallet aria-hidden size={12} strokeWidth={2.25} />
             {position.quantity} C
           </span>

@@ -1,6 +1,7 @@
 import { barsResponseSchema } from "@bbdc/contracts";
 import { prepareTestDatabase, type Database } from "@bbdc/database";
 import type { PriceBar } from "@bbdc/domain";
+import { fakeQuote } from "@bbdc/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { testDatabaseUrl } from "./test-support.js";
@@ -56,7 +57,7 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     ]);
     expect(body.lastBarAt).toBe("2026-11-10T13:05:00.000Z");
     // Cabeçalho como o Home Broker: último 13,58 contra o fechamento do pregão anterior 13,42 ⇒ +1,19%.
-    expect(body.quote).toEqual({ last: "13.58", previousClose: "13.42", changePct: "1.19" });
+    expect(body.quote).toEqual({ last: "13.58", previousClose: "13.42", changePct: "1.19", lastTrade: null });
   });
 
   it("linha da posição como no Home Broker: 40 compradas em 06/11, 13,47 contra 13,42 ⇒ resultado do dia R$ 2,00 (DR-07)", async () => {
@@ -91,6 +92,19 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     // 5 min: "since" no meio do candle de 10:05 devolve esse candle inteiro (10:05 + 10:06), não um pedaço.
     const m5Body = barsResponseSchema.parse((await getBars(database, "?timeframe=5m&range=1D&since=2026-11-10T13:06:00.000Z")).json());
     expect(m5Body.bars).toEqual([{ start: "2026-11-10T13:05:00.000Z", open: "13.55", high: "13.60", low: "13.55", close: "13.57", volume: "12100" }]);
+  });
+
+  it("cabeçalho com procedência do último negócio do MT5: horário, idade e qualidade (nunca “ao vivo”; MANUAL não entra)", async () => {
+    const mt5 = { name: "MT5", plan: "CORRETORA", declaredDelaySeconds: null, termsUrl: null } as const;
+    const manual = { name: "MANUAL", plan: null, declaredDelaySeconds: null, termsUrl: null } as const;
+    await database.saveBars({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", bars: [m1("2026-11-10", "10:06", "13.57", "13.58", "13.57", "13.58", "900")], receivedAt: NOW });
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "13.58", marketTimestamp: new Date("2026-11-10T13:06:57.000Z") }), source: mt5 });
+    await database.saveQuoteSnapshot({ ...fakeQuote({ price: "99.00", marketTimestamp: new Date("2026-11-10T13:06:59.000Z") }), source: manual });
+
+    const body = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
+
+    // 10:07:00 − 10:06:57 = 3 s, pregão aberto, sem atraso declarado ⇒ ATRASADO (spec 040).
+    expect(body.quote?.lastTrade).toEqual({ price: "13.58", marketTimestamp: "2026-11-10T13:06:57.000Z", quoteAgeSeconds: 3, dataQuality: "ATRASADO" });
   });
 
   it("sem carteira ⇒ sem linha da posição", async () => {

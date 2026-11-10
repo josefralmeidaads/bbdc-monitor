@@ -31,7 +31,7 @@ export type BadgeTone = "gain" | "loss" | "neutral";
 
 export interface BadgeProps {
   tone: BadgeTone;
-  /** Texto com sinal/palavra (“▲ Alta”): a cor só reforça. */
+  /** Palavra (e ícone Lucide, se houver): “Alta”, “Queda”. A cor só reforça. */
   children: ReactNode;
 }
 

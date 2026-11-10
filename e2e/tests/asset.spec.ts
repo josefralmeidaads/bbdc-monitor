@@ -25,6 +25,8 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(toolbar).toContainText("BBDC3");
     await expect(toolbar).toContainText("13,55");
     await expect(toolbar).toContainText("+0,97%");
+    // Procedência do preço: horário do negócio, idade e qualidade (nunca “ao vivo”).
+    await expect(page.getByTestId("quote-provenance")).toHaveText(/negócio 10:19:42 · há 18 s · atrasado/);
     await expect(page.getByRole("radio", { name: "Candle" })).toBeChecked();
     await expect(page.getByLabel("Tempo do candle")).toHaveValue("1m");
 
@@ -57,6 +59,8 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(legend).toContainText("fechou abaixo da abertura");
     await expect(legend).toContainText(/seu custo médio/i);
     await expect(legend).toContainText("Linha tracejada amarela");
+    await expect(legend).toContainText("A linha é sempre verde");
+    await expect(legend).not.toContainText(/[▲▼]/);
     await expect(legend).toContainText(/resultado do dia/i);
   });
 
@@ -116,7 +120,9 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(page.locator("canvas").first()).toBeVisible();
 
     await expect.poll(() => requests.find((q) => q.includes("since=")), { timeout: 6_000 }).toContain("since=2026-11-10T13%3A15%3A00.000Z");
-    expect(requests.filter((q) => !q.includes("since="))).toHaveLength(1);
+    // Depois que o polling começa, nada de histórico inteiro de novo (em dev o StrictMode pode cancelar e refazer a 1ª busca).
+    const firstLive = requests.findIndex((q) => q.includes("since="));
+    expect(requests.slice(firstLive).filter((q) => !q.includes("since="))).toEqual([]);
     // O incremento não duplica candles: continuam 4.
     await expect(page.getByRole("img", { name: /Gráfico de candles/ })).toHaveAccessibleName(/4 candles de 1 min/);
   });
@@ -176,8 +182,10 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await page.getByText("Ver os dados em tabela").click();
     const table = page.getByRole("table", { name: /Candles de 1 min de BBDC3/ });
 
-    await expect(table.getByRole("row").nth(1)).toContainText("▼ Queda"); // 10:15: 13,58 → 13,55
-    await expect(table.getByRole("row").nth(4)).toContainText("▲ Alta"); // 10:00: 13,48 → 13,54
+    await expect(table.getByRole("row").nth(1)).toContainText("Queda"); // 10:15: 13,58 → 13,55
+    await expect(table.getByRole("row").nth(4)).toContainText("Alta"); // 10:00: 13,48 → 13,54
+    await expect(table.getByRole("row").nth(1).locator("svg.lucide-trending-down")).toHaveCount(1);
+    await expect(table).not.toContainText(/[▲▼]/);
   });
 
   test("sem barras ⇒ explica como ter o gráfico, sem desenhar nada", async ({ page }) => {
@@ -194,6 +202,10 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
       await page.goto("/ativo");
       await expect(page.getByRole("img", { name: /Gráfico de candles/ })).toBeVisible();
 
+      // Com a legenda e a tabela abertas (badges e paginação também entram no axe).
+      await page.getByText("Como ler este gráfico").click();
+      await page.getByText("Ver os dados em tabela").click();
+      await expect(page.getByRole("table", { name: /Candles de/ })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

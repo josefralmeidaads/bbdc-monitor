@@ -1,4 +1,5 @@
 import { Decimal, toFixed2, type DecimalString } from "./decimal.js";
+import { SAO_PAULO_OFFSET_MS } from "./symbols.js";
 
 /** Barra OHLCV (ADR-0011). Preços em string decimal; volume = ações negociadas (inteiro em string). */
 export interface PriceBar {
@@ -13,8 +14,6 @@ export interface PriceBar {
 
 export type BarTimeframe = "1m" | "5m" | "15m" | "1h" | "1D";
 
-/** São Paulo: UTC−3 fixo (sem horário de verão desde 2019), igual ao calendário B3. */
-const SAO_PAULO_OFFSET_MS = -3 * 3_600_000;
 const BUCKET_MS: Record<Exclude<BarTimeframe, "1m">, number> = {
   "5m": 5 * 60_000,
   "15m": 15 * 60_000,

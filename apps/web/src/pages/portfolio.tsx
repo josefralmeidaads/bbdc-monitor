@@ -3,15 +3,16 @@ import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, S
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { directionOf, formatAge, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrl, formatSignedPct } from "../format.js";
 
-async function fetchPortfolio(): Promise<PortfolioResponse> {
-  const response = await fetch("/api/v1/portfolio", { headers: { accept: "application/json" } });
+async function fetchPortfolio(signal: AbortSignal): Promise<PortfolioResponse> {
+  const response = await fetch("/api/v1/portfolio", { headers: { accept: "application/json" }, signal });
   if (!response.ok) throw new Error(`GET /portfolio respondeu ${response.status}`);
   return portfolioResponseSchema.parse(await response.json());
 }
 
-export function usePortfolio(): UseQueryResult<PortfolioResponse> {
+/** `select` recorta o que a tela usa: o React Query só re-renderiza quando o recorte muda. */
+export function usePortfolio<T = PortfolioResponse>(select?: (portfolio: PortfolioResponse) => T): UseQueryResult<T> {
   // 2 s (decisão do investidor em 10/11/2026, antes 5 s): com o MT5 ligado a cotação muda em segundos (ADR-0010); a API é local e a resposta é pequena.
-  return useQuery({ queryKey: ["portfolio"], queryFn: fetchPortfolio, refetchInterval: 2_000 });
+  return useQuery({ queryKey: ["portfolio"], queryFn: ({ signal }) => fetchPortfolio(signal), refetchInterval: 2_000, select: select ?? ((p) => p as T) });
 }
 
 const LABEL_TEXT: Record<RecommendationLabel, string> = {
@@ -46,7 +47,7 @@ const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
   MT5: "horário do tick: ",
 };
 
-const QUALITY_TEXT: Record<DataQualityDto, string> = {
+export const QUALITY_TEXT: Record<DataQualityDto, string> = {
   AO_VIVO_VERIFICADO: "verificado",
   ATRASADO: "atrasado",
   ULTIMO_FECHAMENTO: "último fechamento",

@@ -1,4 +1,4 @@
-import { Decimal, toFixed2, type MarketDataProvider, type NormalizedQuote, type PriceBar, type ProviderError, type ProviderResult } from "@bbdc/domain";
+import { Decimal, marketOf, toFixed2, type MarketDataProvider, type NormalizedQuote, type PriceBar, type ProviderError, type ProviderResult } from "@bbdc/domain";
 import { z } from "zod";
 
 /** Fonte MT5 (ADR-0010) mora no domínio; reexportada aqui para os chamadores do worker. */
@@ -95,7 +95,7 @@ export class Mt5Provider implements MarketDataProvider {
       ok: true,
       quote: {
         symbol,
-        market: symbol.endsWith("F") ? "FRACIONARIO" : "LOTE_PADRAO",
+        market: marketOf(symbol),
         price: toFixed2(new Decimal(tick.data.last.toString())),
         previousClose: null,
         priceType: "LAST_TRADE",

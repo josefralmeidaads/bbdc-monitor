@@ -25,6 +25,11 @@ const dateTimeSeconds = new Intl.DateTimeFormat("pt-BR", {
 /** Com segundos, para fontes que atualizam em segundos (MT5, ADR-0010): "09/11/2026 17:19:39". */
 export const formatDateTimeSeconds = (iso: string): string => dateTimeSeconds.format(new Date(iso)).replace(", ", " ");
 
+const timeSeconds = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" });
+
+/** Só a hora do negócio, em São Paulo: "10:19:42". */
+export const formatTimeSeconds = (iso: string): string => timeSeconds.format(new Date(iso));
+
 const NBSP = " ";
 const MINUS = "−"; // sinal de menos tipográfico (DESIGN.md › regra do sinal)
 const DECIMAL = /^(-?)(\d+)\.(\d{2})$/;

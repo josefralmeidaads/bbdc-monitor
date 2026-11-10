@@ -1,3 +1,4 @@
+import { SAO_PAULO_OFFSET_MS } from "./symbols.js";
 /** Datas no formato `aaaa-mm-dd` e horários `HH:mm`, sempre no fuso de São Paulo. */
 export type IsoDate = string;
 export type ClockTime = string;
@@ -33,8 +34,6 @@ export interface ClosedSession {
   close: Date;
 }
 
-/** São Paulo: UTC−3 fixo (sem horário de verão desde 2019). */
-const SAO_PAULO_OFFSET_MS = -3 * 3_600_000;
 const DAY_MS = 86_400_000;
 /** Pré-abertura mínima antes da abertura quando o calendário não informa outra. */
 const MIN_PRE_OPEN_MINUTES = 15;
