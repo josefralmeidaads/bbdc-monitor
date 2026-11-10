@@ -44,8 +44,8 @@ Exemplos (brapi Gratuito, declaredDelay = 30 min ⇒ tolerância 15 min ⇒ limi
 | 401/403 | Parar a coleta, alerta de sistema (não financeiro). |
 | Payload inválido | Rejeitar, registrar amostra sanitizada. |
 
-## Orçamento de cota (brapi Gratuito)
-Ver ADR-0005. Coleta a cada 15 min durante `ABERTO`/`CALL_FECHAMENTO` (32 janelas) + 1 pós-fechamento a partir das 18h45 (o dado da brapi tem ~30 min); zero coletas em `SEM_PREGAO`. 33 × 2 ativos × 22 pregões ≈ 1.452 req/mês (≈ 9,7%). Endpoint v2 `GET /api/v2/stocks/quote?symbols=<1 ativo>`, uma requisição por vez (limite do Gratuito), token só no header `Authorization: Bearer`. Semântica de `regularMarketTime`: ver [R-03](research/2026-11-09-r03-brapi-poc.md).
+## Orçamento de cota
+Não se aplica desde 10/11/2026: a brapi Gratuita foi removida (ADR-0010). O MT5 é lido pela ponte local a cada 5 s, sem cota externa.
 
 ## COTAHIST (oficial)
 Importação diária pós-pregão do arquivo diário (`COTAHIST_DDDMMAAAA.ZIP`; tentativas a partir das 21h00 de D até 08h00 de D+1 — ver [R-01](research/2026-11-09-r01-cotahist-and-b3-schedule.md)), filtrando BBDC3 (`CODBDI 02`, `TPMERC 010`) e BBDC3F (`CODBDI 96`, `TPMERC 020`) — códigos confirmados no layout oficial. Fechamento oficial de 06/11/2026: BBDC3 13,03; BBDC3F 13,04 (a brapi exibia 13,06). Gera `ULTIMO_FECHAMENTO` com `source = B3_COTAHIST`, `timestampSemantics = SESSION_CLOSE`. Prevalece sobre o fechamento do provedor em caso de divergência; divergência > R$ 0,01 é registrada.

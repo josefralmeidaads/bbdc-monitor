@@ -16,7 +16,6 @@ export interface Database {
   ping(): Promise<DatabasePing>;
   lastHeartbeatAt(): Promise<Date | null>;
   recordHeartbeat(at?: Date): Promise<void>;
-  /** Execução da coleta de cotações (sucesso ou motivo de não coletar), lida pelo /health. */
   /** Estado da leitura do MT5 (ADR-0010). */
   recordRealtimeCollection(run: JobRunRecord): Promise<void>;
   lastRealtimeCollection(): Promise<JobRunRecord | null>;

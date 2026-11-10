@@ -1,17 +1,17 @@
 # 34: Cotação em segundos via MetaTrader 5 da corretora
 
-**What to build:** com o MT5 de uma corretora B3 (não a XP) aberto e logado, a Início mostra a cotação de BBDC3 atualizada a cada 5 s com selo “MT5 · corretora” e horário do tick em segundos; a brapi segue como reserva.
+**What to build:** com o MT5 de uma corretora B3 (não a XP) aberto e logado, a Início mostra a cotação de BBDC3 atualizada a cada 5 s com selo “MT5 · corretora” e horário do tick em segundos. *(Superado em 10/11/2026: brapi removida, MT5 = fonte padrão — ver ADR-0010.)*
 
 **Blocked by:** 09 · login do investidor no MT5 de uma corretora com B3
 
-**Status:** in-progress (ligado no simulador XP; falta medir no pregão contra o Home Broker)
+**Status:** done (10/11/2026)
 
 - **Prioridade/estimativa:** P1 · 5 pts · **ADR:** [0010](../../adr/0010-mt5-realtime-via-broker.md)
 
 **CA:**
 - [x] Ponte só em 127.0.0.1, só BBDC3/BBDC3F, sem dados de conta; sem negócio ⇒ 404 (nunca bid/ask como preço).
 - [x] Worker consulta a cada 5 s só no pregão; repetição é no-op; `/health` mostra conectado/caiu sem uma linha a cada 5 s.
-- [x] Terminal fechado/deslogado ⇒ aviso e brapi como reserva; reconexão no máximo a cada 30 s (5 s de limite).
+- [x] Terminal fechado/deslogado ⇒ aviso “MT5 sem resposta” e a última cotação gravada com a idade real (brapi removida em 10/11/2026); reconexão no máximo a cada 30 s (5 s de limite).
 - [x] UI: selo “MT5 · corretora”, “horário do tick” com segundos, sem “ao vivo/tempo real”.
 - [x] Ligação real: `GET /tick?symbol=BBDC3` com o MT5 logado (simulador `XPMT5-DEMO`, 09/11 18:19); fuso do servidor conferido: Brasília (−3).
 - [ ] Medição contra a XP (3 capturas) antes de qualquer rótulo “ao vivo” (novo ADR).
@@ -39,3 +39,4 @@
 | 10:15:00 | 13,55 · 10:14:47 | 13,55 | 13,55 · 10:14:47.525 (lido 10:15:03) | 13,55 · 10:14:47.525 |
 
   **Resultado:** o simulador `XPMT5-DEMO` entrega os **mesmos negócios, com o mesmo horário ao segundo**, que o Home Broker da XP; o app acompanha com até ~5 s (intervalo do coletor). Conferido também: total investido + saldo do HB (1.028,16 / 1.030,56 / 1.028,56) = 40 × preço + 486,56, e resultado do dia do HB (4,80 / 7,20 / 5,20) = 40 × (preço − 13,42). **Decisão já tomada pelo investidor (09/11):** segundos ⇒ **manter o simulador**; MT5 real (`XPMT5-PRD`) não é necessário. Rótulo “ao vivo” continua proibido até novo ADR (`isRealtimeVerified=false`).
+- 10/11/2026 ~10h45: **code-review** (Standards + Spec) da remoção da brapi e da Início estilo XP; corrigido: glossário (provedor, rótulos XP ↔ termos do domínio), `MT5_ENABLED` vazio = padrão e `0/off/no` desligam no worker e no `dev.mjs` (teste visto vermelho antes), comentário órfão, `MIN_PRE_OPEN_MINUTES`, health `null` ⇒ “sem leitura ainda”, specs 040/050/080, `docs/spec.md`, ADR-0010 e este ticket sem “brapi como reserva”. **Ticket fechado.**

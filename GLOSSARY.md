@@ -16,6 +16,7 @@
 | P&L bruto (não realizado) | `grossPnl` | `quantity × latestEligiblePrice − actualTotalCost`. |
 | P&L realizado | `realizedPnl` | Resultado de vendas, separado do bruto. |
 | Resultado do dia | `dayResult` | Variação desde o fechamento anterior (DR-07). |
+| Rótulos da tela no padrão XP | — | Decisão de 10/11/2026: a Início usa os nomes do cartão da XP para conferir item a item. **Preço médio** (tela) = Custo médio `averageCost` R$ 12,71, **nunca** o preço médio da corretora (R$ 12,65); **Preço atual** = preço elegível; **Posição** (tela) = `marketValue`; **Resultado total** (tela) = P&L bruto não realizado `grossPnl`, distinto do Resultado do dia; **Valor aplicado** (tela) = Custo total efetivo `actualTotalCost`. |
 | Cotação | `Quote` | Preço normalizado com proveniência e frescor. |
 | Snapshot de cotação | `QuoteSnapshot` | Cotação persistida, imutável. |
 | Preço elegível | `latestEligiblePrice` | Último preço válido por `marketTimestamp` (DR-04). No contrato de `GET /portfolio` aparece como `mark.price` (e `markPrice` no domínio). |
@@ -23,13 +24,12 @@
 | Cotação manual | fonte `MANUAL` (`parseManualQuote`, `pnpm quote:manual`) | Preço de BBDC3 lote padrão digitado pelo investidor com horário obrigatório (São Paulo) que vira o `marketTimestamp` (ADR-0005). Sem atraso declarado; nunca “ao vivo”. |
 | Lote padrão / Fracionário | `MarketSegment.LOTE_PADRAO` / `FRACIONARIO` | BBDC3 / BBDC3F. |
 | Status do mercado | `MarketStatus` (`marketClock`, `B3_CALENDAR`) | `PRE_ABERTURA`, `ABERTO`, `CALL_FECHAMENTO`, `FECHADO`, `SEM_PREGAO`, no horário de São Paulo. Data fora do calendário cadastrado ⇒ “não configurado” (nada é suposto). |
-| Janela de coleta | `collectionSlot` | A cada 15 min no pregão + 1 pós-fechamento (18h45); o worker coleta uma vez por janela. |
 | Qualidade do dado | `DataQuality` (`classifyFreshness`) | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. |
 | Horário do negócio | `marketTimestamp` | Horário a que o preço se refere (pode ser `null` ⇒ “NÃO INFORMADO”). |
 | Horário da coleta | `receivedAt` | Quando nosso backend recebeu o dado. |
 | Atraso | `quoteDelaySeconds` | `receivedAt − marketTimestamp`. |
 | Idade | `quoteAgeSeconds` | `agora − marketTimestamp`. |
-| Provedor | `MarketDataProvider` | Adapter de fonte de cotação (brapi, COTAHIST, manual, fake). |
+| Provedor | `MarketDataProvider` | Adapter de fonte de cotação (MT5 = padrão, COTAHIST, manual, fake). A brapi foi removida em 10/11/2026; snapshots `BRAPI` antigos são só histórico e nunca marcam a posição. |
 | Plano | `InvestmentPlan` | Conjunto versionado de faixas e regras (`planVersion`). |
 | Faixa / gatilho | `PlanBand` / `AlertRule` | Condição de preço que gera um rótulo de triagem. |
 | Rótulo de triagem | `RecommendationLabel` | `MANTER`, `AVALIAR_COMPRA`, `AVALIAR_VENDA`, `REVISAR_RISCO`, `DADOS_INSUFICIENTES`. **Nunca uma ordem.** |

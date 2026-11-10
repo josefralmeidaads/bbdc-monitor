@@ -51,7 +51,7 @@ export const apiEnvSchema = databaseEnvSchema.extend({
 export const workerEnvSchema = databaseEnvSchema.extend({
   WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
   /** ADR-0010: leitura do MetaTrader 5 (ponte `apps/mt5-bridge`) a cada 5 s no pregão. Fonte padrão desde 10/11/2026. */
-  MT5_ENABLED: z.stringbool().default(true),
+  MT5_ENABLED: z.preprocess((value) => (value === "" ? undefined : value), z.stringbool().default(true)),
   /** A ponte nunca sai da máquina: só 127.0.0.1. */
   MT5_BRIDGE_URL: z
     .url({ protocol: /^http$/, hostname: /^127\.0\.0\.1$/, error: "precisa ser http://127.0.0.1:<porta> (a ponte MT5 é só local)" })

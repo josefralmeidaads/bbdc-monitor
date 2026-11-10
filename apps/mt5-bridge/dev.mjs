@@ -1,6 +1,7 @@
 // `pnpm dev` da ponte MT5 (ADR-0010). Nunca derruba os outros serviços: sem ponte, explica o motivo e
 // fica ocioso até o Ctrl+C (tarefa persistente do Turborepo não termina sozinha).
-// Com MT5_ENABLED=true, sobe `bridge.py` do venv e repassa o Ctrl+C.
+// MT5 é a fonte padrão: sobe `bridge.py` do venv e repassa o Ctrl+C, salvo MT5_ENABLED desligado no .env
+// (mesmos valores que o `z.stringbool` do worker entende como falso).
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { connect } from "node:net";
@@ -8,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const DISABLED = new Set(["false", "0", "no", "n", "off", "disabled"]);
 const rootEnv = join(here, "..", "..", ".env");
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
@@ -38,8 +40,8 @@ function portInUse(port) {
 }
 
 async function main() {
-  if ((process.env.MT5_ENABLED ?? "").trim().toLowerCase() === "false") {
-    console.log("MT5 desligado (MT5_ENABLED=false no .env): ponte não iniciada; o app fica só com a última cotação gravada.");
+  if (DISABLED.has((process.env.MT5_ENABLED ?? "").trim().toLowerCase())) {
+    console.log("MT5 desligado (MT5_ENABLED no .env): ponte não iniciada; o app fica só com a última cotação gravada.");
     return idle();
   }
 

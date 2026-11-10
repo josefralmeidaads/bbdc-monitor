@@ -20,7 +20,7 @@ const formatHeartbeat = (iso: string | null): string => (iso ? formatDateTime(is
 
 /** Estado do MT5 da corretora (ADR-0010, fonte padrão): conectado ou o motivo da queda. */
 function formatRealtime(state: HealthResponse["checks"]["quotes"]["realtime"]): string {
-  if (!state) return "desligado";
+  if (!state) return "sem leitura ainda (abra o MT5 e o pnpm dev no pregão)";
   if (state.status === "succeeded") return `conectado desde ${formatDateTime(state.at)}`;
   return `${state.message ?? "sem resposta"} (${formatDateTime(state.at)})`;
 }

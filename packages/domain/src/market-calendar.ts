@@ -36,7 +36,8 @@ export interface ClosedSession {
 /** São Paulo: UTC−3 fixo (sem horário de verão desde 2019). */
 const SAO_PAULO_OFFSET_MS = -3 * 3_600_000;
 const DAY_MS = 86_400_000;
-const SLOT_MINUTES = 15;
+/** Pré-abertura mínima antes da abertura quando o calendário não informa outra. */
+const MIN_PRE_OPEN_MINUTES = 15;
 /** Quantos dias para trás procurar o último pregão (cobre feriados emendados). */
 const MAX_LOOKBACK_DAYS = 10;
 
@@ -82,7 +83,7 @@ function scheduleFor(date: IsoDate, weekday: number, calendar: B3Calendar): DayS
 function statusAt(minutes: number, schedule: DaySchedule): MarketStatus {
   if (!schedule.isTradingDay) return "SEM_PREGAO";
   const open = toMinutes(schedule.open);
-  const preOpen = Math.min(toMinutes(schedule.hours.preOpen), open - SLOT_MINUTES);
+  const preOpen = Math.min(toMinutes(schedule.hours.preOpen), open - MIN_PRE_OPEN_MINUTES);
   const call = toMinutes(schedule.hours.closingCall);
   const close = toMinutes(schedule.hours.close);
   if (minutes >= preOpen && minutes < open) return "PRE_ABERTURA";

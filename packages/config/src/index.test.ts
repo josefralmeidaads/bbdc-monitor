@@ -24,10 +24,11 @@ describe("parseEnv", () => {
     }
   });
 
-  it("brapi removida (10/11/2026): BRAPI_TOKEN não existe mais no schema do worker", () => {
-    const env = parseEnv(workerEnvSchema, { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev", BRAPI_TOKEN: "abcdefghij123" });
+  it("MT5_ENABLED vazio no .env vale o padrão (ligado); 0/off/no desligam como no dev.mjs", () => {
+    const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
 
-    expect(env).not.toHaveProperty("BRAPI_TOKEN");
+    expect(parseEnv(workerEnvSchema, { ...base, MT5_ENABLED: "" }).MT5_ENABLED).toBe(true);
+    for (const off of ["false", "0", "off", "no"]) expect(parseEnv(workerEnvSchema, { ...base, MT5_ENABLED: off }).MT5_ENABLED).toBe(false);
   });
 
   it("MT5 ligado por padrão (fonte padrão desde 10/11/2026); ponte só em 127.0.0.1; servidor da corretora em UTC−3 (ADR-0010)", () => {
