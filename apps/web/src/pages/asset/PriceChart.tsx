@@ -15,6 +15,8 @@ import {
   type IPriceLine,
   type ISeriesApi,
   type IPanePrimitive,
+  type IPrimitivePaneView,
+  type ISeriesPrimitive,
   type PaneAttachedParameter,
   type MouseEventParams,
   type SeriesType,
@@ -64,6 +66,9 @@ function crosshairTime(time: Time): string {
 
 interface Palette {
   sheet: string;
+  ground: string;
+  ink: string;
+  onPrimary: string;
   ink2: string;
   ink3: string;
   rule: string;
@@ -76,7 +81,7 @@ interface Palette {
 function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
-  return { sheet: v("--sheet"), ink2: v("--ink-2"), ink3: v("--ink-3"), rule: v("--rule"), up: v("--chart-up"), down: v("--chart-down"), link: v("--link") };
+  return { sheet: v("--sheet"), ground: v("--ground"), ink: v("--ink"), onPrimary: v("--on-primary"), ink2: v("--ink-2"), ink3: v("--ink-3"), rule: v("--rule"), up: v("--chart-up"), down: v("--chart-down"), link: v("--link") };
 }
 
 function usePalette(): Palette {
@@ -95,14 +100,24 @@ function usePalette(): Palette {
   return palette;
 }
 
+/** Tema escuro? (luminância do fundo do painel) — as etiquetas do eixo ficam escuras nos dois temas, como na XP. */
+function isDark(hex: string): boolean {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return true;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => Number.parseInt(x!, 16));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 128;
+}
+/** Fundo das etiquetas do cursor e da linha da posição: quase preto no escuro, tinta escura no claro. */
+const tagDark = (p: Palette) => (isDark(p.sheet) ? p.ground : p.ink);
+
 function chartColors(p: Palette) {
   return {
     layout: { background: { type: ColorType.Solid, color: p.sheet }, textColor: p.ink3 },
     grid: { vertLines: { visible: false }, horzLines: { color: `${p.rule}99` } },
     crosshair: {
       // Como o Home Broker: linhas sólidas claras e etiquetas no eixo.
-      vertLine: { color: p.ink3, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: p.ink3 },
-      horzLine: { color: p.ink2, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: p.ink3 },
+      vertLine: { color: p.ink3, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: tagDark(p) },
+      horzLine: { color: p.ink2, style: LineStyle.Solid, width: 1 as const, labelBackgroundColor: tagDark(p) },
     },
   };
 }
@@ -124,6 +139,65 @@ function seriesColors(kind: ChartKind, p: Palette) {
 function addPriceSeries(chart: IChartApi, kind: ChartKind, p: Palette): ISeriesApi<SeriesType> {
   const definition = { candle: CandlestickSeries, bar: BarSeries, line: LineSeries, area: AreaSeries }[kind];
   return chart.addSeries(definition as typeof CandlestickSeries, seriesColors(kind, p));
+}
+
+/**
+ * Etiqueta do último preço com ponta, como no Home Broker: desenhada no eixo de preço (a biblioteca só faz retângulo).
+ * A cor segue o último candle (verde subiu, vermelho caiu); a posição é calculada na hora de pintar.
+ */
+class LastPriceTag implements ISeriesPrimitive<Time> {
+  private series: ISeriesApi<SeriesType> | null = null;
+  private requestUpdate: (() => void) | null = null;
+  private value: { price: number; text: string; color: string; textColor: string; font: string } | null = null;
+  private readonly view: IPrimitivePaneView = {
+    zOrder: () => "top",
+    renderer: () => ({
+      draw: (target) => {
+        const v = this.value;
+        const y = v && this.series?.priceToCoordinate(v.price);
+        if (!v || y === null || y === undefined) return;
+        target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+          const h = 18;
+          const tip = 6;
+          const top = Math.round(y - h / 2);
+          const right = mediaSize.width - 1;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(tip, top);
+          ctx.lineTo(right - 3, top);
+          ctx.arcTo(right, top, right, top + 3, 3);
+          ctx.lineTo(right, top + h - 3);
+          ctx.arcTo(right, top + h, right - 3, top + h, 3);
+          ctx.lineTo(tip, top + h);
+          ctx.closePath();
+          ctx.fillStyle = v.color;
+          ctx.fill();
+          ctx.font = v.font;
+          ctx.fillStyle = v.textColor;
+          ctx.textBaseline = "middle";
+          ctx.fillText(v.text, tip + 4, y + 0.5);
+        });
+      },
+    }),
+  };
+  attached({ series, requestUpdate }: { series: ISeriesApi<SeriesType>; requestUpdate: () => void }) {
+    this.series = series;
+    this.requestUpdate = requestUpdate;
+  }
+  detached() {
+    this.series = null;
+    this.requestUpdate = null;
+  }
+  set(value: LastPriceTag["value"]) {
+    this.value = value;
+    this.requestUpdate?.();
+  }
+  priceAxisViews() {
+    return [];
+  }
+  priceAxisPaneViews() {
+    return [this.view];
+  }
 }
 
 /**
@@ -231,7 +305,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   useEffect(() => {
     if (!chart) return;
     const created = addPriceSeries(chart, kind, paletteRef.current);
-    created.applyOptions({ priceFormat: { type: "price", precision: 2, minMove: 0.01 }, priceLineStyle: LineStyle.LargeDashed, priceLineWidth: 1 });
+    created.applyOptions({ priceFormat: { type: "price", precision: 2, minMove: 0.01 }, priceLineStyle: LineStyle.LargeDashed, priceLineWidth: 1, lastValueVisible: false });
     created.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.18 } });
     setPriceSeries({ api: created, kind });
     return () => {
@@ -246,8 +320,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   }, [chart, kind]);
 
   useEffect(() => {
-    // Último preço como no Home Broker: linha tracejada e etiqueta sempre verdes, mesmo com o candle vermelho.
-    if (series && seriesKind) series.applyOptions({ ...seriesColors(seriesKind, palette), priceLineColor: palette.up });
+    if (series && seriesKind) series.applyOptions(seriesColors(seriesKind, palette));
   }, [series, seriesKind, palette]);
 
   useEffect(() => {
@@ -277,6 +350,25 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
   const reference = position?.reference ?? null;
+  // Etiqueta com ponta do último preço: cor do último candle (na linha/área, a cor da série).
+  const lastBar = bars.at(-1);
+  useEffect(() => {
+    if (!series || !seriesKind || !lastBar) return;
+    const tag = new LastPriceTag();
+    series.attachPrimitive(tag);
+    const ohlc = seriesKind === "candle" || seriesKind === "bar";
+    const color = !ohlc ? palette.link : toPlot(lastBar.close) >= toPlot(lastBar.open) ? palette.up : palette.down;
+    series.applyOptions({ priceLineColor: color }); // linha tracejada e etiqueta com a mesma cor, como a XP
+    tag.set({ price: toPlot(lastBar.close), text: priceText.format(toPlot(lastBar.close)), color, textColor: palette.onPrimary, font: `600 12px ${getComputedStyle(document.body).fontFamily}` });
+    return () => {
+      try {
+        series.detachPrimitive(tag);
+      } catch {
+        /* gráfico já removido */
+      }
+    };
+  }, [series, seriesKind, lastBar, palette]);
+
   useEffect(() => {
     if (!series) return;
     const cost = averageCost ? toPlot(averageCost) : null;
@@ -299,7 +391,16 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     if (!series || !chart || reference === null) return;
     const price = toPlot(reference);
     // Como o Home Broker: a linha da posição comprada é sempre verde; o sinal do resultado vai no chip.
-    const line = series.createPriceLine({ price, color: palette.up, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: "" });
+    const line = series.createPriceLine({
+      price,
+      color: palette.up,
+      lineWidth: 1,
+      lineStyle: LineStyle.LargeDashed,
+      axisLabelVisible: true,
+      axisLabelColor: tagDark(palette),
+      axisLabelTextColor: isDark(palette.sheet) ? palette.ink : palette.sheet,
+      title: "",
+    });
     let lastY: number | null = Number.NaN;
     const anchor = new PriceAnchor(series, price, (y) => {
       const element = chip.current;
