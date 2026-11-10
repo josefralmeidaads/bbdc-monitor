@@ -41,7 +41,7 @@ docs/           brief/spec (síntese), docs/agents (config das skills)
 ```
 
 ## Comandos (Windows, Node 22.13, pnpm 9.12.0)
-Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (165/165, 10/11/2026), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (22/22, 10/11/2026), `pnpm test:e2e` (97 + 1 pulado, 10/11/2026; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
+Validados em 09/11/2026 (saída real no ticket 04): `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` (165/165, 10/11/2026), `pnpm db:up`, `pnpm db:migrate`, `pnpm db:revert`, `pnpm test:integration` (22/22, 10/11/2026), `pnpm test:e2e` (99 + 1 pulado, 10/11/2026; usa o Chrome instalado e sobe só o web), `pnpm dev` (web :5173, API :3333, worker), `pnpm audit --prod` (0 vulnerabilidades). PostgreSQL local na porta **5434** (5432/5433 são de outros projetos).
 Carteira (ticket 06): `pnpm db:seed` (idempotente), `pnpm quote:manual 13,43 "09/11/2026 16:51"` (fonte MANUAL, horário de São Paulo), `pnpm quote:fake [13.28]` (só dev; exige `ALLOW_FAKE_QUOTES=true`). MT5 (ADR-0010): `pnpm mt5:setup` (venv Python, uma vez por máquina), MT5 ligado por padrão (`MT5_ENABLED=false` desliga) ⇒ `pnpm dev` sobe também a ponte (`apps/mt5-bridge/dev.mjs`, nunca derruba os outros serviços); `pnpm mt5:bridge` avulso; `pnpm test:mt5-bridge` (17/17). Ordem de primeira execução em `README.md`.
 Capturas/medições de layout: `scripts/evidence/capture.sh` (use `VTB=12000` quando a página esperar rede lenta).
 

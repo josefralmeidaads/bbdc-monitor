@@ -142,27 +142,16 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
           Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.
         </p>
       )}
+      {/* Mesmas linhas, nomes e ordem do cartão da XP (decisão 10/11/2026) para conferir item a item. */}
       <FactList>
-        <Fact label="Posição estimada" hint={`${holding.quantity} ${holding.symbol} × ${price}`}>
-          {holding.marketValue ? formatBrl(holding.marketValue) : DASH}
+        <Fact label="Quantidade">
+          {String(holding.quantity)}
         </Fact>
-        <Fact label="Lucro não realizado" hint="desde a compra">
-          {holding.grossPnl && holding.grossPnlPct ? (
-            <Delta direction={directionOf(holding.grossPnl)}>
-              {`${formatSignedBrl(holding.grossPnl)} (${formatSignedPct(holding.grossPnlPct)})`}
-            </Delta>
-          ) : (
-            DASH
-          )}
+        <Fact label="Preço médio" hint="custo total ÷ quantidade, com custos da compra">
+          {holding.averageCost ? formatBrl(holding.averageCost) : DASH}
         </Fact>
         <Fact
-          label="Custo total efetivo"
-          hint={holding.averageCost ? `custo médio ${formatBrl(holding.averageCost)} por ação` : undefined}
-        >
-          {formatBrl(holding.actualTotalCost)}
-        </Fact>
-        <Fact
-          label="Cotação usada"
+          label="Preço atual"
           hint={
             mark ? (
               <>
@@ -176,6 +165,21 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
           }
         >
           {price}
+        </Fact>
+        <Fact label="Posição" hint={`${holding.quantity} ${holding.symbol} × ${price}`}>
+          {holding.marketValue ? formatBrl(holding.marketValue) : DASH}
+        </Fact>
+        <Fact label="Resultado total" hint="lucro não realizado, desde a compra">
+          {holding.grossPnl && holding.grossPnlPct ? (
+            <Delta direction={directionOf(holding.grossPnl)}>
+              {`${formatSignedBrl(holding.grossPnl)} (${formatSignedPct(holding.grossPnlPct)})`}
+            </Delta>
+          ) : (
+            DASH
+          )}
+        </Fact>
+        <Fact label="Valor aplicado" hint="custo total efetivo da compra">
+          {formatBrl(holding.actualTotalCost)}
         </Fact>
       </FactList>
       <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">

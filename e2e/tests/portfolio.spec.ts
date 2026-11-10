@@ -8,6 +8,27 @@ const brl = (text: string) => new RegExp(text.replace("R$ ", "R\\$\\s").replace(
 const section = (page: Page, question: string) => page.getByRole("region", { name: question });
 
 test.describe("Visão geral — carteira (ticket 06)", () => {
+  test("posição com as mesmas linhas, nomes e ordem do cartão da XP (decisão 10/11/2026)", async ({ page }) => {
+    await mockPortfolio(page, portfolioWithManualQuote); // captura XP: 13,42 ⇒ R$ 536,80 · +R$ 28,40 (+5,59%)
+    await page.goto("/");
+
+    const position = section(page, "Quanto vale a posição?");
+    const terms = (await position.getByRole("term").allTextContents()).map((t) => t.trim());
+    const labels = ["Quantidade", "Preço médio", "Preço atual", "Posição", "Resultado total", "Valor aplicado"];
+    expect(terms).toHaveLength(labels.length);
+    labels.forEach((label, i) => expect(terms[i]?.startsWith(label), `${i}: ${terms[i]}`).toBe(true));
+
+    const values = position.getByRole("definition");
+    await expect(values.nth(0)).toHaveText("40");
+    await expect(values.nth(1)).toHaveText(brl("R$ 12,71"));
+    await expect(values.nth(2)).toHaveText(brl("R$ 13,42"));
+    await expect(values.nth(3)).toHaveText(brl("R$ 536,80"));
+    await expect(values.nth(4)).toContainText("+R$ 28,40 (+5,59%)");
+    await expect(values.nth(5)).toHaveText(brl("R$ 508,40"));
+    await expect(position).toContainText("informado por você: 09/11/2026 16:39"); // fonte e horário seguem no preço atual
+    await expect(position).not.toContainText("12,65");
+  });
+
   test("cotação de teste a R$ 13,28 ⇒ posição R$ 531,20 e lucro não realizado +R$ 22,80 (+4,48%)", async ({ page }) => {
     await page.goto("/");
 
