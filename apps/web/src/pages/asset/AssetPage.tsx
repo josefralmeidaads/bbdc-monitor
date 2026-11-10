@@ -5,6 +5,7 @@ import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, type LucideI
 import { lazy, memo, Suspense, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { directionOf, formatBrl, formatDayMonth, formatPrice, formatSignedBrl, formatSignedPct, formatTime, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
+import { AssetLogo } from "../../AssetLogo.js";
 import { usePortfolio } from "../portfolio.js";
 import type { ChartKind } from "./PriceChart.js";
 
@@ -160,7 +161,12 @@ function BarsTable({ bars, timeframe, word }: { bars: readonly BarDto[]; timefra
           <DataTable
             key={timeframe}
             caption={`Candles de ${word} de ${PLAN_SYMBOL}`}
-            title={`Candles de ${word} · ${PLAN_SYMBOL}`}
+            title={
+              <span className="inline-flex items-center gap-2">
+                <AssetLogo symbol={PLAN_SYMBOL} size={18} />
+                Candles de {word} · {PLAN_SYMBOL}
+              </span>
+            }
             meta="MT5 · corretora"
             rows={bars}
             columns={columns}
@@ -218,7 +224,10 @@ export function AssetPage() {
       <Section id="grafico" question="Como o preço andou?" busy={query.isPending}>
         <div role="toolbar" aria-label={`Gráfico de ${PLAN_SYMBOL}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-t-md border border-b-0 border-rule bg-sheet px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-semibold text-ink">{PLAN_SYMBOL}</span>
+            <span className="inline-flex items-center gap-2 self-center font-semibold text-ink">
+              <AssetLogo symbol={PLAN_SYMBOL} />
+              {PLAN_SYMBOL}
+            </span>
             {data?.quote && (
               <>
                 <span className="text-answer font-semibold text-ink tabular-nums">{formatPrice(data.quote.last)}</span>

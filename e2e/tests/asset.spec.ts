@@ -35,6 +35,11 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(chart).toHaveAccessibleName(/4 candles de 1 min.*último R\$\s13,55/);
     await expect(page.locator("canvas").first()).toBeVisible();
     await expect(page.getByText("MT5 · corretora", { exact: true })).toBeVisible();
+    // Logo do banco ao lado do ticker, como no Home Broker (decorativa: o ticker já está escrito).
+    const logo = toolbar.locator('img[src="/logos/bbdc.svg"]');
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute("alt", "");
+    expect((await page.request.get("/logos/bbdc.svg")).status()).toBe(200);
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo|12,65/i);
   });
 
