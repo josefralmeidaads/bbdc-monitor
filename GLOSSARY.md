@@ -24,7 +24,7 @@
 | Cotação manual | fonte `MANUAL` (`parseManualQuote`, `pnpm quote:manual`) | Preço de BBDC3 lote padrão digitado pelo investidor com horário obrigatório (São Paulo) que vira o `marketTimestamp` (ADR-0005). Sem atraso declarado; nunca “ao vivo”. |
 | Lote padrão / Fracionário | `MarketSegment.LOTE_PADRAO` / `FRACIONARIO` | BBDC3 / BBDC3F. |
 | Status do mercado | `MarketStatus` (`marketClock`, `B3_CALENDAR`) | `PRE_ABERTURA`, `ABERTO`, `CALL_FECHAMENTO`, `FECHADO`, `SEM_PREGAO`, no horário de São Paulo. Data fora do calendário cadastrado ⇒ “não configurado” (nada é suposto). |
-| Qualidade do dado | `DataQuality` (`classifyFreshness`) | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. |
+| Qualidade do dado | `DataQuality` (`classifyFreshness`) | `AO_VIVO_VERIFICADO`, `ATRASADO`, `ULTIMO_FECHAMENTO`, `DESATUALIZADO`, `INDISPONIVEL`. Decisão de 10/11/2026: **mantidos** (equivalem a `REALTIME_VERIFIED`, `DELAYED`, `LAST_CLOSE`, `STALE`, `NO_DATA` do Prompt Mestre); falta o estado de **falha de conexão** com o MT5, separado de “sem dado” — entra no ticket 07. |
 | Horário do negócio | `marketTimestamp` | Horário a que o preço se refere (pode ser `null` ⇒ “NÃO INFORMADO”). |
 | Horário da coleta | `receivedAt` | Quando nosso backend recebeu o dado. |
 | Atraso | `quoteDelaySeconds` | `receivedAt − marketTimestamp`. |
@@ -32,7 +32,7 @@
 | Provedor | `MarketDataProvider` | Adapter de fonte de cotação (MT5 = padrão, COTAHIST, manual, fake). A brapi foi removida em 10/11/2026; snapshots `BRAPI` antigos são só histórico e nunca marcam a posição. |
 | Plano | `InvestmentPlan` | Conjunto versionado de faixas e regras (`planVersion`). |
 | Faixa / gatilho | `PlanBand` / `AlertRule` | Condição de preço que gera um rótulo de triagem. |
-| Rótulo de triagem | `RecommendationLabel` | `MANTER`, `AVALIAR_COMPRA`, `AVALIAR_VENDA`, `REVISAR_RISCO`, `DADOS_INSUFICIENTES`. **Nunca uma ordem.** |
+| Rótulo de triagem | `RecommendationLabel` | `MANTER`, `AVALIAR_COMPRA`, `AVALIAR_VENDA`, `REVISAR_RISCO`, `DADOS_INSUFICIENTES`. **Nunca uma ordem.** Decisão de 10/11/2026: ficam os 5 (`DADOS_INSUFICIENTES` = `SEM_DADOS_SUFICIENTES` do Prompt Mestre); **mercado fechado não é rótulo**, é o Status do mercado exibido junto (ticket 08). |
 | Base de avaliação | `EvaluationBasis` | `CLOSE` (fechamento, confirmado) ou `INTRADAY_DELAYED` (preliminar). |
 | Evento de alerta | `AlertEvent` | Ocorrência deduplicada por `dedupKey`. |
 | Episódio | `episodeStart` | Período entre cruzar um limite e rearmar pela histerese. |

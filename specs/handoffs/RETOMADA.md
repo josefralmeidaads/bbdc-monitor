@@ -1,10 +1,12 @@
 # RETOMADA — ponto de partida de qualquer sessão (sempre atualizado)
 
-**Atualizado:** 10/11/2026 ~12h35 (fim da sessão 4) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branch ativo:** `ticket/09-brapi` (enviado ao GitHub; **não** mesclado na `main`) · **Fase:** 3
+**Atualizado:** 10/11/2026 ~13h20 (sessão 5: Prompt Mestre — Fase 0 + fechamento do 17) · **Repositório:** GitHub **privado** `josefralmeidaads/bbdc-monitor` · **Branch ativo:** `ticket/09-brapi` (enviado ao GitHub; **não** mesclado na `main`) · **Fase:** 3
 Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-0-descoberta.md), [2026-11-09-retomada-ticket-04.md](2026-11-09-retomada-ticket-04.md).
 
 ## 1. Estado (não refazer nada disto)
-- Tickets **01–06 done** · **09 (brapi) cancelado** · **34 (MT5) done** · **17 (tela do ativo) in-progress**: 17a–17d + A0 feitos, falta 17e (ver §2).
+- Tickets **01–06 done** · **09 (brapi) cancelado** · **34 (MT5) done** · **17 (tela do ativo) done** (17a–17e + A0; [evidências](../evidence/17-tela-do-ativo/README.md)) · **35 (série BBDC3F) novo**, ready.
+- **Prompt Mestre** ([docs/prompt-mestre-conselheiro.md](../../docs/prompt-mestre-conselheiro.md), versionado em 10/11): complementar ao CLAUDE.md (missão do Conselheiro, fases 0–9). Fase 0 (auditoria) feita em 10/11; **plano da Fase 1 aprovado** (ordem em §2). Decisões do investidor (seleção): **rótulos ficam os 5** (`DADOS_INSUFICIENTES`; “mercado fechado” é status do mercado, ticket 08); **nomes de frescor ficam** + estado novo de **falha de conexão** (ticket 07); **ticket 19 (login) logo depois do 17**. Registrado no GLOSSARY.
+- **Sessão 5 (sem commit ainda — ver §2 D0):** etiquetas do eixo com ponta (cursor cinza; último preço na cor do último candle; posição verde-escura com letras verdes = chip da carteira); cabeçalho com procedência do negócio (`quote.lastTrade`: horário, idade, qualidade — regra da spec 040); `series.update` só da ponta a cada 2 s; `AbortSignal` nas buscas; `usePortfolio(select)`; badges com ícone Lucide; legenda sem glifos e com o texto certo; `marketOf`/`assetOf`/`saoPauloDate`/`percentChange` no domínio; `theme-color` = token `--ground`. `impeccable` audit 15/20; `code-review` Standards + Spec aplicado.
 - **Sessão 4 (10/11, já no Git: `db6f65c`, `528113a`, `bbc4a48` + logo ainda sem commit, ver §2 D):**
   - **Hover do gráfico (A0) resolvido e medido** (1.900 barras × 303 movimentos, Chrome): 33,8 s → 5,0 s; JS 20,4 s → 0,45 s; tarefas longas 116 → 0; DOM 40.714 → 830 nós. Store externo (`asset/hover-store.ts`) lido só pelo `OhlcvReadout`; chart criado 1× (`applyOptions`/`setData`); série guarda o próprio tipo (troca de tipo não manda candle para a linha).
   - **Gráfico igual ao Home Broker:** eixo/crosshair com 4 casas, etiqueta “09/11 17:40”, linha do último preço **verde tracejada**, **linha da posição** no fechamento anterior com chip **“🗂 40 C | −R$ 4,00”** (ícone carteira, valor positivo sem “+”, sem o “×” de zerar) — resultado do dia **DR-07 no servidor** (`packages/domain/src/day-result.ts`, `GET /bars` → `position`; só conta compra de pregão anterior, `tradeDate`). Chip HTML posicionado por **primitiva de painel** (`PriceAnchor`), `z-10` acima dos canvas. A base do dia sempre entra na escala.
@@ -13,17 +15,18 @@ Histórico (só se precisar): [2026-11-09-fase-0-descoberta.md](2026-11-09-fase-
   - **Marca JFA (item A) feita:** selo no menu (desktop e celular), aba “<tela> · JFA · BBDC Monitor”, `favicon.svg`/`.ico`, `apple-touch-icon`, `manifest.webmanifest` com 192/512/maskable (gerar de novo: `cd e2e && node brand-icons.mjs`).
   - **Logo do Bradesco** ao lado do ticker (gráfico e tabela): `apps/web/public/logos/bbdc.svg`, símbolo do Wikimedia Commons (domínio público, marca registrada; origem em `public/logos/README.md`). Componente `apps/web/src/AssetLogo.tsx`.
   - **Celular via Tailscale** (decisão 10/11): `pnpm celular` ⇒ **https://desktop-i14mvfg.tail6c27c3.ts.net:8443** (só o tailnet do investidor, HTTPS, porta 8443); `pnpm celular:off` fecha. PC e iPhone conectados no tailnet `josefr.almeidaads@gmail.com`.
-- Testes (saída real 10/11 ~12h30): `pnpm test` **223/223** · `test:integration` **32/32** · `test:mt5-bridge` **21/21** · `test:e2e` **130 + 2 pulados** · typecheck 10/10 · lint 0 · build ok · audit 0. Chunk do gráfico 58 KB gzip.
+- Testes (saída real 10/11 ~13h15): `pnpm test` **232/232** · `test:integration` **33/33** · `test:mt5-bridge` **21/21** (12h30) · `test:e2e` **130 + 2 pulados** · typecheck 10/10 · lint 0 · detector impeccable 0. Build/audit da última vez: 12h30 ok/0.
 - **Decisões do investidor (não perguntar de novo):** compra 06/11/2026; caixa R$ 486,56; “Plano ainda não avaliado” até o 14; print da XP = `pnpm quote:manual <preço> "<dd/mm/aaaa hh:mm>"`; calendário fora de 2026 ⇒ parar e avisar; **MT5 sempre, brapi removida**; simulador XP basta; **leitura a cada 2 s** (10/11, substitui 5 s); nada de websocket de portais; **Início com nomes/ordem da XP**; gráfico ADR-0011 + **linha da posição como a XP** (sem botão de zerar); **paleta XP nos dois temas com a marca JFA**; **tema padrão Automático**; **celular por Tailscale + HTTPS**; **logo dos emissores do Wikimedia Commons** (nunca da XP).
 
-## 2. Próximo trabalho (frontier) — nesta ordem
-**D0. Commit da logo do Bradesco** (`apps/web/public/logos/*`, `apps/web/src/AssetLogo.tsx`, `AssetPage.tsx`, `e2e/tests/asset.spec.ts`, este arquivo) e push — confirmar com o investidor (seleção) se ele não pedir.
-**S. Segurança do tailnet (só avisar/ajudar, o investidor faz no painel):** (1) a máquina **iluminar** (outra conta, membro do tailnet) alcança o PC pela regra padrão: sugerir ACL `{"action":"accept","src":["autogroup:member"],"dst":["autogroup:self:*"]}` sem apagar `nodeAttrs` de `funnel`; (2) já existia, de outro projeto, um **Funnel público** `:10000/publico → 127.0.0.1:3333/publico` — a 3333 é a API do BBDC (hoje sem rota `/publico`, então não expõe a carteira, mas as portas colidem). Não mexer nos `serve` de outros projetos (443 → 4173, 10000).
-**A1. Design system da XP no JFA com shadcn/ui + Radix (pedido 10/11).** Ainda **não instalados** (só `lucide-react` 1.60.0). Pedir aprovação (seleção) para instalar Radix/shadcn (`class-variance-authority`, `tailwind-merge`, `clsx`) com versões exatas ≥ 2 semanas; Lucide segue. Componentes no `packages/ui`: `Select` (tempo do candle), `ToggleGroup` (tipos de gráfico), `Tooltip`, `Toggle` (Custo médio), `Card/Panel`. `DataTable` e `Badge` já existem (reaproveitar o visual). Registrar em `DESIGN.md` + tokens.
-**B. Conferência visual da paleta** (Início, Ativo e Configurações em escuro e claro) e ajustes; incluir a logo também na Início se o investidor quiser (hoje só Ativo).
-**C. 17e:** `impeccable` (`critique`, `audit`, `polish`, `adapt` na tela do ativo; `context` uma vez, `IMPECCABLE_NO_TELEMETRY=1`) + `ui-ux-pro-max`; depois `code-review` (Standards + Spec) de 17a–17e + A0 + paleta + tema + tabela; fechar o ticket 17.
-**D. Git:** perguntar (seleção) antes de mesclar `ticket/09-brapi` na `main`.
-**E. Depois:** 13 (resultado do dia na Início: o cálculo DR-07 **já existe** em `computeDayResult` e no `GET /bars`; falta o cartão/tooltip e a tabela de cenários; a XP mostra o % sobre o valor aplicado), 19 (login — **antes** de deixar o celular ligado o dia todo), 07, 08, 10.
+## 2. Próximo trabalho (frontier) — nesta ordem (plano da Fase 1 aprovado em 10/11)
+**D0. Commit + push do fechamento do 17** (sessão 5, tudo verde) — pedir ao investidor (seleção).
+**P. PRODUCT.md e DESIGN.md desatualizados** (ainda proíbem estética de home broker e logo do Bradesco, paleta azul-marinho, tema Escuro, saldo R$ 491,60): pedir aprovação para `/impeccable document` (DESIGN.md a partir do código) + atualizar PRODUCT.md com as decisões de 10/11. Não corrigir sem aprovação (regra do impeccable).
+**S. Segurança do tailnet (o investidor faz no painel):** a máquina **iluminar** (outra conta, membro do tailnet) alcança o PC: ACL `{"action":"accept","src":["autogroup:member"],"dst":["autogroup:self:*"]}` sem apagar `nodeAttrs` de `funnel`. O Funnel público `:10000/publico → 127.0.0.1:3333/publico` (de outro projeto) foi sondado em 10/11: `/publico`, `/publico/../api/v1/portfolio` e `%2e%2e` dão **404** — não alcança a carteira. Pela `:8443` (tailnet) a API abre sem senha ⇒ **19 é o próximo ticket**.
+**1. Ticket 19 — login single-user + CSRF + headers + CSP** (antes do resto, decisão de 10/11).
+**2. Fase 4 (confiabilidade):** 07 (painel Transparência + estado de falha de conexão), 08 (status do mercado, cobre “mercado fechado”), 10 (COTAHIST), 12 (reconciliação dos R$ 5,04; **corrigir o exemplo do DR-12**: 486,56 − 268,00 = **R$ 218,56**, a spec diz 223,60 sobre 491,60), 11 (lançamentos com estorno).
+**3. Fase 5 (Conselheiro na Início atual, ampliando o cartão de recomendação — sem 2º dashboard):** 14 (plano versionado + análise diária no formato §11 do Prompt Mestre), 13 (resultado do dia; cálculo já existe em `computeDayResult`), tickets novos via `to-spec`/`to-tickets`: revisão semanal, pesquisa de fonte autorizada de fundamentos (como o 03), revisão mensal.
+**4. Fase 6:** 15, 18, 24, 16 · **Fase 7:** 20, 21, 22, 23, 30 · **Fase 8:** ticket novo de operação assistida (SUGESTAO → EXECUTADA_CONFIRMADA, sobre o 11) · **Fase 9:** 26, 28 (+ GitHub Actions, inexistente), 29, 32, 35, A1 (shadcn/Radix, pedir aprovação de pacotes).
+**Git:** perguntar (seleção) antes de mesclar `ticket/09-brapi` na `main`. A `main` local tem 1 commit (`b13bdea`, handoff) que não está no GitHub; ambas são ancestrais do ticket (merge sem perda).
 
 ## 3. Como começar (copie)
 **Máquina/conta nova** (pré-requisitos: Git, Node 22.13+, pnpm 9.12.0, Docker com virtualização, Google Chrome, GitHub CLI autenticado no repo privado, Python 3.12 para a ponte):
@@ -36,10 +39,10 @@ cp .env.example .env                  # troque POSTGRES_PASSWORD e as duas URLs 
 git fetch && git switch ticket/09-brapi && git pull --ff-only
 docker desktop status                 # "running"; se "stopped", peça ao investidor para abrir o Docker Desktop
 pnpm install --frozen-lockfile && pnpm db:up && pnpm db:migrate && pnpm db:seed   # migrate aplica CreateQuoteBars se faltar
-pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e      # esperado 196, 28, 21 e 115 (+1 pulado)
+pnpm test && pnpm test:integration && pnpm test:mt5-bridge && pnpm test:e2e      # esperado 232, 33, 21 e 130 (+2 pulados)
 pnpm mt5:setup                        # só se apps/mt5-bridge/.venv não existir (máquina nova)
 ```
-**Rotina do investidor a cada pregão:** abrir o MetaTrader 5 (reconecta sozinho no `XPMT5-DEMO`) → `pnpm dev` → `localhost:5173`. Início: “MetaTrader 5: conectado desde …”; Ativo BBDC3: candles. MT5 lido das 10h às 18h30 (5 s; barras a cada 30 s); fora disso, último fechamento. **Depois de mudar código da ponte (`apps/mt5-bridge`), o `pnpm dev` precisa ser reiniciado** (Python não recarrega sozinho; API/worker/web recarregam).
+**Rotina do investidor a cada pregão:** abrir o MetaTrader 5 (reconecta sozinho no `XPMT5-DEMO`) → `pnpm dev` → `localhost:5173`. Início: “MetaTrader 5: conectado desde …”; Ativo BBDC3: candles. MT5 lido das 10h às 18h30 (cotação e barras a cada 2 s); fora disso, último fechamento. **Depois de mudar código da ponte (`apps/mt5-bridge`), o `pnpm dev` precisa ser reiniciado** (Python não recarrega sozinho; API/worker/web recarregam).
 **Outra conta Claude na mesma máquina:** `.env`, banco e `.venv` continuam aqui; só leia este arquivo. O `BRAPI_TOKEN` que sobrou no `.env` do investidor não é lido (pode apagar).
 **Banco de dev é local.** Máquina nova: o worker recria as barras dos últimos 7 dias na 1ª subida com o MT5 aberto; a cotação vem do MT5 no pregão.
 **Git remoto:** push aprovado pelo investidor para este repositório privado; confirme (seleção) antes de cada push que ele não pediu; nunca force-push, nunca público.
@@ -75,6 +78,11 @@ pnpm mt5:setup                        # só se apps/mt5-bridge/.venv não existi
 | Playwright `getByRole("table")` na tela do ativo | O lightweight-charts tem uma `<table>` interna: filtre pelo nome (`{ name: /Candles de/ }`) |
 | Medir “antes” com `git stash` | O Vite serve a versão antiga para a aba aberta do investidor: avise antes ou meça num worktree |
 | Tailscale serve | Já há serves de outros projetos (443, Funnel 10000): use `--https=8443` e nunca `serve reset` |
+| Etiqueta de preço da biblioteca com fundo translúcido | `axisLabelColor` com alfa vira cor sólida: desenhe a etiqueta com a primitiva `AxisTag` e cor opaca (`mixHex`) |
+| Aba do investidor “com a versão velha” | Vite HMR às vezes aplica só parte de uma troca no gráfico: peça **F5** antes de concluir que o código está errado |
+| E2E contando requisições em dev | Com `AbortSignal`, o StrictMode cancela e refaz a 1ª busca: conte só depois que o polling começa |
+| Troca em massa com regex | Conferir o resultado: um `try/catch` virou recursão dentro do próprio `whenAlive` (typecheck não pega) |
+| Evidências no repo | Só dados sintéticos do E2E (`specs/evidence/README.md`); capturas da app real ficam no scratchpad |
 
 ## 5. Outra conta ou máquina
 - Skills `to-spec`, `to-tickets`, `implement`, `grill-me`, `handoff`, `setup-matt-pocock-skills`: remover `disable-model-invocation` em `~/.claude/skills/*/SKILL.md` (ou o investidor chama com `/nome`).

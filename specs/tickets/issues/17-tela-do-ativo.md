@@ -1,16 +1,18 @@
 # 17: Tela do ativo
 
-**What to build:** gráfico 1D/1S/1M/3M/6M (Recharts lazy) com faixas do plano, custo e fonte/atraso; tabela alternativa acessível; BBDC3F em série separada e opcional.
+**What to build:** gráfico de preço do BBDC3 no modelo do Home Broker (candle/linha/área/barras, tempos 1 min–diário) com custo médio, linha da posição do dia, fonte e idade do dado; tabela alternativa acessível. *(Original: Recharts e períodos 1D–6M; substituído pelo [ADR-0011](../../adr/0011-price-chart-mt5-bars.md) em 10/11/2026. Faixas do plano ficam para o ticket 14; a série BBDC3F separada virou o ticket 35.)*
 
 **Blocked by:** — (faixas do plano entram quando o 14 existir; fechamento oficial quando o 10 existir)
 
-**Status:** in-progress (10/11/2026 — ADR-0011)
+**Status:** done (10/11/2026 — ADR-0011)
 
 - **Alias:** M-09 · **Prioridade/estimativa:** P1 · 5 pts · **Épico:** [EPIC-03-market-data](../EPIC-03-market-data.md)
 
 **CA:**
-- [ ] 1D sem intraday no plano gratuito ⇒ aviso explícito, sem interpolar.
-- [ ] Sem overflow em 320 px; foco e leitura por teclado/leitor de tela.
+- [x] ~~1D sem intraday no plano gratuito ⇒ aviso explícito~~ — superado: intradiário vem das barras M1 do MT5 (ADR-0011); sem barras ⇒ estado vazio explicado, nada interpolado (E2E).
+- [x] Sem overflow em 320 px; foco e leitura por teclado/leitor de tela (E2E 320/1280 + axe com legenda e tabela abertas: 0 violações).
+- [x] Preço do cabeçalho com fonte, horário do negócio, idade e qualidade (`GET /bars` → `quote.lastTrade`, regra da spec 040); nunca “ao vivo”.
+- [ ] Faixas do plano no gráfico → **ticket 14** (dependência). · [ ] Série BBDC3F separada e opcional → **ticket 35**.
 **Testes:** E2E por viewport + axe.
 
 ## Comments
@@ -27,3 +29,11 @@
   - **17e** `impeccable` (critique/audit/polish/adapt/clarify) + `ui-ux-pro-max` sobre a tela pronta.
 - 10/11/2026 ~11h40 — **17a–17d feitos** (TDD): ponte `GET /rates` (21/21), `aggregateBars` no domínio, tabela `quote_bars` + `BarCollector` (7 dias de carga, 30 s no pregão), `GET /api/v1/bars` com `quote { last, previousClose, changePct }` (28/28 integração), tela no estilo do Home Broker (candle 1 min padrão, pregões emendados, ~180 candles visíveis, tipos candle/linha/área/barras, OHLCV no topo, botão Custo médio, legenda e tabela recolhidas; E2E 115 + 1, axe limpo em 320/1280). Ao vivo 10/11 11:14: “BBDC3 13,46 ▲0,30%” = XP. Paleta estilo XP + tema Automático aplicados (ADR-0009). **Falta:** marca JFA, conferência visual da paleta, 17e (impeccable + ui-ux-pro-max) e code-review — ver RETOMADA §2.
 - 10/11/2026 11h25 — investidor: hover “meio lagado” comparado ao Home Broker; pediu hover leve/suave, ajustes finos (mais prints virão) e o design system da XP no JFA com shadcn/Radix + Lucide/Phosphor. Diagnóstico e plano em RETOMADA §2 A0/A1.
+- **10/11/2026 tarde (sessão 4) — A0 + 17e, fechamento.** Investidor pediu o gráfico “igual ao Home Broker” por prints; ver [evidências](../../evidence/17-tela-do-ativo/README.md).
+  - **Hover (A0):** medido com 1.900 barras × 303 movimentos no Chrome: 33,8 s → 5,0 s; JS 20,4 s → 0,45 s; tarefas longas 116 → 0; DOM 40.714 → 830 nós.
+  - **Como a XP:** eixo e cursor com 4 casas; etiquetas com ponta desenhadas por primitiva no eixo (cursor cinza, último preço na cor do último candle, posição verde-escura com letras verdes); linha da posição no fechamento anterior com chip “🗂 40 C | −R$ x,xx” (DR-07 no servidor, `computeDayResult`), **sem o “×” de zerar** (o app nunca negocia); valor positivo sem “+”, como a XP (decisão do investidor; o resumo acessível mantém o sinal).
+  - **Atualização:** worker grava barras a cada 2 s; tela pede só o incremento (`GET /bars?since=`) a cada 2 s e redesenha só a ponta (`series.update`); busca velha cancelada (`AbortSignal`); histórico inteiro a cada 5 min (ADR-0010).
+  - **Tabela:** `DataTable` (`packages/ui`) com ordenação por coluna (`compareDecimal`, sem float), paginação 20/50/100, badges com ícone Lucide.
+  - **17e:** `impeccable` audit 15/20 (detector 0 achados no código e na página); `code-review` Standards + Spec aplicado (legenda sem glifos e com o texto certo da linha verde, comentários de ritmo, `theme-color` do token, procedência no cabeçalho, `marketOf`/`assetOf`/`saoPauloDate`/`percentChange` no domínio, contrato sem regex repetida).
+  - Testes (saída real 10/11 ~13h15): unit 232 · integração 33 · E2E 130 + 2 pulados · typecheck · lint.
+  - **Pendências registradas:** PRODUCT.md/DESIGN.md desatualizados frente às decisões (paleta XP, logo, tema Automático) — aguardando aprovação para `/impeccable document`; faixas do plano (14); BBDC3F (35).
