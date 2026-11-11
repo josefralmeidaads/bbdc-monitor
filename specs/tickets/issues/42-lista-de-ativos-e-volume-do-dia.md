@@ -24,6 +24,8 @@
 - [x] **Negócios do pregão** (“Qtd. Negociada” da XP): ponte `/rates` → `session: {deals, lastBarTime}` (`session_deals` do MT5; a soma do `tick_volume` das barras NÃO serve: 4.323 × 8.151); worker grava em `session_stats` (migration `CreateSessionStats1794700000000`, um registro por pregão, upsert); `quote.session.deals`; tela: “Negócios” na linha do Dia, coluna “Qtd. negociada” na Lista de ativos e linha no “Como foi o dia”. **Precisa reiniciar o `pnpm dev` uma vez** (a ponte Python não recarrega sozinha).
 - [x] Vol do candle 18:05 (leilão) = 964.700 ações (MT5); a XP mostra ali “8,15K” = negócios do dia — não copiado.
 
+- [x] **Etiqueta do último preço verde como a XP** (decisão do investidor, 10/11 23:1x): `tagTrend` = último candle fechou ≥ abertura ⇒ verde; substitui o tick zero do ticket 41 (a cor da XP alternou entre prints com os mesmos dados).
+
 **Fora (ticket 39):** volume financeiro oficial e volume médio.
 
 **Testes:** unit `estimateTurnover`, `shownBar`, `formatVolume`/`formatShares`/`formatTurnoverEstimate`; integração `GET /bars` (volume e financeiro com valores calculados à mão); E2E (duas linhas do cabeçalho, candle fixo após o mouse, Lista de ativos, resumo do dia).

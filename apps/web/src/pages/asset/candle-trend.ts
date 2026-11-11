@@ -13,23 +13,12 @@ export const bodyTrend = (bar: BarDto): CandleTrend => {
 };
 
 /**
- * Direção do candle `index` como o Home Broker (prints do investidor de 10/11/2026), na regra do “tick zero”: o corpo
- * decide; num doji, vale a comparação com o fechamento do candle anterior; no mesmo preço, herda a última direção que
- * mudou (leilão das 18:05 a 13,31 depois de 17:54 13,32→13,31 ⇒ queda). Sem mudança no histórico, “estável”.
+ * Cor da etiqueta do último preço como a corretora (prints do investidor de 10/11/2026 às 23:1x; decisão dele: “igual à
+ * XP”): o último candle fechou igual ou acima da abertura ⇒ alta (verde); abaixo ⇒ queda. O leilão das 18:05
+ * (13,31 → 13,31) fica verde. Obs.: a cor da XP alternou entre prints com os mesmos dados (ticket 41 → 42).
  * Strings decimais comparadas como texto (DR-01), nunca float.
  */
-export function trendAt(bars: readonly BarDto[], index: number): CandleTrend {
-  for (let i = index; i >= 0; i--) {
-    const bar = bars[i]!;
-    const body = bodyTrend(bar);
-    if (body !== "flat") return body;
-    const previous = bars[i - 1];
-    if (!previous) return "flat";
-    const versusPrevious = compareDecimal(bar.close, previous.close);
-    if (versusPrevious !== 0) return versusPrevious > 0 ? "up" : "down";
-  }
-  return "flat";
-}
+export const tagTrend = (bar: BarDto): Exclude<CandleTrend, "flat"> => (compareDecimal(bar.close, bar.open) >= 0 ? "up" : "down");
 
 /**
  * Candle do cabeçalho, igual ao Home Broker: o último em que o mouse passou (fica fixo ao sair); sem marca, ou marca de

@@ -13,3 +13,5 @@
 - [x] Doji (abertura = fechamento) desenhado em `--ink-2` no candle, nas barras OHLC e no volume; redesenha ao trocar o tema.
 - [x] Conferido com os candles reais de 10/11 (14:45–18:05): etiqueta e linha vermelhas em 13,31, como a corretora.
 **Testes:** unitário `candle-trend.test.ts` (7 casos, incluindo os dados reais de 17:54/18:05).
+
+**Revisto no ticket 42 (10/11/2026, 23:1x):** a XP passou a mostrar a etiqueta 13,31 **verde** com os mesmos dados; o investidor decidiu “igual à XP” ⇒ etiqueta pela regra `tagTrend` (fechou ≥ abertura ⇒ verde). O doji continua desenhado neutro.

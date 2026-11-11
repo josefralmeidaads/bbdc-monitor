@@ -26,7 +26,7 @@ import {
 import { Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatBrl } from "../../format.js";
-import { bodyTrend, isDoji, trendAt, type CandleTrend } from "./candle-trend.js";
+import { bodyTrend, isDoji, tagTrend, type CandleTrend } from "./candle-trend.js";
 import type { HoverStore } from "./hover-store.js";
 
 export type ChartKind = "candle" | "line" | "area" | "bar";
@@ -407,12 +407,11 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
   const reference = position?.reference ?? null;
-  // Etiqueta com ponta do último preço: direção do último candle como a corretora — num doji, a última direção que mudou
-  // (leilão das 18:05 a 13,31 depois de 13,32 ⇒ vermelho; ticket 41). Não segue o candle do mouse: no print do Home
-  // Broker de 10/11 21:5x o cursor no candle 16:25 (alta) deixou a etiqueta vermelha. Na linha/área, a cor da série.
+  // Etiqueta com ponta do último preço, como a corretora: último candle fechou igual ou acima da abertura ⇒ verde
+  // (leilão das 18:05 a 13,31 ⇒ verde; decisão do investidor, 10/11/2026). Não segue o candle do mouse. Linha/área: cor da série.
   const lastBar = bars.at(-1);
   // Por valor (string): o incremento de 2 s traz objetos novos, mas a cor só muda quando a direção muda.
-  const lastTrend = bars.length ? trendAt(bars, bars.length - 1) : "flat";
+  const lastTrend = lastBar ? tagTrend(lastBar) : "flat";
   useEffect(() => {
     if (!series || !seriesKind || !lastBar) return;
     const tag = new AxisTag();
