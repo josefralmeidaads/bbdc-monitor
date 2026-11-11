@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { formatSessionDayMonth, formatSignedBrlPct, saoPauloSessionDate } from "./format.js";
+import { formatSessionDayMonth, formatShares, formatSignedBrlPct, formatTurnoverEstimate, formatVolume, saoPauloSessionDate } from "./format.js";
+
+// Volume do candle escrito como o cabeçalho do Home Broker (prints de 10/11/2026: 16:56 "2,10K", 17:31 "17,70K").
+describe("volume do candle como o Home Broker", () => {
+  it("2 casas e K/M", () => {
+    expect(formatVolume("2100")).toBe("2,10K");
+    expect(formatVolume("17700")).toBe("17,70K");
+    expect(formatVolume("964700")).toBe("964,70K");
+    expect(formatVolume("6720500")).toBe("6,72M");
+    expect(formatVolume("850")).toBe("850");
+  });
+});
 
 describe("formatação da tela Posição (ticket 36)", () => {
   it("data do pregão vira dd/mm só por texto (nunca lida como meia-noite UTC, que daria o dia anterior em SP)", () => {
@@ -15,5 +26,21 @@ describe("formatação da tela Posição (ticket 36)", () => {
   it("resultado em reais e percentual com sinal tipográfico", () => {
     expect(formatSignedBrlPct("22.40", "4.41")).toBe("+R$ 22,40 (+4,41%)");
     expect(formatSignedBrlPct("-6.00", "-1.12")).toBe("−R$ 6,00 (−1,12%)");
+  });
+});
+
+// Lista de ativos (10/11/2026, conferida com o MT5 e a corretora): ações exatas e volume financeiro ESTIMADO, com "≈".
+describe("volume do dia na Lista de ativos", () => {
+  it("ações negociadas por extenso, com ponto de milhar (texto, sem float)", () => {
+    expect(formatShares("6720500")).toBe("6.720.500");
+    expect(formatShares("111859")).toBe("111.859");
+    expect(formatShares("35")).toBe("35");
+  });
+
+  it("volume financeiro estimado sempre com “≈”: 89.517.418,00 ⇒ ≈ R$ 89,5 mi (a corretora mostra 89,51M)", () => {
+    expect(formatTurnoverEstimate("89517418.00")).toBe("≈ R$ 89,5 mi");
+    expect(formatTurnoverEstimate("1494170.24")).toBe("≈ R$ 1,5 mi");
+    expect(formatTurnoverEstimate("687462.00")).toBe("≈ R$ 687,5 mil");
+    expect(formatTurnoverEstimate("472.50")).toBe("≈ R$ 472,50");
   });
 });

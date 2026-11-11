@@ -62,3 +62,12 @@ export function aggregateBars(bars: readonly PriceBar[], timeframe: BarTimeframe
     volume: b.volume.toFixed(0),
   }));
 }
+
+/**
+ * Volume financeiro ESTIMADO (R$, 2 casas): Σ ações do minuto × fechamento do minuto. As barras M1 não trazem o preço
+ * de cada negócio, então não é o número oficial da B3; a tela mostra com “≈”. Em 10/11/2026: ≈ 89,52 mi contra
+ * 89,51M da corretora. Sem barras ⇒ "0.00".
+ */
+export function estimateTurnover(bars: readonly PriceBar[]): DecimalString {
+  return toFixed2(bars.reduce((sum, bar) => sum.plus(new Decimal(bar.volume).times(bar.close)), new Decimal(0)));
+}

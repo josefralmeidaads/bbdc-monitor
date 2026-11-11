@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateBars, barBucketStart, type PriceBar } from "./price-bars.js";
+import { aggregateBars, barBucketStart, estimateTurnover, type PriceBar } from "./price-bars.js";
 
 const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`);
 const m1 = (date: string, time: string, open: string, high: string, low: string, close: string, volume: string): PriceBar => ({
@@ -71,5 +71,19 @@ describe("barBucketStart — início do candle que contém um instante (atualiza
     ["1D", "12:03:37", "2026-11-10T03:00:00.000Z"],
   ] as const)("%s às %s de São Paulo ⇒ %s", (timeframe, time, expected) => {
     expect(barBucketStart(new Date(`2026-11-10T${time}.000-03:00`), timeframe).toISOString()).toBe(expected);
+  });
+});
+
+// Volume financeiro do dia (pedido do investidor em 10/11/2026: a corretora mostra "Vol. Negociado 89,51M"). As barras M1
+// não trazem o preço de cada negócio, então o valor é ESTIMADO: ações do minuto × fechamento do minuto.
+describe("estimateTurnover — volume financeiro estimado pelas barras M1", () => {
+  it("soma ações × fechamento de cada minuto, com 2 casas", () => {
+    // 200 × 13,50 = 2.700,00; 100 × 13,20 = 1.320,00; 3 × 13,33 = 39,99 ⇒ 4.059,99
+    const bars = [m1("2026-11-10", "10:00", "13.40", "13.50", "13.40", "13.50", "200"), m1("2026-11-10", "10:01", "13.50", "13.50", "13.20", "13.20", "100"), m1("2026-11-10", "10:02", "13.20", "13.33", "13.20", "13.33", "3")];
+    expect(estimateTurnover(bars)).toBe("4059.99");
+  });
+
+  it("sem barras ⇒ 0.00 (nunca inventa)", () => {
+    expect(estimateTurnover([])).toBe("0.00");
   });
 });

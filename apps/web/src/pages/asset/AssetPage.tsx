@@ -4,8 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSessionDayMonth, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatVolume } from "../../format.js";
+import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSessionDayMonth, formatShares, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatTurnoverEstimate, formatVolume } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
+import { bodyTrend, shownBar } from "./candle-trend.js";
+import { AssetList } from "./AssetList.js";
 import { AssetLogo } from "../../AssetLogo.js";
 import { ASSET_TABLE_ID } from "../../navigation.js";
 import { apiFetch } from "../../auth.js";
@@ -128,42 +130,50 @@ type BarsQuote = NonNullable<BarsResponse["quote"]>;
 /** Pregão encerrado (qualidade “último fechamento”): o último preço já é o fechamento do dia. Antes disso, é o preço atual. */
 const closeWord = (quote: BarsQuote) => (quote.lastTrade?.dataQuality === "ULTIMO_FECHAMENTO" ? "Fch" : "Atual");
 
-/**
- * Linha do cabeçalho (só ela re-renderiza no hover). Sem cursor: o **dia**, na ordem do app da corretora
- * (fech. anterior → abertura → máxima → mínima → fechamento/atual; ticket 40). Com o cursor num candle: aquele candle.
- */
-const OhlcvReadout = memo(function OhlcvReadout({ hover, last, timeframe, quote }: { hover: HoverStore; last: BarDto | undefined; timeframe: BarTimeframeDto; quote: BarsQuote | null }) {
-  const hovered = useHoveredBar(hover);
-  const session = quote?.session;
-  if (!hovered && session && quote) {
-    return (
-      <span data-testid="ohlcv" className="flex flex-wrap gap-x-2.5 text-detail text-ink-3 tabular-nums">
-        <span className="text-ink-2">Dia {formatSessionDayMonth(session.date)}</span>
-        {quote.previousClose && (
-          <span>
-            Fech. ant. <b className="font-semibold text-ink-2">{formatPrice(quote.previousClose)}</b>
-          </span>
-        )}
-        <span>Abr <b className="font-semibold text-ink-2">{formatPrice(session.open)}</b></span>
-        <span>Máx <b className="font-semibold text-ink-2">{formatPrice(session.high)}</b></span>
-        <span>Mín <b className="font-semibold text-ink-2">{formatPrice(session.low)}</b></span>
+/** Linha do **dia** (ticket 40), na ordem e com os valores da Lista de ativos da corretora; não muda com o mouse. */
+function DayReadout({ quote }: { quote: BarsQuote }) {
+  const { session } = quote;
+  return (
+    <span data-testid="ohlcv-day" className="flex flex-wrap gap-x-2.5 text-detail text-ink-3 tabular-nums">
+      <span className="text-ink-2">Dia {formatSessionDayMonth(session.date)}</span>
+      {quote.previousClose && (
         <span>
-          {closeWord(quote)} <b className="font-semibold text-ink-2">{formatPrice(session.close)}</b>
+          Fech. ant. <b className="font-semibold text-ink-2">{formatPrice(quote.previousClose)}</b>
         </span>
+      )}
+      <span>Abr <b className="font-semibold text-ink-2">{formatPrice(session.open)}</b></span>
+      <span>Máx <b className="font-semibold text-ink-2">{formatPrice(session.high)}</b></span>
+      <span>Mín <b className="font-semibold text-ink-2">{formatPrice(session.low)}</b></span>
+      <span>
+        {closeWord(quote)} <b className="font-semibold text-ink-2">{formatPrice(session.close)}</b>
       </span>
-    );
-  }
-  const shown = hovered ?? last;
-  if (!shown) return null;
-  const lastDay = last ? formatDayMonth(last.start) : "";
+      {/* Em reais, como o “Vol. Negociado” da Lista de ativos da corretora (o Vol do candle é em ações, como o Home Broker). */}
+      <span>Vol. negociado <b className="font-semibold text-ink-2">{formatTurnoverEstimate(session.turnoverEstimate)}</b></span>
+    </span>
+  );
+}
+
+/** Valores do candle na cor da direção dele, como o Home Broker (alta verde, queda vermelha, doji neutro). */
+const CANDLE_VALUE_TONE: Record<CandleTrend, string> = { up: "text-gain", down: "text-loss", flat: "text-ink-2" };
+
+/**
+ * Linha do **candle**, igual ao cabeçalho do Home Broker (decisão do investidor, 10/11/2026; só ela re-renderiza no
+ * hover): em branco (“Abr – …”) até o mouse passar num candle, que **fica** ao sair do gráfico; sem horário visível,
+ * como a corretora (o horário fica só para leitor de tela). Lido da série atual (`shownBar`), que atualiza a cada 2 s.
+ */
+const CandleReadout = memo(function CandleReadout({ hover, bars, timeframe }: { hover: HoverStore; bars: readonly BarDto[]; timeframe: BarTimeframeDto }) {
+  const shown = shownBar(bars, useHoveredBar(hover));
+  const last = bars.at(-1);
+  const tone = shown ? CANDLE_VALUE_TONE[bodyTrend(shown)] : "text-ink-2";
+  const value = (text: string | undefined) => <b className={`font-semibold ${tone}`}>{text ?? "–"}</b>;
   return (
     <span data-testid="ohlcv" className="flex flex-wrap gap-x-2.5 text-detail text-ink-3 tabular-nums">
-      <span className="text-ink-2">{hovered ? barLabel(shown, timeframe, lastDay) : "Último"}</span>
-      <span>Abr <b className="font-semibold text-ink-2">{formatPrice(shown.open)}</b></span>
-      <span>Máx <b className="font-semibold text-ink-2">{formatPrice(shown.high)}</b></span>
-      <span>Mín <b className="font-semibold text-ink-2">{formatPrice(shown.low)}</b></span>
-      <span>Fch <b className="font-semibold text-ink-2">{formatPrice(shown.close)}</b></span>
-      <span>Vol <b className="font-semibold text-ink-2">{formatVolume(shown.volume)}</b></span>
+      <span className="sr-only">{shown ? `Candle ${barLabel(shown, timeframe, last ? formatDayMonth(last.start) : "")}:` : "Nenhum candle marcado:"}</span>
+      <span>Abr {value(shown && formatPrice(shown.open))}</span>
+      <span>Máx {value(shown && formatPrice(shown.high))}</span>
+      <span>Mín {value(shown && formatPrice(shown.low))}</span>
+      <span>Fch {value(shown && formatPrice(shown.close))}</span>
+      <span>Vol {value(shown && formatVolume(shown.volume))}</span>
     </span>
   );
 });
@@ -329,7 +339,8 @@ export function AssetPage() {
                 )}
               </>
             )}
-            <OhlcvReadout hover={hover} last={last} timeframe={timeframe} quote={data?.quote ?? null} />
+            {data?.quote && <DayReadout quote={data.quote} />}
+            <CandleReadout hover={hover} bars={bars} timeframe={timeframe} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <ChipRadios
@@ -475,6 +486,7 @@ export function AssetPage() {
           </>
         )}
       </Section>
+      <AssetList />
       {data?.quote && <DaySummary symbol={symbol} quote={data.quote} />}
     </Page>
   );
@@ -490,15 +502,18 @@ function DaySummary({ symbol, quote }: { symbol: ChartSymbol; quote: BarsQuote }
   return (
     <Section id="resumo-do-dia" question={`Como foi o dia de ${symbol}?`}>
       <StatList className="max-w-160" data-testid="day-summary">
-        <StatItem label="Fechamento anterior">{quote.previousClose ? formatBrl(quote.previousClose) : "NÃO INFORMADO"}</StatItem>
+        <StatItem label="Fechamento anterior">{quote.session.previousClose ? formatBrl(quote.session.previousClose) : "NÃO INFORMADO"}</StatItem>
         <StatItem label="Abertura">{formatBrl(session.open)}</StatItem>
         <StatItem label="Máxima do dia">{formatBrl(session.high)}</StatItem>
         <StatItem label="Mínima do dia">{formatBrl(session.low)}</StatItem>
         <StatItem label={closed ? "Fechamento" : "Preço atual"}>{formatBrl(session.close)}</StatItem>
+        <StatItem label="Ações negociadas">{formatShares(session.volume)}</StatItem>
+        <StatItem label="Volume financeiro (estimado)">{formatTurnoverEstimate(session.turnoverEstimate)}</StatItem>
       </StatList>
       <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
-        Pregão de {formatSessionDayMonth(session.date)}, pelas barras de 1 min do MT5 gravadas pelo app. Volume do dia e volume médio entram com o
-        histórico diário do MT5 (ticket 39): com lacuna de coleta, nenhum número é estimado.
+        Pregão de {formatSessionDayMonth(session.date)}, pelas barras de 1 min do MT5 gravadas pelo app. Ações negociadas é a soma exata das barras
+        (igual ao MT5); o volume financeiro é estimado pelo fechamento de cada minuto. Número de negócios e volume médio entram com o histórico
+        diário do MT5 (ticket 39).
       </p>
     </Section>
   );

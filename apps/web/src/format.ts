@@ -92,8 +92,25 @@ export function formatAge(seconds: number): string {
 export const formatPrice = (value: string): string => formatDecimal(value).text;
 
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-/** Volume de ações (não é dinheiro): "38000" ⇒ "38 mil"; "1420000" ⇒ "1,4 mi". */
-export const formatVolume = (shares: string): string => compact.format(Number(shares));
+/** Volume de ações (não é dinheiro) como o Home Broker: "2100" ⇒ "2,10K"; "6720500" ⇒ "6,72M"; abaixo de mil, inteiro. */
+export function formatVolume(shares: string): string {
+  const n = Number(shares);
+  const [divisor, suffix] = n >= 1e6 ? [1e6, "M"] : n >= 1e3 ? [1e3, "K"] : [1, ""];
+  return divisor === 1 ? shares : `${(n / divisor).toFixed(2).replace(".", ",")}${suffix}`;
+}
+
+/** Ações negociadas por extenso ("6720500" ⇒ "6.720.500"): só texto, inteiro da API. */
+export const formatShares = (shares: string): string => shares.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/**
+ * Volume financeiro ESTIMADO (ações × fechamento de cada minuto; spec 050 `turnoverEstimate`), sempre com “≈” porque
+ * não é o número oficial: "89517418.00" ⇒ "≈ R$ 89,5 mi". Abaixo de mil, o valor inteiro. Exibição apenas (DR-01).
+ */
+export function formatTurnoverEstimate(value: string): string {
+  const whole = value.split(".")[0] ?? "0";
+  const text = whole.length < 4 ? formatBrl(value) : `R$${NBSP}${compact.format(Number(value)).replace(/\s/g, NBSP)}`;
+  return `≈ ${text}`;
+}
 
 const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Sao_Paulo" });
 const dayMonth = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });

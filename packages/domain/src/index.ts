@@ -19,9 +19,9 @@ export type {
 export { MT5_SOURCE } from "./market-data.js";
 export { B3_CALENDAR } from "./b3-calendar.js";
 export { classifyFreshness, type DataQuality, type FreshnessInput } from "./freshness.js";
-export { assetOf, marketOf, percentChange, SAO_PAULO_OFFSET_MS, saoPauloDate } from "./symbols.js";
+export { assetOf, marketOf, percentChange, referenceRolledOver, SAO_PAULO_OFFSET_MS, saoPauloDate } from "./symbols.js";
 export { computeDayResult, type DayResult, type DayResultInput } from "./day-result.js";
-export { aggregateBars, barBucketStart, type BarTimeframe, type PriceBar } from "./price-bars.js";
+export { aggregateBars, barBucketStart, estimateTurnover, type BarTimeframe, type PriceBar } from "./price-bars.js";
 export {
   lastClosedSession,
   marketClock,

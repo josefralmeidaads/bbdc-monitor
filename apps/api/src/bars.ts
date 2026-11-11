@@ -5,10 +5,12 @@ import {
   B3_CALENDAR,
   barBucketStart,
   classifyFreshness,
+  estimateTurnover,
   computeDayResult,
   marketOf,
   MT5_SOURCE,
   percentChange,
+  referenceRolledOver,
   saoPauloDate,
   toFixed2,
   type B3Calendar,
@@ -63,13 +65,26 @@ export async function getBars(port: BarsReadPort, query: BarsQuery, now: Date, c
   const bars = aggregateBars(stored.bars, query.timeframe).map((b) => ({ ...b, start: b.start.toISOString() }));
   // Mesma agregação diária do gráfico (1D): abertura do 1º candle, máxima/mínima do pregão, fechamento do último.
   const day = aggregateBars(today.bars, "1D").at(-1);
+  // Como a corretora (prints de 10/11/2026), depois das 21:50 o fechamento do dia do LOTE PADRÃO vira a referência do
+  // pregão seguinte: variação 0,00% no BBDC3 e o fracionário contra ele. O resumo do dia guarda o anterior real.
+  const rolled = day !== undefined && referenceRolledOver(saoPauloDate(day.start), now);
+  const reference = rolled ? await port.lastCloseBefore(assetOf(query.symbol), "LOTE_PADRAO", new Date(sessionStart + DAY_MS)) : previousClose;
   const quote = day
     ? {
         last: day.close,
-        previousClose,
-        changePct: previousClose ? percentChange(previousClose, day.close) : null,
+        previousClose: reference,
+        changePct: reference ? percentChange(reference, day.close) : null,
         lastTrade: lastTradeOf(trade, now, calendar),
-        session: { date: saoPauloDate(day.start), open: day.open, high: day.high, low: day.low, close: day.close },
+        session: {
+          date: saoPauloDate(day.start),
+          previousClose,
+          open: day.open,
+          high: day.high,
+          low: day.low,
+          close: day.close,
+          volume: day.volume,
+          turnoverEstimate: estimateTurnover(today.bars),
+        },
       }
     : null;
   const position = await positionOf(port, assetOf(query.symbol), transactions);

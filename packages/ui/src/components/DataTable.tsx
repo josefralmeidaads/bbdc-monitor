@@ -29,6 +29,8 @@ export interface DataTableProps<T> {
   noun?: string;
   defaultSort?: { key: string; direction: SortDirection };
   pageSizes?: readonly number[];
+  /** `false`: sem rodapé de páginas (lista curta e fixa, como a Lista de ativos com 2 linhas). */
+  paginate?: boolean;
 }
 
 const ariaSort = { asc: "ascending", desc: "descending" } as const;
@@ -39,7 +41,7 @@ const iconButton =
  * Tabela de dados em painel (ADR-0009, estilo Home Broker): cantos de 8 px, cabeçalho e rodapé,
  * separadores suaves, hover leve, ordenação por coluna e paginação para não rolar demais.
  */
-export function DataTable<T>({ caption, title, meta, rows, columns, rowKey, noun = "linhas", defaultSort, pageSizes = [20, 50, 100] }: DataTableProps<T>) {
+export function DataTable<T>({ caption, title, meta, rows, columns, rowKey, noun = "linhas", defaultSort, pageSizes = [20, 50, 100], paginate = true }: DataTableProps<T>) {
   const [sort, setSort] = useState(defaultSort ?? null);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(pageSizes[0] ?? 20);
@@ -123,7 +125,7 @@ export function DataTable<T>({ caption, title, meta, rows, columns, rowKey, noun
         </table>
       </div>
 
-      <nav aria-label="Páginas da tabela" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-rule px-4 py-1.5 text-detail text-ink-3">
+      {paginate && <nav aria-label="Páginas da tabela" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-rule px-4 py-1.5 text-detail text-ink-3">
         <span aria-live="polite">
           {sorted.length === 0 ? `0 ${noun}` : `${count.format(window.from + 1)}–${count.format(window.to)} de ${count.format(sorted.length)} ${noun}`}
         </span>
@@ -156,7 +158,7 @@ export function DataTable<T>({ caption, title, meta, rows, columns, rowKey, noun
             </button>
           </div>
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }

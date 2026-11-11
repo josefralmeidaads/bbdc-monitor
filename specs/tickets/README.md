@@ -49,6 +49,7 @@
 | 39 | M-12 | Histórico diário do MT5 (≥ 20 pregões) para o Conselheiro | 03 | P1 | 3 | — |
 | 40 | M-13 | Cabeçalho e “Resumo do dia” do gráfico como o app da corretora ✅ | 03 | P1 | 2 | — |
 | 41 | M-14 | Cor da etiqueta do último preço e do doji como o Home Broker ✅ | 03 | P2 | 1 | — |
+| 42 | M-15 | Lista de ativos, volume do dia e cabeçalho “Dia + Candle” como o Home Broker ✅ | 03 | P1 | 3 | — |
 
 \*P0 antes de qualquer exposição fora do localhost. Estimativa relativa em pontos (1, 2, 3, 5, 8).
 

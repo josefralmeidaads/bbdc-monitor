@@ -76,8 +76,20 @@ export const barsResponseSchema = z.object({
        * Resumo do dia da própria série, como o app da corretora (ticket 40): abertura = 1º negócio do pregão, máxima e
        * mínima de todo o pregão, fechamento = último negócio (= `last`). Sempre do pregão inteiro, mesmo com `since`.
        * Vem das barras M1 gravadas: pregão com lacuna de coleta pode não ter a máxima/mínima real (sem estimativa).
+       * `volume` = ações negociadas no pregão (soma das barras; em 10/11/2026 igual ao `session_volume` do MT5).
+       * `turnoverEstimate` = volume financeiro ESTIMADO em R$ (ações × fechamento de cada minuto; a tela mostra “≈”).
        */
-      session: z.object({ date: z.iso.date(), open: price, high: price, low: price, close: price }),
+      session: z.object({
+        date: z.iso.date(),
+        /** Fechamento anterior REAL desse pregão (o `quote.previousClose` vira para o fechamento do dia às 21:50). */
+        previousClose: price.nullable(),
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: z.string().regex(/^\d+$/),
+        turnoverEstimate: z.string().regex(/^\d+\.\d{2}$/),
+      }),
     })
     .nullable(),
   /**

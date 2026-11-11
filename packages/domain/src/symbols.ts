@@ -9,6 +9,18 @@ export function saoPauloDate(at: Date): string {
   return new Date(at.getTime() + SAO_PAULO_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/**
+ * Horário em que a corretora passa a usar o fechamento do dia como “fechamento anterior” do pregão seguinte (variação
+ * 0,00%). Observado nos prints do Home Broker de 10/11/2026 (21:47 ainda não; 21:51 já); sem fonte oficial — ajustar
+ * se um print mostrar outro horário.
+ */
+const REFERENCE_ROLLOVER_SP = "21:50";
+
+/** A referência do pregão `sessionDate` já virou (a partir das 21:50 de SP desse dia, até o próximo pregão)? */
+export function referenceRolledOver(sessionDate: string, now: Date): boolean {
+  return now.getTime() >= Date.parse(`${sessionDate}T${REFERENCE_ROLLOVER_SP}:00.000-03:00`);
+}
+
 /** Símbolo com “F” é o mercado fracionário do mesmo ativo (BBDC3F ⇒ BBDC3, ADR-0006 §4). */
 export function marketOf(symbol: string): MarketSegment {
   return symbol.endsWith("F") ? "FRACIONARIO" : "LOTE_PADRAO";

@@ -1,6 +1,6 @@
 import type { BarDto } from "@bbdc/contracts";
 import { describe, expect, it } from "vitest";
-import { isDoji, trendAt } from "./candle-trend.js";
+import { isDoji, shownBar, trendAt } from "./candle-trend.js";
 
 const bar = (open: string, close: string): BarDto => ({ start: "2026-11-10T21:05:00.000Z", open, high: open > close ? open : close, low: open < close ? open : close, close, volume: "100" });
 const last = (bars: BarDto[]) => trendAt(bars, bars.length - 1);
@@ -40,5 +40,27 @@ describe("isDoji — o candle é desenhado neutro (traço cinza), como na corret
   it("abertura igual ao fechamento", () => {
     expect(isDoji(bar("13.31", "13.31"))).toBe(true);
     expect(isDoji(bar("13.32", "13.31"))).toBe(false);
+  });
+});
+
+// Cabeçalho do Home Broker (prints de 10/11/2026): mostra o candle em que o mouse passou e ele FICA ao sair do gráfico.
+// A cor da etiqueta do último preço NÃO segue esse candle (cursor no 16:25, de alta, com a etiqueta vermelha).
+describe("candle mostrado no cabeçalho, como o Home Broker", () => {
+  const at = (start: string, open: string, close: string): BarDto => ({ ...bar(open, close), start });
+  const day = [at("2026-11-10T19:33:00.000Z", "13.24", "13.23"), at("2026-11-10T20:31:00.000Z", "13.28", "13.30"), at("2026-11-10T20:54:00.000Z", "13.32", "13.31"), at("2026-11-10T21:05:00.000Z", "13.31", "13.31")];
+
+  it("candle marcado ⇒ ele; sem marca ⇒ nenhum (a corretora mostra “Abr –”)", () => {
+    expect(shownBar(day, day[1]!)).toBe(day[1]);
+    expect(shownBar(day, null)).toBeUndefined();
+  });
+
+  it("marca de uma série antiga (outro mercado ou tempo) é ignorada ⇒ nenhum", () => {
+    expect(shownBar(day, at("2026-11-07T13:00:00.000Z", "13.00", "13.10"))).toBeUndefined();
+  });
+
+  it("o candle marcado é lido da série atual (o candle corrente atualiza a cada 2 s)", () => {
+    const stale = at("2026-11-10T21:05:00.000Z", "13.31", "13.30");
+    expect(shownBar(day, stale)).toBe(day[3]);
+    expect(shownBar([], null)).toBeUndefined();
   });
 });

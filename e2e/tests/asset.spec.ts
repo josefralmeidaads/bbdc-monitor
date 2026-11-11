@@ -43,9 +43,10 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(page.getByRole("radio", { name: "Candle" })).toBeChecked();
     await expect(page.getByLabel("Tempo do candle")).toHaveValue("1m");
 
-    // Sem cursor, o cabeçalho é o DIA na ordem do app da corretora (ticket 40), não o último candle.
-    const ohlc = page.getByTestId("ohlcv");
-    await expect(ohlc).toHaveText(/Dia 10\/11\s*Fech\. ant\. 13,42\s*Abr 13,48\s*Máx 13,63\s*Mín 13,48\s*Atual 13,55/);
+    // Duas linhas: o DIA, como a Lista de ativos da corretora (ticket 40), e o CANDLE, como o cabeçalho do Home Broker
+    // (sem cursor, em branco como a corretora: "Abr –"; o horário do candle fica só para leitor de tela).
+    await expect(page.getByTestId("ohlcv-day")).toHaveText(/Dia 10\/11\s*Fech\. ant\. 13,42\s*Abr 13,48\s*Máx 13,63\s*Mín 13,48\s*Atual 13,55\s*Vol\. negociado ≈ R\$\s2,2\smi/);
+    await expect(page.getByTestId("ohlcv")).toHaveText(/Nenhum candle marcado:\s*Abr –\s*Máx –\s*Mín –\s*Fch –\s*Vol –/);
 
     const chart = page.getByRole("img", { name: /Gráfico de candles de BBDC3/ });
     await expect(chart).toHaveAccessibleName(/4 candles de 1 min.*último R\$\s13,55/);
@@ -90,7 +91,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(page.getByRole("img", { name: /Gráfico de candles/ })).toHaveAccessibleName(/40 ações.*resultado do dia \+R\$\s5,20 \(\+0,97%\).*13,42/);
   });
 
-  test("passar o mouse no gráfico mostra o candle do cursor; ao sair, volta ao último", async ({ page }, info) => {
+  test("passar o mouse no gráfico mostra o candle do cursor; ao sair, ele fica (como o Home Broker)", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "hover é de mouse");
     await page.goto("/ativo");
     const chart = page.getByRole("img", { name: /Gráfico de candles/ });
@@ -101,10 +102,12 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     // Os 4 candles ocupam a parte esquerda (à direita fica a folga de 6 candles, como no Home Broker).
     await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
     await page.mouse.move(box.x + box.width * 0.12, box.y + box.height / 2);
-    await expect(ohlc).toContainText(/10:0[05]|10:1[05]/);
+    await expect(ohlc).toContainText(/Candle 10:0[05]/);
     await expect(ohlc).toContainText("Vol"); // o candle do cursor mostra também o volume dele
+    const marked = await ohlc.textContent();
     await page.mouse.move(0, 0);
-    await expect(ohlc).toContainText("Dia 10/11");
+    await expect(ohlc).toHaveText(marked!); // fica no candle marcado, como o Home Broker
+    await expect(page.getByTestId("ohlcv-day")).toContainText("Dia 10/11"); // o dia não muda com o mouse
   });
 
   test("troca de tipo (linha, área, barras) mantém os mesmos dados", async ({ page }) => {
@@ -119,7 +122,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
 
   test("trocar o tempo pede as barras certas à API", async ({ page }) => {
     const requests: string[] = [];
-    page.on("request", (r) => r.url().includes("/api/v1/bars") && requests.push(new URL(r.url()).search));
+    page.on("request", (r) => r.url().includes("/api/v1/bars") && !r.url().includes("timeframe=1D&range=1D") && requests.push(new URL(r.url()).search));
     await page.goto("/ativo");
 
     await page.getByLabel("Tempo do candle").selectOption("1D");
@@ -130,7 +133,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
 
   test("a cada 2 s pede só o candle corrente (since), sem baixar o histórico de novo", async ({ page }) => {
     const requests: string[] = [];
-    page.on("request", (r) => r.url().includes("/api/v1/bars") && requests.push(new URL(r.url()).search));
+    page.on("request", (r) => r.url().includes("/api/v1/bars") && !r.url().includes("timeframe=1D&range=1D") && requests.push(new URL(r.url()).search));
     await page.goto("/ativo");
     await expect(page.locator("canvas").first()).toBeVisible();
 
@@ -252,7 +255,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
 
     await volume.getByRole("button").click();
     await expect(volume).toHaveAttribute("aria-sort", "descending");
-    await expect(table.getByRole("row").nth(1).getByRole("cell").last()).toHaveText("25 mil");
+    await expect(table.getByRole("row").nth(1).getByRole("cell").last()).toHaveText("25,00K");
     await volume.getByRole("button").click();
     await expect(volume).toHaveAttribute("aria-sort", "ascending");
     await expect(table.getByRole("row").nth(1).getByRole("cell").last()).toHaveText("100");
@@ -298,14 +301,23 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
   test("Resumo do dia como o app da corretora: ordem, valores do pregão e “Fechamento” só com o pregão encerrado (ticket 40)", async ({ page }) => {
     await page.goto("/ativo");
     const summary = page.getByRole("region", { name: "Como foi o dia de BBDC3?" });
-    await expect(summary.getByRole("term")).toHaveText(["Fechamento anterior", "Abertura", "Máxima do dia", "Mínima do dia", "Preço atual"]);
-    await expect(summary.getByRole("definition")).toHaveText([/R\$\s13,42/, /R\$\s13,48/, /R\$\s13,63/, /R\$\s13,48/, /R\$\s13,55/]);
+    await expect(summary.getByRole("term")).toHaveText(["Fechamento anterior", "Abertura", "Máxima do dia", "Mínima do dia", "Preço atual", "Ações negociadas", "Volume financeiro (estimado)"]);
+    await expect(summary.getByRole("definition")).toHaveText([/R\$\s13,42/, /R\$\s13,48/, /R\$\s13,63/, /R\$\s13,48/, /R\$\s13,55/, "161.800", /≈ R\$\s2,2\smi/]);
 
     // Depois do leilão de fechamento (qualidade “último fechamento”), o último preço vira o fechamento do dia.
     const quote = barsToday.quote!;
     await mockBars(page, { ...barsToday, quote: { ...quote, lastTrade: { ...quote.lastTrade!, dataQuality: "ULTIMO_FECHAMENTO" } } });
     await page.reload();
-    await expect(summary.getByRole("term").last()).toHaveText("Fechamento");
-    await expect(page.getByTestId("ohlcv")).toContainText("Fch 13,55");
+    await expect(summary.getByRole("term").nth(4)).toHaveText("Fechamento");
+    await expect(page.getByTestId("ohlcv-day")).toContainText("Fch 13,55");
+  });
+
+  test("Lista de ativos como a do Home Broker: BBDC3 e BBDC3F com as colunas da corretora e volume estimado com “≈”", async ({ page }) => {
+    await page.goto("/ativo");
+    const list = page.getByRole("table", { name: /Lista de ativos/ });
+    await expect(list.getByRole("columnheader")).toHaveText([/Ativo/, /Preço/, /Var\. dia/, /Mínima/, /Máxima/, /Abertura/, /Fech\. anterior/, /Vol\. negociado/, /Ações negociadas/, /Data\/hora/]);
+    const standard = list.getByRole("row").nth(1); // 1ª linha de dados: BBDC3 (ordem do Home Broker)
+    await expect(standard.getByRole("cell")).toHaveText(["13,55", /\+0,97%/, "13,48", "13,63", "13,48", "13,42", /≈ R\$\s2,2\smi/, "161.800", "10/11 10:19:42"]);
+    await expect(list.getByRole("rowheader")).toHaveText(["BBDC3", "BBDC3F"]);
   });
 });

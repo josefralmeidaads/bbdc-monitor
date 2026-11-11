@@ -55,8 +55,8 @@ const toChartTime = (iso: string) => (Date.parse(iso) / 1000 + SAO_PAULO_OFFSET_
  * Nenhum cálculo de valor sai daqui; os números exibidos em texto vêm das strings da API.
  */
 const toPlot = (decimal: string) => Number.parseFloat(decimal);
-/** Eixo e etiquetas com 4 casas, como o Home Broker (13,5894 no cursor). */
-const priceText = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+/** Eixo e etiquetas com 2 casas, como o Home Broker e o MT5 (o papel anda de 1 centavo; prints de 10/11/2026). */
+const priceText = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pad2 = (n: number) => String(n).padStart(2, "0");
 /** Etiqueta do cursor no eixo do tempo: “09/11 17:40”; no diário, “09/11/2026”. */
 function crosshairTime(time: Time): string {
@@ -134,10 +134,10 @@ function whenAlive(cleanup: () => void): void {
     /* gráfico já removido */
   }
 }
-/** Texto da etiqueta direto da string da API, com as 4 casas do eixo: "13.42" ⇒ "13,4200" (DR-01: texto nunca de float). */
+/** Texto da etiqueta direto da string da API, com as 2 casas do eixo: "13.42" ⇒ "13,42" (DR-01: texto nunca de float). */
 function axisText(decimal: string): string {
   const [int = "0", frac = ""] = decimal.split(".");
-  return `${int},${frac.padEnd(4, "0")}`;
+  return `${int},${frac.padEnd(2, "0").slice(0, 2)}`;
 }
 /** Cor de cada direção (`candleTrend`): doji/estável é a tinta neutra, como o traço branco/cinza do Home Broker. */
 const trendColor = (trend: CandleTrend, p: Palette) => ({ up: p.up, down: p.down, flat: p.ink2 })[trend];
@@ -318,11 +318,14 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     // Volume na faixa de baixo (14% da altura), visível sem disputar com o preço.
     histogram.priceScale().applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
 
-    // Hover: no máximo 1 escrita por quadro, e o store ignora a mesma barra.
+    // Hover: no máximo 1 escrita por quadro, e o store ignora a mesma barra. Como o Home Broker, o candle marcado FICA
+    // no cabeçalho quando o mouse sai do gráfico (só troca ao passar por outro candle, ou de mercado/tempo).
     let frame = 0;
     let pending: BarDto | null = null;
     const onMove = (param: MouseEventParams) => {
-      pending = param.time === undefined ? null : (byTimeRef.current.get(param.time as UTCTimestamp) ?? null);
+      const bar = param.time === undefined ? undefined : byTimeRef.current.get(param.time as UTCTimestamp);
+      if (!bar) return;
+      pending = bar;
       if (!frame)
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -404,8 +407,9 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
   const reference = position?.reference ?? null;
-  // Etiqueta com ponta do último preço: direção do último candle como a corretora — num doji, contra o fechamento do
-  // anterior (leilão das 18:05 a 13,31 depois de 13,32 ⇒ vermelho; ticket 41). Na linha/área, a cor da série.
+  // Etiqueta com ponta do último preço: direção do último candle como a corretora — num doji, a última direção que mudou
+  // (leilão das 18:05 a 13,31 depois de 13,32 ⇒ vermelho; ticket 41). Não segue o candle do mouse: no print do Home
+  // Broker de 10/11 21:5x o cursor no candle 16:25 (alta) deixou a etiqueta vermelha. Na linha/área, a cor da série.
   const lastBar = bars.at(-1);
   // Por valor (string): o incremento de 2 s traz objetos novos, mas a cor só muda quando a direção muda.
   const lastTrend = bars.length ? trendAt(bars, bars.length - 1) : "flat";
@@ -413,8 +417,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     if (!series || !seriesKind || !lastBar) return;
     const tag = new AxisTag();
     series.attachPrimitive(tag);
-    const ohlc = isOhlc(seriesKind);
-    const trend = ohlc ? lastTrend : null;
+    const trend = isOhlc(seriesKind) ? lastTrend : null;
     const color = trend ? trendColor(trend, palette) : palette.link;
     series.applyOptions({ priceLineColor: color }); // linha tracejada e etiqueta com a mesma cor, como a XP
     // Estável (cinza): texto na cor da folha, que contrasta com a tinta nos dois temas.

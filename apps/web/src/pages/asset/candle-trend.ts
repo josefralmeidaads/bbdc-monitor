@@ -30,3 +30,9 @@ export function trendAt(bars: readonly BarDto[], index: number): CandleTrend {
   }
   return "flat";
 }
+
+/**
+ * Candle do cabeçalho, igual ao Home Broker: o último em que o mouse passou (fica fixo ao sair); sem marca, ou marca de
+ * outra série (mercado/tempo trocados), nenhum (“Abr –”). Lido da série atual, para o candle corrente acompanhar os 2 s.
+ */
+export const shownBar = (bars: readonly BarDto[], marked: BarDto | null): BarDto | undefined => (marked ? bars.find((b) => b.start === marked.start) : undefined);
