@@ -22,13 +22,19 @@ export { classifyFreshness, type DataQuality, type FreshnessInput } from "./fres
 export { assetOf, marketOf, percentChange, referenceRolledOver, SAO_PAULO_OFFSET_MS, saoPauloDate } from "./symbols.js";
 export { computeDayResult, type DayResult, type DayResultInput } from "./day-result.js";
 export { aggregateBars, barBucketStart, estimateTurnover, type BarTimeframe, type PriceBar } from "./price-bars.js";
+export { reconcileBars, type BarReconciliation } from "./bar-reconciliation.js";
 export {
   lastClosedSession,
   marketClock,
+  POST_SESSION_SETTLE_MS,
+  saoPauloTime,
+  sessionDayBounds,
+  settledSessions,
   type B3Calendar,
   type ClosedSession,
   type MarketClock,
   type MarketStatus,
+  type SettledSessionsOptions,
   type TradingHours,
 } from "./market-calendar.js";
 export {

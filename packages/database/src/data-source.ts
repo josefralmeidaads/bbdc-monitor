@@ -1,5 +1,6 @@
 import { DataSource } from "typeorm";
 import { CreateJobRuns1794225600000 } from "./migrations/1794225600000-CreateJobRuns.js";
+import { AddJobRunDetails1794800000000 } from "./migrations/1794800000000-AddJobRunDetails.js";
 import { CreatePortfolioLedgers1794312000000 } from "./migrations/1794312000000-CreatePortfolioLedgers.js";
 import { AddMt5QuoteSource1794400000000 } from "./migrations/1794400000000-AddMt5QuoteSource.js";
 import { CreateQuoteBars1794500000000 } from "./migrations/1794500000000-CreateQuoteBars.js";
@@ -25,7 +26,7 @@ export function createDataSource({ url, connectTimeoutMs = 2000 }: CreateDataSou
     migrationsRun: false,
     logging: ["error"],
     entities: [JobRunSchema, TransactionSchema, CashLedgerSchema, QuoteSnapshotSchema, QuoteBarSchema, SessionStatsSchema, AppCredentialSchema, AuthSessionSchema],
-    migrations: [CreateJobRuns1794225600000, CreatePortfolioLedgers1794312000000, AddMt5QuoteSource1794400000000, CreateQuoteBars1794500000000, CreateAuth1794600000000, CreateSessionStats1794700000000],
+    migrations: [CreateJobRuns1794225600000, CreatePortfolioLedgers1794312000000, AddMt5QuoteSource1794400000000, CreateQuoteBars1794500000000, CreateAuth1794600000000, CreateSessionStats1794700000000, AddJobRunDetails1794800000000],
     migrationsTableName: "typeorm_migrations",
     extra: { connectionTimeoutMillis: connectTimeoutMs, max: 5 },
   });

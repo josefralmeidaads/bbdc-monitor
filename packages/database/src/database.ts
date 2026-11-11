@@ -3,7 +3,7 @@ import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } fro
 import type { DataSource } from "typeorm";
 import { createDataSource } from "./data-source.js";
 import { describeDatabaseError } from "./errors.js";
-import { lastHeartbeatAt, lastJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
+import { lastHeartbeatAt, lastJobRun, lastSucceededJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobName, type JobRunRecord } from "./job-runs.js";
 import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
 import { lastCloseBefore, latestBarStart, listBars, saveBars, saveSessionDeals, sessionDeals, type SaveBarsInput, type SaveSessionDealsInput, type StoredBars } from "./bars.js";
@@ -29,6 +29,9 @@ export interface Database {
   /** Estado da leitura do MT5 (ADR-0010). */
   recordRealtimeCollection(run: JobRunRecord): Promise<void>;
   lastRealtimeCollection(): Promise<JobRunRecord | null>;
+  /** Execuções com detalhes (bloco 0: `bars.reconcile`, `db.backup`). */
+  recordJobRun(jobName: JobName, run: JobRunRecord): Promise<void>;
+  lastSucceededJobRun(jobName: JobName): Promise<JobRunRecord | null>;
   /** Livro de transações completo, em ordem de lançamento. */
   listTransactions(): Promise<Transaction[]>;
   /** Livro de caixa completo, em ordem de ocorrência. */
@@ -112,6 +115,14 @@ class TypeOrmDatabase implements Database {
 
   async lastRealtimeCollection(): Promise<JobRunRecord | null> {
     return lastJobRun(await this.connected(), REALTIME_COLLECTION_JOB);
+  }
+
+  async recordJobRun(jobName: JobName, run: JobRunRecord): Promise<void> {
+    await recordJobRun(await this.connected(), jobName, run);
+  }
+
+  async lastSucceededJobRun(jobName: JobName): Promise<JobRunRecord | null> {
+    return lastSucceededJobRun(await this.connected(), jobName);
   }
 
   async listTransactions(): Promise<Transaction[]> {

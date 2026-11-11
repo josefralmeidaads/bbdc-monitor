@@ -31,17 +31,35 @@ export interface JobRunRecord {
   finishedAt: Date;
   /** Mensagem em pt-BR para o investidor; nunca contém token, URL com segredo ou payload. */
   error: string | null;
+  /** Resumo estruturado (contagens, datas, nomes de arquivo); nunca dados da conta, tokens ou caminhos com segredo. */
+  details?: JobRunDetails | null;
 }
 
-export async function recordJobRun(dataSource: DataSource, jobName: string, run: JobRunRecord): Promise<void> {
-  await dataSource.getRepository<JobRunRow>(JobRunSchema).insert({ jobName, ...run });
+export type JobRunDetails = Record<string, unknown>;
+
+/** Conferência pós-pregão das barras M1 (bloco 0): uma linha por pregão conferido ou falha. */
+export const BAR_RECONCILIATION_JOB = "bars.reconcile";
+/** Backup local do banco (ticket 29): uma linha por backup feito (e conferido) ou falha. */
+export const DATABASE_BACKUP_JOB = "db.backup";
+export type JobName = typeof REALTIME_COLLECTION_JOB | typeof BAR_RECONCILIATION_JOB | typeof DATABASE_BACKUP_JOB;
+
+export async function recordJobRun(dataSource: DataSource, jobName: JobName, run: JobRunRecord): Promise<void> {
+  const repository = dataSource.getRepository<JobRunRow>(JobRunSchema);
+  const row: Omit<JobRunRow, "id"> = { jobName, ...run, details: run.details ?? null };
+  // O TypeORM tipa `jsonb` (`Record<string, unknown>`) como entidade parcial; o valor vai como JSON (teste de integração).
+  await repository.insert(row as Parameters<typeof repository.insert>[0]);
 }
 
-export async function lastJobRun(dataSource: DataSource, jobName: string): Promise<JobRunRecord | null> {
-  const row = await dataSource.getRepository<JobRunRow>(JobRunSchema).findOne({
-    where: { jobName },
-    order: { startedAt: "DESC" },
-  });
+function toRecord(row: JobRunRow | null): JobRunRecord | null {
   if (!row || row.status === "running" || !row.finishedAt) return null;
-  return { status: row.status, startedAt: row.startedAt, finishedAt: row.finishedAt, error: row.error };
+  return { status: row.status, startedAt: row.startedAt, finishedAt: row.finishedAt, error: row.error, details: row.details };
+}
+
+export async function lastJobRun(dataSource: DataSource, jobName: JobName): Promise<JobRunRecord | null> {
+  return toRecord(await dataSource.getRepository<JobRunRow>(JobRunSchema).findOne({ where: { jobName }, order: { startedAt: "DESC" } }));
+}
+
+/** Última execução bem-sucedida do job (ex.: pregão já conferido, backup do dia já feito). */
+export async function lastSucceededJobRun(dataSource: DataSource, jobName: JobName): Promise<JobRunRecord | null> {
+  return toRecord(await dataSource.getRepository<JobRunRow>(JobRunSchema).findOne({ where: { jobName, status: "succeeded" }, order: { startedAt: "DESC" } }));
 }

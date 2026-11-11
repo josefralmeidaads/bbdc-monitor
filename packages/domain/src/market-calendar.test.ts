@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { B3_CALENDAR } from "./b3-calendar.js";
-import { lastClosedSession, marketClock } from "./market-calendar.js";
+import { lastClosedSession, marketClock, saoPauloTime, sessionDayBounds, settledSessions } from "./market-calendar.js";
 
 // Horários de São Paulo (UTC−3 fixo, sem horário de verão desde 2019) escritos como literais UTC.
 const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`);
@@ -57,5 +57,34 @@ describe("lastClosedSession — último pregão encerrado", () => {
 
   it("se algum dia no caminho não está configurado ⇒ null", () => {
     expect(lastClosedSession(sp("2027-01-04", "11:00"), B3_CALENDAR)).toBeNull();
+  });
+});
+
+describe("settledSessions — pregões já assentados (fechamento + folga) para os jobs pós-pregão (bloco 0)", () => {
+  const dates = (list: { date: string }[]) => list.map((s) => s.date);
+  const settleMs = 30 * 60_000;
+
+  it("PC desligado desde sexta 06/11: na quarta 11/11 às 09:00 devolve 09/11 e 10/11, do mais antigo ao mais novo", () => {
+    expect(dates(settledSessions(sp("2026-11-11", "09:00"), B3_CALENDAR, { settleMs, after: "2026-11-06", limit: 5 }))).toEqual(["2026-11-09", "2026-11-10"]);
+  });
+
+  it("o pregão do dia só conta depois de fechamento + folga (18:00 + 30 min)", () => {
+    expect(dates(settledSessions(sp("2026-11-11", "18:29"), B3_CALENDAR, { settleMs, after: "2026-11-10", limit: 5 }))).toEqual([]);
+    expect(dates(settledSessions(sp("2026-11-11", "18:30"), B3_CALENDAR, { settleMs, after: "2026-11-10", limit: 5 }))).toEqual(["2026-11-11"]);
+  });
+
+  it("limite: fica com os mais novos; sem referência anterior, só o último", () => {
+    expect(dates(settledSessions(sp("2026-11-11", "09:00"), B3_CALENDAR, { settleMs, after: null, limit: 1 }))).toEqual(["2026-11-10"]);
+    expect(dates(settledSessions(sp("2026-11-11", "09:00"), B3_CALENDAR, { settleMs, after: "2026-11-03", limit: 2 }))).toEqual(["2026-11-09", "2026-11-10"]);
+  });
+});
+
+describe("sessionDayBounds / saoPauloTime", () => {
+  it("dia do pregão inteiro em São Paulo: 00:00 de 10/11 (03:00Z) até 00:00 de 11/11", () => {
+    expect(sessionDayBounds("2026-11-10")).toEqual({ from: new Date("2026-11-10T03:00:00.000Z"), to: new Date("2026-11-11T03:00:00.000Z") });
+  });
+
+  it("leilão de 10/11 às 21:05:31Z é 18:05 em São Paulo", () => {
+    expect(saoPauloTime(new Date("2026-11-10T21:05:31.000Z"))).toBe("18:05");
   });
 });

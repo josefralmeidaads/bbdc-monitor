@@ -115,3 +115,42 @@ export function lastClosedSession(now: Date, calendar: B3Calendar): ClosedSessio
   }
   return null;
 }
+
+/** Dia do pregão inteiro em São Paulo: `from` = 00:00, `to` = 00:00 do dia seguinte (exclusivo). */
+export function sessionDayBounds(date: IsoDate): { from: Date; to: Date } {
+  const from = atSaoPaulo(date, "00:00");
+  return { from, to: new Date(from.getTime() + DAY_MS) };
+}
+
+/** `HH:mm` em São Paulo (relatórios das barras M1). */
+export function saoPauloTime(at: Date): ClockTime {
+  return new Date(at.getTime() + SAO_PAULO_OFFSET_MS).toISOString().slice(11, 16);
+}
+
+/** Folga dos jobs pós-pregão: o leilão de fechamento sai depois das 18h (18:05:31 em 10/11/2026). */
+export const POST_SESSION_SETTLE_MS = 30 * 60_000;
+
+export interface SettledSessionsOptions {
+  /** Folga depois do fechamento (o leilão de fechamento sai depois das 18h). */
+  settleMs: number;
+  /** Último pregão já tratado (exclusivo), ou `null`. */
+  after: IsoDate | null;
+  /** Quantos pregões no máximo (os mais novos). */
+  limit: number;
+}
+
+/**
+ * Pregões cujo fechamento + `settleMs` já passou em `now` e posteriores a `after`, do mais antigo ao mais novo
+ * (jobs pós-pregão: conferência das barras e backup alcançam os pregões perdidos com o PC desligado).
+ */
+export function settledSessions(now: Date, calendar: B3Calendar, { settleMs, after, limit }: SettledSessionsOptions): ClosedSession[] {
+  const found: ClosedSession[] = [];
+  let cursor = new Date(now.getTime() - settleMs);
+  while (found.length < limit) {
+    const session = lastClosedSession(cursor, calendar);
+    if (!session || (after !== null && session.date <= after)) break;
+    found.push(session);
+    cursor = new Date(sessionDayBounds(session.date).from.getTime() - 1);
+  }
+  return found.reverse();
+}

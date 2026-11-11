@@ -16,6 +16,7 @@ Logs JSON (pino) com `correlationId`; tabela `job_runs` (início, fim, status, e
 
 ## Backups (Fase 5)
 `pg_dump` diário criptografado, retenção 14 diários + 8 semanais; restauração testada mensalmente com evidência.
+**Local, hoje (ticket 29, 11/11/2026):** `pg_dump` 1×/pregão pelo worker (+ `pnpm db:backup`), cada um **restaurado num banco limpo e conferido** tabela a tabela; 14 cópias em `BACKUP_DIR` (padrão `../BBDC_BACKUPS`, fora do repositório). **Ainda sem criptografia, sem semanais e no mesmo disco do PC** — ficam para a Fase 5 (ou antes, se o investidor aprovar uma cópia fora do PC).
 
 ## Hospedagem opcional (Fase 6 — estudo, sem contratar)
 Comparar VPS Hostinger + Docker Compose + Caddy (HTTPS automático) × plataformas gerenciadas, por custo mensal real, PostgreSQL gerenciado/backup, worker persistente, domínio, uptime e recuperação. Exige worker sempre ativo (coleta e push), o que descarta hospedagem só-estática.

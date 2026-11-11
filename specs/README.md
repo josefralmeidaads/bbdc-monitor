@@ -40,7 +40,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-09 | 03, 24 | dedup de notícia + allowlist | — |
 | RF-10 / critério final 6 | 21, 22, 30 | integração push fake + checklist manual | — |
 | RF-11 | 23 | E2E consentimento | — |
-| RF-12 | 05 ✅ (tema), 29 | E2E configurações | [05-atlas-finance](evidence/05-atlas-finance/README.md) |
+| RF-12 | 05 ✅ (tema), 29 (backup/restauração ✅ 11/11; exportação/exclusão pendentes) | E2E configurações + integração `backup-restore` (Docker real) | [05-atlas-finance](evidence/05-atlas-finance/README.md) |
 | RF-13 | 12 | integração cash_ledger | — |
 | RF-14 / critério final 9 | 19 ✅, 32 | integração 401/403/429 + E2E de login e CSP ([ADR-0012](adr/0012-login-and-session.md)) | — |
 | RF-15 | 25 | E2E experimento | — |

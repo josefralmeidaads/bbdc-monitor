@@ -29,6 +29,9 @@ function setup(latest: Partial<Record<string, Date>> = {}, fail = false, session
       deals.push({ symbol, market, sessionDate, deals: count });
       return Promise.resolve();
     },
+    listBars: () => Promise.resolve([]),
+    lastReconciledSession: () => Promise.resolve(null),
+    recordReconciliation: () => Promise.resolve(),
     log: silentLog,
   });
   return { collector, requests, saved, deals };
@@ -88,5 +91,149 @@ describe("BarCollector — copia M1 do MT5 para o banco (ADR-0011)", () => {
 
     await expect(collector.tick(sp("2026-11-10", "11:00"))).resolves.toEqual({ kind: "failed", code: "UNAVAILABLE" });
     expect(saved).toEqual([]);
+  });
+});
+
+// Bloco 0 (RETOMADA §2): depois do pregão, o dia inteiro do MT5 é relido e conferido com o banco.
+type Run = { status: string; error: string | null; details: unknown };
+function reconcileSetup({
+  provider = {},
+  stored = {},
+  reconciled = null,
+  fail = false,
+  providerFor,
+}: {
+  provider?: Partial<Record<string, PriceBar[]>>;
+  stored?: Partial<Record<string, PriceBar[]>>;
+  reconciled?: string | null;
+  fail?: boolean;
+  /** Barras do MT5 pelo início do dia pedido (pregões diferentes). */
+  providerFor?: (from: Date) => PriceBar[];
+} = {}) {
+  const requests: Array<{ symbol: string; from: string; to: string }> = [];
+  const saved: Array<{ symbol: string; starts: string[] }> = [];
+  const runs: Run[] = [];
+  let lookups = 0;
+  const source: BarSource = {
+    getBars: (symbol, from, to) => {
+      requests.push({ symbol, from: from.toISOString(), to: to.toISOString() });
+      return Promise.resolve(fail ? { ok: false, error: { code: "UNAVAILABLE" } } : { ok: true, bars: providerFor ? providerFor(from) : (provider[symbol] ?? []), session: null });
+    },
+  };
+  const collector = new BarCollector({
+    source,
+    calendar: B3_CALENDAR,
+    symbols: ["BBDC3", "BBDC3F"],
+    latestBarStart: () => Promise.resolve(null),
+    saveBars: ({ symbol, bars }) => {
+      saved.push({ symbol, starts: bars.map((b) => b.start.toISOString()) });
+      return Promise.resolve(bars.length);
+    },
+    saveSessionDeals: () => Promise.resolve(),
+    listBars: (symbol) => Promise.resolve(stored[symbol] ?? []),
+    lastReconciledSession: () => {
+      lookups += 1;
+      return Promise.resolve(reconciled);
+    },
+    recordReconciliation: (run) => {
+      runs.push({ status: run.status, error: run.error, details: run.details });
+      return Promise.resolve();
+    },
+    log: silentLog,
+  });
+  return { collector, requests, saved, runs, lookups: () => lookups };
+}
+
+const m1 = (time: string, close = "13.31", volume = "100"): PriceBar => ({ start: sp("2026-11-10", time), open: "13.32", high: "13.33", low: "13.30", close, volume });
+
+describe("BarCollector.reconcileIfDue — conferência pós-pregão (bloco 0)", () => {
+  it("às 18:30 (fechamento + 30 min) relê o dia inteiro, regrava só o que falta ou mudou e registra MT5 × banco no job_runs", async () => {
+    const { collector, requests, saved, runs } = reconcileSetup({
+      provider: { BBDC3: [m1("10:00"), m1("17:54", "13.31", "966800"), m1("18:05")], BBDC3F: [m1("10:00"), m1("10:01")] },
+      stored: { BBDC3: [m1("10:00"), m1("17:54", "13.31", "2100")], BBDC3F: [m1("10:00"), m1("10:01")] },
+    });
+
+    const outcome = await collector.reconcileIfDue(sp("2026-11-10", "18:30"));
+
+    expect(outcome).toEqual({ kind: "reconciled", sessionDate: "2026-11-10", missing: 1, changed: 1, extra: 0 });
+    // Dia inteiro em São Paulo: 00:00 de 10/11 até 00:00 de 11/11.
+    expect(requests).toEqual([
+      { symbol: "BBDC3", from: "2026-11-10T03:00:00.000Z", to: "2026-11-11T03:00:00.000Z" },
+      { symbol: "BBDC3F", from: "2026-11-10T03:00:00.000Z", to: "2026-11-11T03:00:00.000Z" },
+    ]);
+    expect(saved).toEqual([{ symbol: "BBDC3", starts: ["2026-11-10T20:54:00.000Z", "2026-11-10T21:05:00.000Z"] }]);
+    expect(runs).toEqual([
+      {
+        status: "succeeded",
+        error: null,
+        details: {
+          sessionDate: "2026-11-10",
+          symbols: [
+            { symbol: "BBDC3", market: "LOTE_PADRAO", mt5Bars: 3, storedBars: 2, missing: ["18:05"], changed: ["17:54"], extra: [], auctionFolded: [], written: 2 },
+            { symbol: "BBDC3F", market: "FRACIONARIO", mt5Bars: 2, storedBars: 2, missing: [], changed: [], extra: [], auctionFolded: [], written: 0 },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("antes de fechamento + 30 min não confere o pregão do dia (o leilão das 18:05 ainda pode chegar)", async () => {
+    const { collector, requests } = reconcileSetup({ provider: { BBDC3: [m1("10:00")], BBDC3F: [m1("10:00")] }, reconciled: "2026-11-09" });
+
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:29"))).resolves.toEqual({ kind: "idle" });
+    expect(requests).toEqual([]);
+  });
+
+  it("worker desligado à noite: no pregão seguinte confere o anterior (pregão de 10/11 às 11:00 de 11/11)", async () => {
+    const { collector, requests } = reconcileSetup({ provider: { BBDC3: [m1("10:00")], BBDC3F: [m1("10:00")] }, reconciled: "2026-11-09" });
+
+    const outcome = await collector.reconcileIfDue(sp("2026-11-11", "11:00"));
+
+    expect(outcome).toMatchObject({ kind: "reconciled", sessionDate: "2026-11-10" });
+    expect(requests[0]).toEqual({ symbol: "BBDC3", from: "2026-11-10T03:00:00.000Z", to: "2026-11-11T03:00:00.000Z" });
+  });
+
+  it("PC desligado em 09/11 e 10/11: na manhã de 11/11 confere os dois, do mais antigo ao mais novo, uma linha por pregão", async () => {
+    const { collector, runs, requests } = reconcileSetup({ reconciled: "2026-11-06", providerFor: (from) => [{ ...m1("10:00"), start: new Date(from.getTime() + 10 * 3_600_000) }] });
+
+    const outcome = await collector.reconcileIfDue(sp("2026-11-11", "09:00"));
+
+    expect(outcome).toMatchObject({ kind: "reconciled", sessionDate: "2026-11-10" });
+    expect(runs.map((r) => (r.details as { sessionDate: string }).sessionDate)).toEqual(["2026-11-09", "2026-11-10"]);
+    expect(requests.map((r) => r.from)).toEqual(["2026-11-09T03:00:00.000Z", "2026-11-09T03:00:00.000Z", "2026-11-10T03:00:00.000Z", "2026-11-10T03:00:00.000Z"]);
+  });
+
+  it("uma vez por pregão: já conferido no job_runs não relê o MT5, e o job_runs é consultado uma vez só", async () => {
+    const done = reconcileSetup({ reconciled: "2026-11-10" });
+    await done.collector.reconcileIfDue(sp("2026-11-10", "18:31"));
+    await done.collector.reconcileIfDue(sp("2026-11-10", "18:32"));
+    expect(done.requests).toEqual([]);
+    expect(done.lookups()).toBe(1);
+
+    const fresh = reconcileSetup({ provider: { BBDC3: [m1("10:00")], BBDC3F: [m1("10:00")] } });
+    await fresh.collector.reconcileIfDue(sp("2026-11-10", "18:31"));
+    await fresh.collector.reconcileIfDue(sp("2026-11-10", "18:32"));
+    expect(fresh.requests).toHaveLength(2); // só a 1ª conferência
+    expect(fresh.runs).toHaveLength(1);
+  });
+
+  it("MT5 indisponível: registra a falha uma vez por pregão, não grava barras e tenta de novo só depois de 10 min", async () => {
+    const { collector, requests, saved, runs } = reconcileSetup({ fail: true });
+
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:31"))).resolves.toEqual({ kind: "failed", sessionDate: "2026-11-10", code: "UNAVAILABLE" });
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:40"))).resolves.toEqual({ kind: "idle" });
+    await collector.reconcileIfDue(sp("2026-11-10", "18:41"));
+
+    expect(requests).toHaveLength(2); // 18:31 e 18:41 (1º ativo de cada tentativa)
+    expect(saved).toEqual([]);
+    expect(runs).toEqual([{ status: "failed", error: "Conferência das barras de 10/11/2026 não feita: MT5 sem resposta (UNAVAILABLE). Nova tentativa em 10 min.", details: { sessionDate: "2026-11-10" } }]);
+  });
+
+  it("MT5 sem nenhuma barra num dia de pregão do calendário é falha (histórico não carregado), nunca “conferido”", async () => {
+    const { collector, runs, saved } = reconcileSetup({ provider: { BBDC3: [], BBDC3F: [m1("10:00")] }, stored: { BBDC3: [m1("10:00")] } });
+
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:31"))).resolves.toEqual({ kind: "failed", sessionDate: "2026-11-10", code: "NO_BARS" });
+    expect(saved).toEqual([]);
+    expect(runs).toEqual([{ status: "failed", error: "Conferência das barras de 10/11/2026 não feita: o MT5 não devolveu nenhuma barra de BBDC3 (histórico não carregado?). Nova tentativa em 10 min.", details: { sessionDate: "2026-11-10" } }]);
   });
 });

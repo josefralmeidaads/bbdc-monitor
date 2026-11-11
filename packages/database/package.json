@@ -11,7 +11,9 @@
     "migrate": "tsx src/cli.ts run",
     "revert": "tsx src/cli.ts revert",
     "status": "tsx src/cli.ts status",
-    "seed": "tsx src/cli.ts seed"
+    "seed": "tsx src/cli.ts seed",
+    "backup": "tsx src/backup/backup-cli.ts backup",
+    "restore": "tsx src/backup/backup-cli.ts restore"
   },
   "dependencies": {
     "@bbdc/config": "workspace:*",

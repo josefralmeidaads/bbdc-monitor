@@ -2,6 +2,8 @@
 export { createDatabase, prepareTestDatabase, type CreateDatabaseOptions, type Database, type DatabasePing } from "./database.js";
 export type { ActiveSession, NewSession, StoredCredential } from "./auth.js";
 export type { SaveBarsInput, SaveSessionDealsInput, StoredBars } from "./bars.js";
-export type { JobRunRecord } from "./job-runs.js";
+export { BAR_RECONCILIATION_JOB, DATABASE_BACKUP_JOB, type JobName, type JobRunDetails, type JobRunRecord } from "./job-runs.js";
 export type { EligibleQuoteOptions, SaveQuoteResult, StoredQuote } from "./portfolio.js";
 export type { SeedResult } from "./seed.js";
+export { createBackup, databaseOf, DEFAULT_SCRATCH_DATABASE, dropScratchDatabase, latestBackup, recreateScratchDatabase, restoreBackup, VERIFY_SCRATCH_DATABASE, type BackupManifest, type BackupOptions, type BackupResult, type BackupTarget, type RestoreInto, type RestoreOptions, type RestoreResult } from "./backup/backup.js";
+export { resolveBackupDir } from "./backup/backup-files.js";

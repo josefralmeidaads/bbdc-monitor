@@ -7,16 +7,19 @@ import { z } from "zod";
  * e valida/tipa as variáveis com Zod. Variáveis já definidas no ambiente têm prioridade.
  */
 export function loadRootEnvFile(startDir: string = process.cwd()): string | undefined {
+  const root = findRepoRoot(startDir);
+  if (!root) return undefined;
+  const candidate = join(root, ".env");
+  if (!existsSync(candidate)) return undefined;
+  process.loadEnvFile(candidate);
+  return candidate;
+}
+
+/** Raiz do monorepo (pasta com `pnpm-workspace.yaml`) subindo a partir de `startDir`, ou `undefined`. */
+export function findRepoRoot(startDir: string = process.cwd()): string | undefined {
   let dir = resolve(startDir);
   for (;;) {
-    const candidate = join(dir, ".env");
-    if (existsSync(join(dir, "pnpm-workspace.yaml"))) {
-      if (existsSync(candidate)) {
-        process.loadEnvFile(candidate);
-        return candidate;
-      }
-      return undefined;
-    }
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
     const parent = dirname(dir);
     if (parent === dir) return undefined;
     dir = parent;
@@ -51,10 +54,22 @@ export const apiEnvSchema = databaseEnvSchema.extend({
   ALLOW_FAKE_QUOTES: z.stringbool().default(false),
 });
 
-export const workerEnvSchema = databaseEnvSchema.extend({
+const emptyAsUnset = (value: unknown) => (value === "" ? undefined : value);
+
+/**
+ * Backup local do PostgreSQL (ticket 29, bloco 0). `BACKUP_DIR` vazio = `../BBDC_BACKUPS` (irmã do repositório;
+ * dentro do repositório é recusado). O `pg_dump` roda dentro do contêiner pelo socket local: nenhuma senha na linha de comando.
+ */
+export const backupEnvSchema = databaseEnvSchema.extend({
+  BACKUP_DIR: z.preprocess(emptyAsUnset, z.string().optional()),
+  BACKUP_KEEP: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(365).default(14)),
+  POSTGRES_CONTAINER: z.preprocess(emptyAsUnset, z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, "nome de contêiner Docker").default("bbdc-monitor-postgres-1")),
+});
+
+export const workerEnvSchema = backupEnvSchema.extend({
   WORKER_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
   /** ADR-0010: leitura do MetaTrader 5 (ponte `apps/mt5-bridge`) a cada 2 s no pregão (5 s até 10/11/2026). Fonte padrão desde 10/11/2026. */
-  MT5_ENABLED: z.preprocess((value) => (value === "" ? undefined : value), z.stringbool().default(true)),
+  MT5_ENABLED: z.preprocess(emptyAsUnset, z.stringbool().default(true)),
   /** A ponte nunca sai da máquina: só 127.0.0.1. */
   MT5_BRIDGE_URL: z
     .url({ protocol: /^http$/, hostname: /^127\.0\.0\.1$/, error: "precisa ser http://127.0.0.1:<porta> (a ponte MT5 é só local)" })
@@ -71,6 +86,7 @@ export type TestDatabaseEnv = z.infer<typeof testDatabaseEnvSchema>;
 export type ApiAddressEnv = z.infer<typeof apiAddressEnvSchema>;
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
+export type BackupEnv = z.infer<typeof backupEnvSchema>;
 
 export class InvalidEnvError extends Error {
   constructor(public readonly issues: string[]) {

@@ -37,6 +37,15 @@ describe("parseEnv", () => {
     for (const off of ["false", "0", "off", "no"]) expect(parseEnv(workerEnvSchema, { ...base, MT5_ENABLED: off }).MT5_ENABLED).toBe(false);
   });
 
+  it("backup (ticket 29): vazio no .env = 14 cópias na pasta padrão, contêiner do compose; nome de contêiner estranho é recusado", () => {
+    const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
+
+    expect(parseEnv(workerEnvSchema, { ...base, BACKUP_DIR: "", BACKUP_KEEP: "" })).toMatchObject({ BACKUP_DIR: undefined, BACKUP_KEEP: 14, POSTGRES_CONTAINER: "bbdc-monitor-postgres-1" });
+    expect(parseEnv(workerEnvSchema, { ...base, BACKUP_KEEP: "30" }).BACKUP_KEEP).toBe(30);
+    expect(() => parseEnv(workerEnvSchema, { ...base, BACKUP_KEEP: "0" })).toThrow(/BACKUP_KEEP/);
+    expect(() => parseEnv(workerEnvSchema, { ...base, POSTGRES_CONTAINER: "x; rm -rf /" })).toThrow(/POSTGRES_CONTAINER/);
+  });
+
   it("MT5 ligado por padrão (fonte padrão desde 10/11/2026); ponte só em 127.0.0.1; servidor da corretora em UTC−3 (ADR-0010)", () => {
     const base = { DATABASE_URL: "postgres://u:p@127.0.0.1:5434/bbdc_dev" };
 

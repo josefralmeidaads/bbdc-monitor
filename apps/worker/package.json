@@ -7,7 +7,8 @@
     "dev": "tsx watch --clear-screen=false src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "quote:fake": "tsx src/fake-quote.ts",
-    "quote:manual": "tsx src/manual-quote.ts"
+    "quote:manual": "tsx src/manual-quote.ts",
+    "bars:check": "tsx src/bars-check.ts"
   },
   "dependencies": {
     "@bbdc/config": "workspace:*",

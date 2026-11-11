@@ -15,6 +15,10 @@ specs/evidence/e2e/*
 .DS_Store
 Thumbs.db
 
+# dumps do banco (contêm a carteira; ficam fora do repositório, em BACKUP_DIR) — segunda proteção
+*.dump
+*.dump.*
+
 # ambiente Python da ponte MT5
 .venv/
 __pycache__/
