@@ -9,7 +9,7 @@ const prismaBan = {
 
 export default tseslint.config(
   {
-    ignores: ["**/node_modules/**", "**/dist/**", "**/.venv/**", "prototype/**", ".impeccable/**", "specs/**", "**/.turbo/**"],
+    ignores: ["**/node_modules/**", "**/dist/**", "**/dist-csp/**", "**/.venv/**", "prototype/**", ".impeccable/**", "specs/**", "**/.turbo/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

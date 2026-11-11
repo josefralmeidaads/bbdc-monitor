@@ -1,3 +1,5 @@
+// 1º import: CSP estrita do celular — Zod sem o teste de `eval` antes de qualquer schema ser criado (11/11/2026).
+import "@bbdc/contracts/strict-csp";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

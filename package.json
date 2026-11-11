@@ -14,6 +14,7 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "pnpm --filter @bbdc/e2e test",
+    "test:e2e:csp": "pnpm --filter @bbdc/e2e test:csp",
     "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --wait",
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
     "db:migrate": "pnpm --filter @bbdc/database migrate",
