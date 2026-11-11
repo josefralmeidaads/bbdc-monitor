@@ -1,4 +1,4 @@
-import { Decimal, marketOf, toFixed2, type MarketDataProvider, type NormalizedQuote, type PriceBar, type ProviderError, type ProviderResult } from "@bbdc/domain";
+import { Decimal, marketOf, saoPauloDate, toFixed2, type MarketDataProvider, type NormalizedQuote, type PriceBar, type ProviderError, type ProviderResult } from "@bbdc/domain";
 import { z } from "zod";
 
 /** Fonte MT5 (ADR-0010) mora no domínio; reexportada aqui para os chamadores do worker. */
@@ -40,9 +40,16 @@ const ratesSchema = z.object({
       volume: z.number().int().nonnegative(),
     }),
   ),
+  /** Negócios do pregão corrente (`session_deals` do MT5) e o horário cru da última barra (ponte ≥ ticket 42). */
+  session: z.object({ deals: z.number().int().nonnegative(), lastBarTime: z.number().int().nonnegative() }).nullable().optional(),
 });
 
-export type BarsResult = { ok: true; bars: PriceBar[] } | { ok: false; error: ProviderError };
+/** Negócios do pregão `date` (AAAA-MM-DD, São Paulo), como a “Qtd. Negociada” da corretora. */
+export interface SessionDeals {
+  date: string;
+  deals: number;
+}
+export type BarsResult = { ok: true; bars: PriceBar[]; session: SessionDeals | null } | { ok: false; error: ProviderError };
 const price = (value: number) => toFixed2(new Decimal(value.toString()));
 
 export class Mt5Provider implements MarketDataProvider {
@@ -144,6 +151,7 @@ export class Mt5Provider implements MarketDataProvider {
         close: price(b.close),
         volume: String(b.volume),
       })),
+      session: parsed.data.session ? { date: saoPauloDate(new Date((parsed.data.session.lastBarTime - offsetSeconds) * 1000)), deals: parsed.data.session.deals } : null,
     };
   }
 }

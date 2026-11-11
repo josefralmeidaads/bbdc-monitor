@@ -1,4 +1,4 @@
-import type { SaveBarsInput } from "@bbdc/database";
+import type { SaveBarsInput, SaveSessionDealsInput } from "@bbdc/database";
 import { marketOf, type B3Calendar, type MarketSegment, type ProviderError } from "@bbdc/domain";
 import type { BarsResult } from "./mt5-provider.js";
 import { isReadingWindow, type CollectorLog } from "./realtime-collector.js";
@@ -14,6 +14,8 @@ export interface BarCollectorDeps {
   symbols: readonly string[];
   latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
   saveBars(input: SaveBarsInput): Promise<number>;
+  /** Negócios do pregão (ticket 42): a “Qtd. Negociada” da corretora, do `session_deals` do MT5. */
+  saveSessionDeals(input: SaveSessionDealsInput): Promise<void>;
   log: CollectorLog;
 }
 
@@ -47,6 +49,7 @@ export class BarCollector {
         return { kind: "failed", code: result.error.code };
       }
       saved += await this.deps.saveBars({ symbol, market, source: "MT5", bars: result.bars, receivedAt: now });
+      if (result.session) await this.deps.saveSessionDeals({ symbol, market, source: "MT5", sessionDate: result.session.date, deals: result.session.deals, receivedAt: now });
     }
     return { kind: "saved", bars: saved };
   }

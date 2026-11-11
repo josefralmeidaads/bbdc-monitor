@@ -65,7 +65,7 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
       changePct: "1.19",
       lastTrade: null,
       // Volume = 25.800 + 14.900 + 10.100; financeiro ≈ 25.800 × 13,51 + 14.900 × 13,54 + 10.100 × 13,58 = 687.462,00.
-      session: { date: "2026-11-10", previousClose: "13.42", open: "13.48", high: "13.59", low: "13.48", close: "13.58", volume: "50800", turnoverEstimate: "687462.00" },
+      session: { date: "2026-11-10", previousClose: "13.42", deals: null, open: "13.48", high: "13.59", low: "13.48", close: "13.58", volume: "50800", turnoverEstimate: "687462.00" },
     });
   });
 
@@ -85,7 +85,7 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     const incremental = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D&since=2026-11-10T21:05:00.000Z")).json());
 
     // Volume 25.800 + 30.000 + 41.000 + 964.700; financeiro ≈ 348.558 + 408.300 + 540.790 + 12.840.157 = 14.137.805,00.
-    const expected = { date: "2026-11-10", previousClose: "13.42", open: "13.48", high: "13.63", low: "13.18", close: "13.31", volume: "1061500", turnoverEstimate: "14137805.00" };
+    const expected = { date: "2026-11-10", previousClose: "13.42", deals: null, open: "13.48", high: "13.63", low: "13.18", close: "13.31", volume: "1061500", turnoverEstimate: "14137805.00" };
     expect(full.quote?.session).toEqual(expected);
     expect(full.quote?.previousClose).toBe("13.42");
     expect(full.quote?.changePct).toBe("-0.82"); // (13,31 − 13,42) ÷ 13,42; a corretora mostra ▼ 0,82%
@@ -110,6 +110,22 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     expect(standard.quote).toMatchObject({ last: "13.31", previousClose: "13.31", changePct: "0.00", session: { open: "13.48", previousClose: "13.42" } });
     // (13,32 − 13,31) ÷ 13,31 = 0,075% ⇒ 0,08%
     expect(fractional.quote).toMatchObject({ last: "13.32", previousClose: "13.31", changePct: "0.08", session: { open: "13.52", previousClose: "13.42" } });
+  });
+
+  // Ticket 42: a “Qtd. Negociada” da corretora (BBDC3 8.151 e BBDC3F 6.753 em 10/11/2026) = `session_deals` do MT5.
+  it("negócios do pregão gravados pelo worker aparecem no resumo do dia de cada série; sem registro, null", async () => {
+    const save = (symbol: "BBDC3" | "BBDC3F", bars: PriceBar[]) =>
+      database.saveBars({ symbol, market: symbol === "BBDC3" ? "LOTE_PADRAO" : "FRACIONARIO", source: "MT5", bars, receivedAt: NOW });
+    await save("BBDC3", [m1("2026-11-10", "18:05", "13.31", "13.31", "13.31", "13.31", "964700")]);
+    await save("BBDC3F", [m1("2026-11-10", "18:03", "13.32", "13.32", "13.32", "13.32", "850")]);
+    await database.saveSessionDeals({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", sessionDate: "2026-11-10", deals: 8100, receivedAt: NOW });
+    await database.saveSessionDeals({ symbol: "BBDC3", market: "LOTE_PADRAO", source: "MT5", sessionDate: "2026-11-10", deals: 8151, receivedAt: NOW }); // atualiza, não duplica
+
+    const standard = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
+    const fractional = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3F&timeframe=1m&range=1D")).json());
+
+    expect(standard.quote?.session.deals).toBe("8151");
+    expect(fractional.quote?.session.deals).toBeNull();
   });
 
   it("linha da posição como no Home Broker: 40 compradas em 06/11, 13,47 contra 13,42 ⇒ resultado do dia R$ 2,00 (DR-07)", async () => {
@@ -142,8 +158,8 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     // O último negócio do fracionário no pregão anterior (13,40) nunca é a base. O resultado do dia segue pelo lote padrão.
     expect(fractional.quote).toMatchObject({ last: "13.50", previousClose: "13.42", changePct: "0.60" });
     // Resumo do dia também é da própria série (a corretora mostra abertura 13,52 no BBDC3F e 13,48 no BBDC3).
-    expect(fractional.quote?.session).toEqual({ date: "2026-11-10", previousClose: "13.42", open: "13.49", high: "13.50", low: "13.49", close: "13.50", volume: "35", turnoverEstimate: "472.50" });
-    expect(standard.quote?.session).toEqual({ date: "2026-11-10", previousClose: "13.42", open: "13.46", high: "13.47", low: "13.46", close: "13.47", volume: "16900", turnoverEstimate: "227643.00" });
+    expect(fractional.quote?.session).toEqual({ date: "2026-11-10", previousClose: "13.42", deals: null, open: "13.49", high: "13.50", low: "13.49", close: "13.50", volume: "35", turnoverEstimate: "472.50" });
+    expect(standard.quote?.session).toEqual({ date: "2026-11-10", previousClose: "13.42", deals: null, open: "13.46", high: "13.47", low: "13.46", close: "13.47", volume: "16900", turnoverEstimate: "227643.00" });
     // 40 × (13,47 − 13,42) = R$ 2,00 nas duas séries (pedido do investidor: mesmos indicadores). Pelo preço do
     // fracionário daria 40 × (13,50 − 13,40) = R$ 4,00 — nunca pode aparecer.
     const expected = { quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" };

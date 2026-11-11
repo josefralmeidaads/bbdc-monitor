@@ -27,6 +27,7 @@ export interface BarsReadPort {
   latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
   listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<{ source: QuoteSourceName | null; bars: PriceBar[] }>;
   lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null>;
+  sessionDeals(symbol: string, market: MarketSegment, sessionDate: string): Promise<number | null>;
   listTransactions(): Promise<Transaction[]>;
   latestEligibleQuote(symbol: string, market: MarketSegment, options?: { excludeSources?: readonly QuoteSourceName[] }): Promise<NormalizedQuote | null>;
 }
@@ -68,6 +69,7 @@ export async function getBars(port: BarsReadPort, query: BarsQuery, now: Date, c
   // Como a corretora (prints de 10/11/2026), depois das 21:50 o fechamento do dia do LOTE PADRÃO vira a referência do
   // pregão seguinte: variação 0,00% no BBDC3 e o fracionário contra ele. O resumo do dia guarda o anterior real.
   const rolled = day !== undefined && referenceRolledOver(saoPauloDate(day.start), now);
+  const deals = day ? await port.sessionDeals(query.symbol, market, saoPauloDate(day.start)) : null;
   const reference = rolled ? await port.lastCloseBefore(assetOf(query.symbol), "LOTE_PADRAO", new Date(sessionStart + DAY_MS)) : previousClose;
   const quote = day
     ? {
@@ -78,6 +80,7 @@ export async function getBars(port: BarsReadPort, query: BarsQuery, now: Date, c
         session: {
           date: saoPauloDate(day.start),
           previousClose,
+          deals: deals === null ? null : String(deals),
           open: day.open,
           high: day.high,
           low: day.low,

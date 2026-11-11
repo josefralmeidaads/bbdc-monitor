@@ -54,6 +54,13 @@ const COLUMNS: ReadonlyArray<DataTableColumn<AssetRow>> = [
   { key: "turnover", header: "Vol. negociado", align: "right", cell: (r) => formatTurnoverEstimate(r.quote.session.turnoverEstimate) },
   { key: "volume", header: "Ações negociadas", align: "right", compare: (a, b) => compareDecimal(a.quote.session.volume, b.quote.session.volume), cell: (r) => formatShares(r.quote.session.volume) },
   {
+    key: "deals",
+    header: "Qtd. negociada",
+    align: "right",
+    // Negócios do pregão (MT5 `session_deals`), como a coluna da corretora (que escreve “8.151K” para 8.151 negócios).
+    cell: (r) => (r.quote.session.deals ? formatShares(r.quote.session.deals) : "NÃO INFORMADO"),
+  },
+  {
     key: "time",
     header: "Data/hora",
     align: "right",
@@ -78,7 +85,7 @@ export function AssetList() {
       <DataTable caption="Lista de ativos: BBDC3 e BBDC3F no pregão" title="Lista de ativos" meta="Fonte: MT5 da corretora" rows={rows} columns={COLUMNS} rowKey={(r) => r.symbol} paginate={false} />
       <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
         Vol. negociado é estimado (ações de cada minuto × fechamento do minuto), por isso o “≈”: a corretora mostra o valor oficial. Ações negociadas é exato
-        (igual ao MT5). A “Qtd. negociada” da corretora é o número de negócios, que entra com o ticket 39.
+        (igual ao MT5). Qtd. negociada é o número de negócios do pregão, lido do MT5, como na corretora.
       </p>
     </Section>
   );

@@ -83,6 +83,8 @@ export const barsResponseSchema = z.object({
         date: z.iso.date(),
         /** Fechamento anterior REAL desse pregão (o `quote.previousClose` vira para o fechamento do dia às 21:50). */
         previousClose: price.nullable(),
+        /** Negócios do pregão (`session_deals` do MT5; a “Qtd. Negociada” da corretora). `null` = o MT5 não informou. */
+        deals: z.string().regex(/^\d+$/).nullable(),
         open: price,
         high: price,
         low: price,

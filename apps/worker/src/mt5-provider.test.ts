@@ -103,9 +103,19 @@ describe("Mt5Provider.getBars — barras M1 da ponte (ADR-0011)", () => {
     expect(result).toEqual({
       ok: true,
       bars: [{ start: new Date("2026-11-10T13:03:00.000Z"), open: "13.48", high: "13.52", low: "13.48", close: "13.51", volume: "25800" }],
+      session: null,
     });
     const url = new URL(b.calls[0]!);
     expect([url.pathname, url.searchParams.get("from"), url.searchParams.get("to")]).toEqual(["/rates", String(serverS(10, 0)), String(serverS(10, 10))]);
+  });
+
+  // 10/11/2026: 8.151 negócios no pregão (a “Qtd. Negociada” da corretora); a última barra (18:05 no servidor) diz o pregão.
+  it("traz os negócios do pregão com a data do pregão em São Paulo", async () => {
+    const b = bridge({ BBDC3: { status: 200, body: { symbol: "BBDC3", bars: [], session: { deals: 8151, lastBarTime: serverS(18, 5) } } } });
+
+    const result = await provider(b).getBars("BBDC3", new Date("2026-11-10T21:00:00.000Z"), new Date("2026-11-10T21:10:00.000Z"));
+
+    expect(result).toEqual({ ok: true, bars: [], session: { date: "2026-11-10", deals: 8151 } });
   });
 
   it.each([

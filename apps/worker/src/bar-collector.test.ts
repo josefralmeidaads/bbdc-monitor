@@ -6,13 +6,14 @@ const sp = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:0
 const bar = (at: Date): PriceBar => ({ start: at, open: "13.48", high: "13.52", low: "13.48", close: "13.51", volume: "100" });
 const silentLog = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-function setup(latest: Partial<Record<string, Date>> = {}, fail = false) {
+function setup(latest: Partial<Record<string, Date>> = {}, fail = false, session: { date: string; deals: number } | null = null) {
   const requests: Array<{ symbol: string; from: Date; to: Date }> = [];
   const saved: Array<{ symbol: string; market: MarketSegment; count: number }> = [];
+  const deals: Array<{ symbol: string; market: MarketSegment; sessionDate: string; deals: number }> = [];
   const source: BarSource = {
     getBars: (symbol, from, to) => {
       requests.push({ symbol, from, to });
-      return Promise.resolve(fail ? { ok: false, error: { code: "UNAVAILABLE" } } : { ok: true, bars: [bar(to)] });
+      return Promise.resolve(fail ? { ok: false, error: { code: "UNAVAILABLE" } } : { ok: true, bars: [bar(to)], session });
     },
   };
   const collector = new BarCollector({
@@ -24,12 +25,30 @@ function setup(latest: Partial<Record<string, Date>> = {}, fail = false) {
       saved.push({ symbol, market, count: bars.length });
       return Promise.resolve(bars.length);
     },
+    saveSessionDeals: ({ symbol, market, sessionDate, deals: count }) => {
+      deals.push({ symbol, market, sessionDate, deals: count });
+      return Promise.resolve();
+    },
     log: silentLog,
   });
-  return { collector, requests, saved };
+  return { collector, requests, saved, deals };
 }
 
 describe("BarCollector — copia M1 do MT5 para o banco (ADR-0011)", () => {
+  // Ticket 42: a “Qtd. Negociada” da corretora (8.151 em 10/11/2026) vem do MT5 junto com as barras e é gravada por pregão.
+  it("grava os negócios do pregão de cada ativo quando a ponte os informa; sem a informação, não grava nada", async () => {
+    const withDeals = setup({}, false, { date: "2026-11-10", deals: 8151 });
+    await withDeals.collector.tick(sp("2026-11-10", "18:06"));
+    expect(withDeals.deals).toEqual([
+      { symbol: "BBDC3", market: "LOTE_PADRAO", sessionDate: "2026-11-10", deals: 8151 },
+      { symbol: "BBDC3F", market: "FRACIONARIO", sessionDate: "2026-11-10", deals: 8151 },
+    ]);
+
+    const without = setup();
+    await without.collector.tick(sp("2026-11-10", "18:06"));
+    expect(without.deals).toEqual([]);
+  });
+
   it("1ª execução, mesmo à noite: busca os últimos 7 dias de cada ativo; fracionário grava como FRACIONARIO", async () => {
     const { collector, requests, saved } = setup();
     const now = sp("2026-11-10", "20:00");

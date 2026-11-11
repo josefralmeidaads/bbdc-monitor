@@ -92,3 +92,57 @@ export async function listBars(dataSource: DataSource, symbol: string, market: M
     bars: rows.map((r) => ({ start: r.barStart, open: toFixed2(r.open), high: toFixed2(r.high), low: toFixed2(r.low), close: toFixed2(r.close), volume: String(r.volume) })),
   };
 }
+
+export interface SessionStatsRow {
+  id: string;
+  symbol: string;
+  market: MarketSegment;
+  source: QuoteSourceName;
+  sessionDate: string;
+  deals: number;
+  receivedAt: Date;
+  createdAt: Date;
+}
+
+export const SessionStatsSchema = new EntitySchema<SessionStatsRow>({
+  name: "SessionStats",
+  tableName: "session_stats",
+  columns: {
+    id: { type: "uuid", primary: true, generated: "uuid" },
+    symbol: { type: "text" },
+    market: { type: "text" },
+    source: { type: "text" },
+    sessionDate: { name: "session_date", type: "date" },
+    deals: { type: "integer" },
+    receivedAt: { name: "received_at", type: "timestamptz" },
+    createdAt: { name: "created_at", type: "timestamptz", createDate: true },
+  },
+  uniques: [{ name: "uq_session_stats_identity", columns: ["symbol", "market", "source", "sessionDate"] }],
+});
+
+export interface SaveSessionDealsInput {
+  symbol: string;
+  market: MarketSegment;
+  source: QuoteSourceName;
+  /** Pregão AAAA-MM-DD (São Paulo). */
+  sessionDate: string;
+  deals: number;
+  receivedAt: Date;
+}
+
+/** Negócios do pregão (ticket 42): um registro por pregão, atualizado enquanto o MT5 informa um número novo. */
+export async function saveSessionDeals(dataSource: DataSource, { symbol, market, source, sessionDate, deals, receivedAt }: SaveSessionDealsInput): Promise<void> {
+  await dataSource
+    .getRepository<SessionStatsRow>(SessionStatsSchema)
+    .createQueryBuilder()
+    .insert()
+    .values({ symbol, market, source, sessionDate, deals, receivedAt })
+    .orUpdate(["deals", "received_at"], ["symbol", "market", "source", "session_date"])
+    .execute();
+}
+
+/** Negócios gravados do pregão `sessionDate`, ou `null` se o MT5 não informou. */
+export async function sessionDeals(dataSource: DataSource, symbol: string, market: MarketSegment, sessionDate: string): Promise<number | null> {
+  const row = await dataSource.getRepository<SessionStatsRow>(SessionStatsSchema).findOne({ where: { symbol, market, sessionDate } });
+  return row?.deals ?? null;
+}

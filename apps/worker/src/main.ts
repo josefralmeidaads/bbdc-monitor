@@ -58,6 +58,7 @@ const barCollector = mt5
       symbols: COLLECTED_SYMBOLS,
       latestBarStart: (symbol, market) => database.latestBarStart(symbol, market),
       saveBars: (input) => database.saveBars(input),
+      saveSessionDeals: (input) => database.saveSessionDeals(input),
       log,
     })
   : null;

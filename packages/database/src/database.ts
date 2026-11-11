@@ -6,7 +6,7 @@ import { describeDatabaseError } from "./errors.js";
 import { lastHeartbeatAt, lastJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobRunRecord } from "./job-runs.js";
 import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
-import { lastCloseBefore, latestBarStart, listBars, saveBars, type SaveBarsInput, type StoredBars } from "./bars.js";
+import { lastCloseBefore, latestBarStart, listBars, saveBars, saveSessionDeals, sessionDeals, type SaveBarsInput, type SaveSessionDealsInput, type StoredBars } from "./bars.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
 
@@ -23,6 +23,9 @@ export interface Database {
   latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
   listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars>;
   lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null>;
+  /** Negócios do pregão (ticket 42, `session_deals` do MT5). */
+  saveSessionDeals(input: SaveSessionDealsInput): Promise<void>;
+  sessionDeals(symbol: string, market: MarketSegment, sessionDate: string): Promise<number | null>;
   /** Estado da leitura do MT5 (ADR-0010). */
   recordRealtimeCollection(run: JobRunRecord): Promise<void>;
   lastRealtimeCollection(): Promise<JobRunRecord | null>;
@@ -89,6 +92,14 @@ class TypeOrmDatabase implements Database {
 
   async lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null> {
     return lastCloseBefore(await this.connected(), symbol, market, before);
+  }
+
+  async saveSessionDeals(input: SaveSessionDealsInput): Promise<void> {
+    await saveSessionDeals(await this.connected(), input);
+  }
+
+  async sessionDeals(symbol: string, market: MarketSegment, sessionDate: string): Promise<number | null> {
+    return sessionDeals(await this.connected(), symbol, market, sessionDate);
   }
 
   async listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars> {
@@ -175,6 +186,6 @@ export async function prepareTestDatabase(url: string): Promise<Database> {
   const dataSource = createDataSource({ url });
   await dataSource.initialize();
   await dataSource.runMigrations({ transaction: "each" });
-  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots", "quote_bars", "app_credential", "auth_sessions"`);
+  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots", "quote_bars", "session_stats", "app_credential", "auth_sessions"`);
   return new TypeOrmDatabase(dataSource);
 }

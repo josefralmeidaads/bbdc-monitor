@@ -27,7 +27,7 @@ class FakeMt5:
     TIMEFRAME_M1 = 1
 
     def __init__(self, connected=True, ticks=None, trades=None, selectable=("BBDC3", "BBDC3F"), ticks_fail=False, bars=None,
-                 rates_fail=False, chart_mode=SYMBOL_CHART_MODE_LAST):
+                 rates_fail=False, chart_mode=SYMBOL_CHART_MODE_LAST, session_deals=None):
         self.connected = connected
         self.ticks = ticks or {}
         self.trades = trades or {}
@@ -37,6 +37,7 @@ class FakeMt5:
         self.ticks_fail = ticks_fail
         self.bars = bars or {}
         self.rates_fail = rates_fail
+        self.session_deals = session_deals or {}
         self.chart_mode = chart_mode
         self.rates_calls = []
 
@@ -48,7 +49,7 @@ class FakeMt5:
         return symbol in self.selectable
 
     def symbol_info(self, symbol):
-        return SimpleNamespace(chart_mode=self.chart_mode) if symbol in self.selectable else None
+        return SimpleNamespace(chart_mode=self.chart_mode, session_deals=self.session_deals.get(symbol)) if symbol in self.selectable else None
 
     def symbol_info_tick(self, symbol):
         return self.ticks.get(symbol)
@@ -234,7 +235,18 @@ class RatesPayloadTest(unittest.TestCase):
         self.assertEqual(mt5.rates_calls, [("BBDC3", mt5.TIMEFRAME_M1, start, end)])
 
     def test_sem_barras_no_intervalo_e_lista_vazia(self):
-        self.assertEqual(rates_payload(FakeMt5(), "BBDC3", "100", "200"), (200, {"symbol": "BBDC3", "bars": []}))
+        self.assertEqual(rates_payload(FakeMt5(), "BBDC3", "100", "200"), (200, {"symbol": "BBDC3", "bars": [], "session": None}))
+
+    # 10/11/2026: o MT5 informa 8.151 negocios no pregao (`session_deals`), a "Qtd. Negociada 8.151K" da corretora.
+    # A soma do tick_volume das barras (4.323) NAO e esse numero, por isso o campo do simbolo.
+    def test_traz_os_negocios_do_pregao_com_o_horario_da_ultima_barra(self):
+        last = bar(server_msc(10, 18, 5, 0), 13.31, 13.31, 13.31, 13.31, 964700)
+        mt5 = FakeMt5(bars={"BBDC3": [last]}, session_deals={"BBDC3": 8151})
+
+        status, body = rates_payload(mt5, "BBDC3", str(server_msc(10, 18, 0, 0) // 1000), str(server_msc(10, 18, 6, 0) // 1000))
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["session"], {"deals": 8151, "lastBarTime": last["time"]})
 
     def test_parametros_invalidos_sao_400(self):
         mt5 = FakeMt5()

@@ -76,7 +76,18 @@ def rates_payload(mt5: Any, symbol: str, from_raw: str, to_raw: str) -> Payload:
         }
         for r in rows
     ]
-    return 200, {"symbol": symbol, "bars": bars}
+    return 200, {"symbol": symbol, "bars": bars, "session": session_of(mt5, symbol)}
+
+
+def session_of(mt5: Any, symbol: str) -> dict[str, int] | None:
+    """Negocios do pregao corrente (`session_deals`: a "Qtd. Negociada" da corretora; 8.151 em 10/11/2026) e o horario
+    cru da ultima barra M1, que diz de qual pregao e o numero. A soma do tick_volume das barras nao serve (4.323)."""
+    info = mt5.symbol_info(symbol)
+    deals = getattr(info, "session_deals", None) if info is not None else None
+    last = mt5.copy_rates_from_pos(symbol, mt5.TIMEFRAME_M1, 0, 1)
+    if deals is None or last is None or len(last) == 0:
+        return None
+    return {"deals": int(deals), "lastBarTime": int(last[-1]["time"])}
 
 
 def tick_payload(mt5: Any, symbol: str) -> Payload:

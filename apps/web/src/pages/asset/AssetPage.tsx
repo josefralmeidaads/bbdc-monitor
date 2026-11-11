@@ -149,6 +149,8 @@ function DayReadout({ quote }: { quote: BarsQuote }) {
       </span>
       {/* Em reais, como o “Vol. Negociado” da Lista de ativos da corretora (o Vol do candle é em ações, como o Home Broker). */}
       <span>Vol. negociado <b className="font-semibold text-ink-2">{formatTurnoverEstimate(session.turnoverEstimate)}</b></span>
+      {/* Negócios do pregão (MT5 `session_deals`): a “Qtd. Negociada” da Lista de ativos da corretora (8.151 em 10/11). */}
+      {session.deals && <span>Negócios <b className="font-semibold text-ink-2">{formatShares(session.deals)}</b></span>}
     </span>
   );
 }
@@ -509,11 +511,12 @@ function DaySummary({ symbol, quote }: { symbol: ChartSymbol; quote: BarsQuote }
         <StatItem label={closed ? "Fechamento" : "Preço atual"}>{formatBrl(session.close)}</StatItem>
         <StatItem label="Ações negociadas">{formatShares(session.volume)}</StatItem>
         <StatItem label="Volume financeiro (estimado)">{formatTurnoverEstimate(session.turnoverEstimate)}</StatItem>
+        <StatItem label="Negócios (Qtd. negociada)">{session.deals ? formatShares(session.deals) : "NÃO INFORMADO"}</StatItem>
       </StatList>
       <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
         Pregão de {formatSessionDayMonth(session.date)}, pelas barras de 1 min do MT5 gravadas pelo app. Ações negociadas é a soma exata das barras
-        (igual ao MT5); o volume financeiro é estimado pelo fechamento de cada minuto. Número de negócios e volume médio entram com o histórico
-        diário do MT5 (ticket 39).
+        (igual ao MT5); o volume financeiro é estimado pelo fechamento de cada minuto; negócios vêm do MT5 (a “Qtd. Negociada” da corretora).
+        Volume médio entra com o histórico diário do MT5 (ticket 39).
       </p>
     </Section>
   );

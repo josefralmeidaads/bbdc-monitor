@@ -12,6 +12,7 @@ const idleDatabase = {
   latestBarStart: () => Promise.resolve(null),
   listBars: () => Promise.resolve({ source: null, bars: [] }),
   lastCloseBefore: () => Promise.resolve(null),
+  sessionDeals: () => Promise.resolve(null),
   getCredential: () => Promise.resolve(null),
   registerLoginFailure: () => Promise.resolve(),
   resetLoginFailures: () => Promise.resolve(),

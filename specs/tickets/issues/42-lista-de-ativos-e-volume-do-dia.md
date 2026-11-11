@@ -21,6 +21,9 @@
 
 **Conferência com dados reais (10/11):** banco = MT5 = XP em abertura 13,48 · máx 13,63 · mín 13,18 · fch 13,31; ações 6.720.500 (= `session_volume` do MT5); negócios 8.151 (= “Qtd. Negociada 8.151K” da XP; ainda não exibido); financeiro estimado R$ 89,52 mi (XP 89,51M); candles 16:33, 16:56 e 17:31 idênticos aos do cabeçalho da XP. BBDC3F: 111.859 ações, ≈ R$ 1,49 mi (XP 1,49M), 6.753 negócios.
 
-**Fora (ticket 39):** número de negócios (`session_deals` do MT5, exige campo novo na ponte) e volume financeiro oficial.
+- [x] **Negócios do pregão** (“Qtd. Negociada” da XP): ponte `/rates` → `session: {deals, lastBarTime}` (`session_deals` do MT5; a soma do `tick_volume` das barras NÃO serve: 4.323 × 8.151); worker grava em `session_stats` (migration `CreateSessionStats1794700000000`, um registro por pregão, upsert); `quote.session.deals`; tela: “Negócios” na linha do Dia, coluna “Qtd. negociada” na Lista de ativos e linha no “Como foi o dia”. **Precisa reiniciar o `pnpm dev` uma vez** (a ponte Python não recarrega sozinha).
+- [x] Vol do candle 18:05 (leilão) = 964.700 ações (MT5); a XP mostra ali “8,15K” = negócios do dia — não copiado.
+
+**Fora (ticket 39):** volume financeiro oficial e volume médio.
 
 **Testes:** unit `estimateTurnover`, `shownBar`, `formatVolume`/`formatShares`/`formatTurnoverEstimate`; integração `GET /bars` (volume e financeiro com valores calculados à mão); E2E (duas linhas do cabeçalho, candle fixo após o mouse, Lista de ativos, resumo do dia).
