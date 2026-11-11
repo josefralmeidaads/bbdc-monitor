@@ -15,3 +15,6 @@
 **Testes:** unitário `candle-trend.test.ts` (7 casos, incluindo os dados reais de 17:54/18:05).
 
 **Revisto no ticket 42 (10/11/2026, 23:1x):** a XP passou a mostrar a etiqueta 13,31 **verde** com os mesmos dados; o investidor decidiu “igual à XP” ⇒ etiqueta pela regra `tagTrend` (fechou ≥ abertura ⇒ verde). O doji continua desenhado neutro.
+
+## Comments
+- 11/11/2026 (ticket 43): a regra `tagTrend` (commit `b9aea19`) foi **substituída** por decisão do investidor: caixa verde-escura fixa + seta/linha pela regra do tick zero (`trendAt`, restaurada com os testes originais). Ver ticket 43.

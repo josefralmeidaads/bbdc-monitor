@@ -1,5 +1,5 @@
 import { Decimal } from "./decimal.js";
-import type { PriceBar } from "./price-bars.js";
+import { mergeBars, type PriceBar } from "./price-bars.js";
 
 /** Resultado da conferência de um pregão: o MT5 é a referência; o banco deve ter os mesmos minutos e valores. */
 export interface BarReconciliation {
@@ -48,29 +48,17 @@ export function reconcileBars(stored: readonly PriceBar[], provider: readonly Pr
   }
   const extraBars = [...stored].sort(byStart).filter((b) => !providerStarts.has(b.start.getTime()));
   const result = { providerBars: provider.length, storedBars: stored.length, missing, changed, extra: extraBars.map((b) => b.start), auctionFolded: [] as Date[], toWrite };
-  return foldClosingAuction(result, storedByStart, extraBars, provider);
+  return recognizeFoldedAuction(result, storedByStart, extraBars, provider);
 }
 
-/** Barra única equivalente a `bars` em sequência (abertura da 1ª, máx./mín., fechamento da última, volume somado). */
-function combine(bars: readonly PriceBar[]): PriceBar {
-  const first = bars[0]!;
-  return {
-    start: first.start,
-    open: first.open,
-    high: Decimal.max(...bars.map((b) => b.high)).toString(),
-    low: Decimal.min(...bars.map((b) => b.low)).toString(),
-    close: bars.at(-1)!.close,
-    volume: bars.reduce((sum, b) => sum.plus(b.volume), new Decimal(0)).toString(),
-  };
-}
-
-function foldClosingAuction(result: BarReconciliation, storedByStart: Map<number, PriceBar>, extraBars: readonly PriceBar[], provider: readonly PriceBar[]): BarReconciliation {
+/** Banco antigo com o leilão separado × MT5 já somado: mesmo dado (banco de antes do ticket 43 ou backup restaurado). */
+function recognizeFoldedAuction(result: BarReconciliation, storedByStart: Map<number, PriceBar>, extraBars: readonly PriceBar[], provider: readonly PriceBar[]): BarReconciliation {
   const last = [...provider].sort(byStart).at(-1);
   if (!last) return result;
   const after = extraBars.filter((b) => b.start.getTime() > last.start.getTime());
   const mine = storedByStart.get(last.start.getTime());
   if (after.length === 0 || !mine || !result.changed.some((d) => d.getTime() === last.start.getTime())) return result;
-  if (!sameBar(combine([mine, ...after]), last)) {
+  if (!sameBar(mergeBars([mine, ...after]), last)) {
     // Ambíguo (barra só do banco depois do fim do MT5): regravar a última somaria o leilão duas vezes. Só acusa.
     return { ...result, toWrite: result.toWrite.filter((b) => b.start.getTime() !== last.start.getTime()) };
   }

@@ -41,7 +41,9 @@ export type JobRunDetails = Record<string, unknown>;
 export const BAR_RECONCILIATION_JOB = "bars.reconcile";
 /** Backup local do banco (ticket 29): uma linha por backup feito (e conferido) ou falha. */
 export const DATABASE_BACKUP_JOB = "db.backup";
-export type JobName = typeof REALTIME_COLLECTION_JOB | typeof BAR_RECONCILIATION_JOB | typeof DATABASE_BACKUP_JOB;
+/** Correção explícita e revisada de barras (ticket 43: `pnpm bars:fold-auction --aplicar`), com o que mudou. */
+export const BAR_CORRECTION_JOB = "bars.correction";
+export type JobName = typeof REALTIME_COLLECTION_JOB | typeof BAR_RECONCILIATION_JOB | typeof DATABASE_BACKUP_JOB | typeof BAR_CORRECTION_JOB;
 
 export async function recordJobRun(dataSource: DataSource, jobName: JobName, run: JobRunRecord): Promise<void> {
   const repository = dataSource.getRepository<JobRunRow>(JobRunSchema);

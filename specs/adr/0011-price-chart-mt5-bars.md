@@ -20,3 +20,9 @@
 - Tabela nova ⇒ migration revisada + `TRUNCATE` em `prepareTestDatabase`.
 - Bundle: o gráfico não entra no carregamento inicial (budget do ticket 28).
 - Sem MT5 e sem histórico ⇒ estado vazio explicando o motivo; nunca interpolar barras ausentes.
+
+## Adendo 11/11/2026 — leilão de fechamento somado na gravação (ticket 43)
+- **Decisão do investidor (seleção):** o banco guarda as barras M1 **como o histórico do MT5 e o Home Broker**: negócios a partir do call (17:55) somados na última barra antes dele (`foldClosingAuction`, domínio). Ao vivo o terminal entrega o leilão num candle próprio (18:05), que não é gravado separado.
+- O coletor, no call e depois dele, lê desde 30 min antes do call (a última barra do pregão vem junto). Conferência pós-pregão e `pnpm bars:check` aplicam a mesma regra ao MT5 antes de comparar; barra separada no banco é acusada, nunca apagada sozinha.
+- Correção de histórico só por `pnpm bars:fold-auction`: simulação por padrão; `--aplicar` exige plano igual ao histórico do MT5 do dia (`planConflicts`, trava contra somar duas vezes), backup conferido, transação (`rewriteBars`) e registro `bars.correction` no `job_runs`. 10/11/2026 corrigido assim (aprovado).
+- Volume, máxima, mínima, abertura e fechamento do dia não mudam; o “Último negócio” (18:05:31) continua sendo o horário real do negócio.

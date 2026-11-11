@@ -21,9 +21,11 @@ export { B3_CALENDAR } from "./b3-calendar.js";
 export { classifyFreshness, type DataQuality, type FreshnessInput } from "./freshness.js";
 export { assetOf, marketOf, percentChange, referenceRolledOver, SAO_PAULO_OFFSET_MS, saoPauloDate } from "./symbols.js";
 export { computeDayResult, type DayResult, type DayResultInput } from "./day-result.js";
-export { aggregateBars, barBucketStart, estimateTurnover, type BarTimeframe, type PriceBar } from "./price-bars.js";
+export { aggregateBars, barBucketStart, estimateTurnover, mergeBars, type BarTimeframe, type PriceBar } from "./price-bars.js";
+export { foldClosingAuction, planAuctionFold, planConflicts, type AuctionFoldPlan } from "./closing-auction.js";
 export { reconcileBars, type BarReconciliation } from "./bar-reconciliation.js";
 export {
+  closingCallStart,
   lastClosedSession,
   marketClock,
   POST_SESSION_SETTLE_MS,

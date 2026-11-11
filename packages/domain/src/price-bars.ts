@@ -71,3 +71,17 @@ export function aggregateBars(bars: readonly PriceBar[], timeframe: BarTimeframe
 export function estimateTurnover(bars: readonly PriceBar[]): DecimalString {
   return toFixed2(bars.reduce((sum, bar) => sum.plus(new Decimal(bar.volume).times(bar.close)), new Decimal(0)));
 }
+
+/**
+ * Barra única equivalente a `bars` em sequência: abertura da 1ª, maior máxima, menor mínima, fechamento da última,
+ * volume somado. Preços mantêm o texto original da barra escolhida (sem reformatar `13.30`).
+ */
+export function mergeBars(bars: readonly PriceBar[]): PriceBar {
+  const sorted = [...bars].sort((a, b) => a.start.getTime() - b.start.getTime());
+  const first = sorted[0];
+  if (!first) throw new Error("mergeBars precisa de ao menos uma barra");
+  const high = sorted.reduce((best, b) => (new Decimal(b.high).gt(best.high) ? b : best), first).high;
+  const low = sorted.reduce((best, b) => (new Decimal(b.low).lt(best.low) ? b : best), first).low;
+  const volume = sorted.reduce((sum, b) => sum.plus(b.volume), new Decimal(0)).toFixed(0);
+  return { start: first.start, open: first.open, high, low, close: sorted.at(-1)!.close, volume };
+}

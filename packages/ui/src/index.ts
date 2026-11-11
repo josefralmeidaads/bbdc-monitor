@@ -32,3 +32,4 @@ export {
   type TarjaTone,
 } from "./components/states.js";
 export { ThemeSelector } from "./components/ThemeSelector.js";
+export { contrastRatio, relativeLuminance } from "./contrast.js";

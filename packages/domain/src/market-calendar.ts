@@ -68,10 +68,21 @@ interface DaySchedule {
   isTradingDay: boolean;
 }
 
+/** Grade de horários vigente na data, ou `undefined`. */
+function gradeFor(date: IsoDate, calendar: B3Calendar): TradingHours | undefined {
+  return calendar.tradingHours.find((grade) => grade.validFrom <= date && date <= grade.validTo);
+}
+
+/** Início do call de fechamento do dia (`17:55` na grade de 03/11/2026), ou `null` fora da grade cadastrada. */
+export function closingCallStart(date: IsoDate, calendar: B3Calendar): Date | null {
+  const hours = gradeFor(date, calendar);
+  return hours ? atSaoPaulo(date, hours.closingCall) : null;
+}
+
 /** `null` ⇒ dia fora do calendário cadastrado (ano sem feriados ou sem grade vigente). */
 function scheduleFor(date: IsoDate, weekday: number, calendar: B3Calendar): DaySchedule | null {
   if (!calendar.holidayYears.includes(Number(date.slice(0, 4)))) return null;
-  const hours = calendar.tradingHours.find((grade) => grade.validFrom <= date && date <= grade.validTo);
+  const hours = gradeFor(date, calendar);
   if (!hours) return null;
   const isWeekend = weekday === 0 || weekday === 6;
   const isHoliday = calendar.holidays.some((holiday) => holiday.date === date);

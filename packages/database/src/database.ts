@@ -6,7 +6,7 @@ import { describeDatabaseError } from "./errors.js";
 import { lastHeartbeatAt, lastJobRun, lastSucceededJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobName, type JobRunRecord } from "./job-runs.js";
 import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
-import { lastCloseBefore, latestBarStart, listBars, saveBars, saveSessionDeals, sessionDeals, type SaveBarsInput, type SaveSessionDealsInput, type StoredBars } from "./bars.js";
+import { lastCloseBefore, latestBarStart, listBars, rewriteBars, saveBars, saveSessionDeals, sessionDeals, type RewriteBarsInput, type SaveBarsInput, type SaveSessionDealsInput, type StoredBars } from "./bars.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
 
@@ -21,6 +21,8 @@ export interface Database {
   /** Barras M1 do gráfico (ADR-0011). */
   saveBars(input: SaveBarsInput): Promise<number>;
   latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
+  /** Correção explícita e revisada de barras (upsert + remoção numa transação; ticket 43). */
+  rewriteBars(input: RewriteBarsInput): Promise<void>;
   listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars>;
   lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null>;
   /** Negócios do pregão (ticket 42, `session_deals` do MT5). */
@@ -87,6 +89,10 @@ class TypeOrmDatabase implements Database {
 
   async saveBars(input: SaveBarsInput): Promise<number> {
     return saveBars(await this.connected(), input);
+  }
+
+  async rewriteBars(input: RewriteBarsInput): Promise<void> {
+    await rewriteBars(await this.connected(), input);
   }
 
   async latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null> {

@@ -1,5 +1,5 @@
 import type { JobRunRecord, SaveBarsInput, SaveSessionDealsInput } from "@bbdc/database";
-import { marketOf, POST_SESSION_SETTLE_MS, reconcileBars, saoPauloTime, sessionDayBounds, settledSessions, type B3Calendar, type MarketSegment, type PriceBar, type ProviderError } from "@bbdc/domain";
+import { closingCallStart, foldClosingAuction, marketOf, POST_SESSION_SETTLE_MS, saoPauloDate, reconcileBars, saoPauloTime, sessionDayBounds, settledSessions, type B3Calendar, type MarketSegment, type PriceBar, type ProviderError } from "@bbdc/domain";
 import type { BarsResult } from "./mt5-provider.js";
 import { isReadingWindow, type CollectorLog } from "./realtime-collector.js";
 
@@ -48,6 +48,8 @@ export interface SymbolReconciliation {
 /** 1ª carga: uma semana de M1 (cobre feriado emendado). Depois, 2 min de sobreposição regravam a barra corrente. */
 const BACKFILL_MS = 7 * 86_400_000;
 const OVERLAP_MS = 2 * 60_000;
+/** Do call em diante, a leitura começa 30 min antes dele: a última barra do pregão vem junto com o leilão (ticket 43). */
+const AUCTION_LOOKBACK_MS = 30 * 60_000;
 const RECONCILE_RETRY_MS = 10 * 60_000;
 /** PC desligado por vários pregões: confere no máximo os 5 mais novos (sem histórico de conferência, só o último). */
 const MAX_CATCH_UP_SESSIONS = 5;
@@ -73,17 +75,24 @@ export class BarCollector {
     for (const symbol of this.deps.symbols) {
       const market = marketOf(symbol);
       const last = await this.deps.latestBarStart(symbol, market);
-      const from = last ? new Date(last.getTime() - OVERLAP_MS) : new Date(now.getTime() - BACKFILL_MS);
-      const result = await this.deps.source.getBars(symbol, from, new Date(now.getTime() + 60_000));
+      const result = await this.deps.source.getBars(symbol, this.readFrom(now, last), new Date(now.getTime() + 60_000));
       if (!result.ok) {
         this.deps.log.warn({ symbol, code: result.error.code }, "barras do MT5 indisponíveis; o gráfico segue com o histórico gravado");
         this.ranOnce = false; // tenta a carga inicial de novo quando a ponte voltar
         return { kind: "failed", code: result.error.code };
       }
-      saved += await this.deps.saveBars({ symbol, market, source: "MT5", bars: result.bars, receivedAt: now });
+      // Ticket 43: ao vivo o MT5 entrega o leilão num candle próprio (18:05); o banco guarda como o Home Broker (na 17:54).
+      saved += await this.deps.saveBars({ symbol, market, source: "MT5", bars: foldClosingAuction(result.bars, this.deps.calendar), receivedAt: now });
       if (result.session) await this.deps.saveSessionDeals({ symbol, market, source: "MT5", sessionDate: result.session.date, deals: result.session.deals, receivedAt: now });
     }
     return { kind: "saved", bars: saved };
+  }
+
+  private readFrom(now: Date, last: Date | null): Date {
+    if (!last) return new Date(now.getTime() - BACKFILL_MS);
+    const from = last.getTime() - OVERLAP_MS;
+    const call = closingCallStart(saoPauloDate(now), this.deps.calendar);
+    return new Date(call && now.getTime() >= call.getTime() ? Math.min(from, call.getTime() - AUCTION_LOOKBACK_MS) : from);
   }
 
   /**
@@ -113,7 +122,7 @@ export class BarCollector {
       const result = await this.deps.source.getBars(symbol, from, to);
       if (!result.ok) return this.reconcileFailed(now, sessionDate, result.error.code, `MT5 sem resposta (${result.error.code})`);
       if (result.bars.length === 0) return this.reconcileFailed(now, sessionDate, "NO_BARS", `o MT5 não devolveu nenhuma barra de ${symbol} (histórico não carregado?)`);
-      fetched.push({ symbol, market: marketOf(symbol), bars: result.bars });
+      fetched.push({ symbol, market: marketOf(symbol), bars: foldClosingAuction(result.bars, this.deps.calendar) });
     }
     const symbols: SymbolReconciliation[] = [];
     for (const { symbol, market, bars } of fetched) {
@@ -135,6 +144,8 @@ export class BarCollector {
     this.reconciledSession = sessionDate;
     const sum = (pick: (s: SymbolReconciliation) => string[]) => symbols.reduce((n, s) => n + pick(s).length, 0);
     const outcome = { kind: "reconciled" as const, sessionDate, missing: sum((s) => s.missing), changed: sum((s) => s.changed), extra: sum((s) => s.extra) };
+    // Ticket 43: o banco grava o leilão somado; separado aqui = dado antigo/restaurado. Nunca apagado sozinho: acusar.
+    if (sum((s) => s.auctionFolded) > 0) this.deps.log.warn({ sessionDate }, "leilão de fechamento separado no banco (dado antigo): corrija com pnpm bars:fold-auction");
     const counts = symbols.map(({ symbol, mt5Bars, storedBars }) => ({ symbol, mt5Bars, storedBars }));
     if (outcome.missing + outcome.changed + outcome.extra === 0) this.deps.log.info({ sessionDate, counts }, "barras do pregão conferidas com o MT5: banco igual");
     else this.deps.log.warn({ sessionDate, missing: outcome.missing, changed: outcome.changed, extra: outcome.extra }, "barras do pregão conferidas com o MT5: faltantes regravadas; divergentes e minutos só do banco acusados (detalhe no job_runs)");

@@ -43,6 +43,7 @@ packages/ui         design system Atlas Finance (tokens, preset Tailwind 4, comp
 e2e/            testes Playwright + axe
 | `pnpm test` | Testes unitários (sem banco) |
 | `pnpm test:integration` | Testes de integração com o banco `bbdc_test` (exige `pnpm db:up`) |
+| `pnpm test:e2e:csp` | E2E contra o **build** com a CSP estrita do celular (preview na 4181, build em `apps/web/dist-csp`); falha em qualquer violação (ticket 38). Rodar isolado |
 | `pnpm test:e2e` | E2E Playwright + axe no Google Chrome instalado (sobe só o web; API mockada) |
 | `pnpm build` | Build do web (Vite) |
 | `pnpm db:up` / `pnpm db:down` | Liga/desliga o PostgreSQL em Docker |

@@ -1,5 +1,5 @@
 import { toFixed2, type MarketSegment, type PriceBar, type QuoteSourceName } from "@bbdc/domain";
-import { EntitySchema, type DataSource } from "typeorm";
+import { EntitySchema, In, type DataSource } from "typeorm";
 
 export interface QuoteBarRow {
   id: string;
@@ -60,6 +60,36 @@ export async function saveBars(dataSource: DataSource, { symbol, market, source,
     .orUpdate(["open", "high", "low", "close", "volume", "received_at"], ["symbol", "market", "source", "bar_start"])
     .execute();
   return bars.length;
+}
+
+export interface RewriteBarsInput {
+  symbol: string;
+  market: MarketSegment;
+  source: QuoteSourceName;
+  /** Barras regravadas (mesma identidade ⇒ substitui). */
+  upsert: readonly PriceBar[];
+  /** Inícios das barras a remover (só desta identidade símbolo/mercado/fonte). */
+  remove: readonly Date[];
+  receivedAt: Date;
+}
+
+/**
+ * Correção explícita (ticket 43, `pnpm bars:fold-auction`): regrava e remove barras **numa transação** — o leilão
+ * nunca fica contado duas vezes nem some pela metade. Só para correções revisadas; a coleta usa `saveBars`.
+ */
+export async function rewriteBars(dataSource: DataSource, { symbol, market, source, upsert, remove, receivedAt }: RewriteBarsInput): Promise<void> {
+  await dataSource.transaction(async (manager) => {
+    if (upsert.length > 0) {
+      await manager
+        .getRepository<QuoteBarRow>(QuoteBarSchema)
+        .createQueryBuilder()
+        .insert()
+        .values(upsert.map((b) => ({ symbol, market, source, barStart: b.start, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume, receivedAt })))
+        .orUpdate(["open", "high", "low", "close", "volume", "received_at"], ["symbol", "market", "source", "bar_start"])
+        .execute();
+    }
+    if (remove.length > 0) await manager.getRepository<QuoteBarRow>(QuoteBarSchema).delete({ symbol, market, source, barStart: In([...remove]) });
+  });
 }
 
 /** Início da barra mais recente do símbolo/mercado (qualquer fonte), ou `null`. */

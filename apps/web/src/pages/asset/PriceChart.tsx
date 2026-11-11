@@ -26,7 +26,8 @@ import {
 import { Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatBrl } from "../../format.js";
-import { bodyTrend, isDoji, tagTrend, type CandleTrend } from "./candle-trend.js";
+import { bodyTrend, isDoji, trendAt, type CandleTrend } from "./candle-trend.js";
+import { lastPriceTagColors, mixHex, tagDark } from "./last-price-tag.js";
 import type { HoverStore } from "./hover-store.js";
 
 export type ChartKind = "candle" | "line" | "area" | "bar";
@@ -103,13 +104,6 @@ function usePalette(): Palette {
   return palette;
 }
 
-/** Tema escuro? (luminância do fundo do painel) — as etiquetas do eixo ficam escuras nos dois temas, como na XP. */
-function isDark(hex: string): boolean {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
-  if (!m) return true;
-  const [r, g, b] = [m[1], m[2], m[3]].map((x) => Number.parseInt(x!, 16));
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 128;
-}
 /**
  * Índice a partir do qual `next` difere do que já foi desenhado, quando a mudança é só na cauda (o candle corrente
  * mudou e/ou nasceram candles depois dele) — o caso do incremento de 2 s. `null` = histórico diferente: redesenhar tudo.
@@ -144,14 +138,6 @@ const trendColor = (trend: CandleTrend, p: Palette) => ({ up: p.up, down: p.down
 /** Fundo verde escuro das etiquetas da posição: mesmo 15% do chip HTML (`color-mix(var(--gain) 15%, var(--sheet))`). */
 const POSITION_TINT = 0.15;
 
-/** Mistura opaca de duas cores hex (`t` = peso de `a`): o canvas da biblioteca ignora alfa nas etiquetas. */
-function mixHex(a: string, b: string, t: number): string {
-  const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.replace("#", "").padEnd(6, "0").slice(i - 1, i + 1), 16));
-  const [x, y] = [rgb(a), rgb(b)];
-  return `#${x.map((c, i) => Math.round(c * t + y[i]! * (1 - t)).toString(16).padStart(2, "0")).join("")}`;
-}
-/** Fundo das etiquetas do cursor e da linha da posição: quase preto no escuro, tinta escura no claro. */
-const tagDark = (p: Palette) => (isDark(p.sheet) ? p.ground : p.ink);
 
 function chartColors(p: Palette) {
   return {
@@ -193,7 +179,7 @@ class AxisTag implements ISeriesPrimitive<Time> {
   constructor(private readonly layer: "normal" | "top" = "normal") {}
   private series: ISeriesApi<SeriesType> | null = null;
   private requestUpdate: (() => void) | null = null;
-  private value: { price: number; text: string; color: string; textColor: string; font: string; tip?: boolean } | null = null;
+  private value: { price: number; text: string; color: string; textColor: string; font: string; tip?: boolean; tipColor?: string } | null = null;
   private readonly view: IPrimitivePaneView = {
     zOrder: () => this.layer,
     renderer: () => ({
@@ -217,6 +203,16 @@ class AxisTag implements ISeriesPrimitive<Time> {
           ctx.closePath();
           ctx.fillStyle = v.color;
           ctx.fill();
+          if (tip && v.tipColor) {
+            // Seta com cor própria (último preço, ticket 43): direção do mercado; a caixa fica com a cor dela.
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(tip + 1, top);
+            ctx.lineTo(tip + 1, top + h);
+            ctx.closePath();
+            ctx.fillStyle = v.tipColor;
+            ctx.fill();
+          }
           ctx.font = v.font;
           ctx.fillStyle = v.textColor;
           ctx.textBaseline = "middle";
@@ -407,20 +403,24 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   // Por valor: cada incremento de 2 s traz um objeto novo, e recriar a linha à toa piscaria o chip.
   const reference = position?.reference ?? null;
-  // Etiqueta com ponta do último preço, como a corretora: último candle fechou igual ou acima da abertura ⇒ verde
-  // (leilão das 18:05 a 13,31 ⇒ verde; decisão do investidor, 10/11/2026). Não segue o candle do mouse. Linha/área: cor da série.
+  // Etiqueta do último preço como o Home Broker (ticket 43, decisão do investidor em 11/11/2026): caixa verde-escura
+  // fixa e seta + linha tracejada na direção do último negócio (tick zero). Não segue o candle do mouse. Linha/área: cor da série.
   const lastBar = bars.at(-1);
   // Por valor (string): o incremento de 2 s traz objetos novos, mas a cor só muda quando a direção muda.
-  const lastTrend = lastBar ? tagTrend(lastBar) : "flat";
+  const lastTrend = bars.length > 0 ? trendAt(bars, bars.length - 1) : "flat";
   useEffect(() => {
     if (!series || !seriesKind || !lastBar) return;
     const tag = new AxisTag();
     series.attachPrimitive(tag);
     const trend = isOhlc(seriesKind) ? lastTrend : null;
-    const color = trend ? trendColor(trend, palette) : palette.link;
-    series.applyOptions({ priceLineColor: color }); // linha tracejada e etiqueta com a mesma cor, como a XP
-    // Estável (cinza): texto na cor da folha, que contrasta com a tinta nos dois temas.
-    tag.set({ price: toPlot(lastBar.close), text: axisText(lastBar.close), color, textColor: trend === "flat" ? palette.sheet : palette.onPrimary, font: tagFont() });
+    if (trend) {
+      const { box, text, arrow } = lastPriceTagColors(trend, palette);
+      series.applyOptions({ priceLineColor: arrow }); // linha tracejada na cor da seta, como a XP
+      tag.set({ price: toPlot(lastBar.close), text: axisText(lastBar.close), color: box, textColor: text, tipColor: arrow, font: tagFont() });
+    } else {
+      series.applyOptions({ priceLineColor: palette.link }); // linha/área: a etiqueta acompanha a cor da série
+      tag.set({ price: toPlot(lastBar.close), text: axisText(lastBar.close), color: palette.link, textColor: palette.onPrimary, font: tagFont() });
+    }
     return () => {
       whenAlive(() => series.detachPrimitive(tag));
     };

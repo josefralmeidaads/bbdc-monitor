@@ -33,7 +33,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-02 | 14 | `evaluatePlan` + E2E “Entender motivo” | — |
 | RF-03 | 13, 36 ✅ (dia em `GET /portfolio`) | domínio DR-07 + integração `GET /portfolio` (`day`) + E2E Posição | [36-tela-posicao](evidence/36-tela-posicao/README.md) |
 | RF-04 | 13 | domínio DR-19 | — |
-| RF-05 | 17 ✅, 35 ✅ (BBDC3F), 36 ✅ (tela Posição), 37 (shadcn/Radix, fase 1 ✅) | E2E por viewport + axe (legenda e tabela abertas) + integração `GET /bars` | [17-tela-do-ativo](evidence/17-tela-do-ativo/README.md) |
+| RF-05 | 43 (leilão somado + etiqueta XP), 17 ✅, 35 ✅ (BBDC3F), 36 ✅ (tela Posição), 37 (shadcn/Radix, fase 1 ✅) | E2E por viewport + axe (legenda e tabela abertas) + integração `GET /bars` | [17-tela-do-ativo](evidence/17-tela-do-ativo/README.md) |
 | RF-06 | 14, 15, 16 | dedup/histerese + integração concorrente | — |
 | RF-07 | 11 | domínio custo médio + integração transacional | — |
 | RF-08 / critério final 4 | 07, 34 (MT5; 09 brapi cancelado em 10/11) | `classifyFreshness` (casos 090 §3) + `Mt5Provider` + ponte (`test_bridge.py`) | [R-03](research/2026-11-09-r03-brapi-poc.md) |
@@ -42,7 +42,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-11 | 23 | E2E consentimento | — |
 | RF-12 | 05 ✅ (tema), 29 (backup/restauração ✅ 11/11; exportação/exclusão pendentes) | E2E configurações + integração `backup-restore` (Docker real) | [05-atlas-finance](evidence/05-atlas-finance/README.md) |
 | RF-13 | 12 | integração cash_ledger | — |
-| RF-14 / critério final 9 | 19 ✅, 32 | integração 401/403/429 + E2E de login e CSP ([ADR-0012](adr/0012-login-and-session.md)) | — |
+| RF-14 / critério final 9 | 19 ✅, 32, 38 ✅ (E2E sob CSP estrita) | integração 401/403/429 + E2E de login e CSP ([ADR-0012](adr/0012-login-and-session.md)) | — |
 | RF-15 | 25 | E2E experimento | — |
 | RF-16 | 20 | E2E offline | — |
 | Critério final 1 | 04 ✅ | onboarding + `pnpm dev` ponta a ponta | [04-skeleton](evidence/04-skeleton/README.md) |

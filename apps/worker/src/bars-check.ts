@@ -1,6 +1,6 @@
 import { loadRootEnvFile, parseEnv, workerEnvSchema } from "@bbdc/config";
 import { createDatabase } from "@bbdc/database";
-import { B3_CALENDAR, lastClosedSession, marketOf, reconcileBars, saoPauloTime, sessionDayBounds } from "@bbdc/domain";
+import { B3_CALENDAR, foldClosingAuction, lastClosedSession, marketOf, reconcileBars, saoPauloTime, sessionDayBounds } from "@bbdc/domain";
 import { COLLECTED_SYMBOLS } from "./collected-symbols.js";
 import { Mt5Provider } from "./mt5-provider.js";
 
@@ -31,11 +31,12 @@ try {
         continue;
       }
       const stored = (await database.listBars(symbol, marketOf(symbol), from, to)).bars;
-      const r = reconcileBars(stored, result.bars);
-      const ok = r.missing.length + r.changed.length + r.extra.length === 0 && r.providerBars > 0;
+      const r = reconcileBars(stored, foldClosingAuction(result.bars, B3_CALENDAR)); // mesma regra do coletor (ticket 43)
+      // Leilão separado no banco (antes do ticket 43 ou backup antigo) é diferença: corrigir com pnpm bars:fold-auction.
+      const ok = r.missing.length + r.changed.length + r.extra.length + r.auctionFolded.length === 0 && r.providerBars > 0;
       if (!ok) problems += 1;
       console.log(
-        `${session.date} ${symbol.padEnd(6)} MT5 ${String(r.providerBars).padStart(3)} · banco ${String(r.storedBars).padStart(3)} · faltando ${list(r.missing)} · divergentes ${list(r.changed)} · só no banco ${list(r.extra)}${r.auctionFolded.length ? ` · leilão somado pelo MT5 na última barra ${list(r.auctionFolded)}` : ""} ${ok ? "✔" : "✖"}`,
+        `${session.date} ${symbol.padEnd(6)} MT5 ${String(r.providerBars).padStart(3)} · banco ${String(r.storedBars).padStart(3)} · faltando ${list(r.missing)} · divergentes ${list(r.changed)} · só no banco ${list(r.extra)}${r.auctionFolded.length ? ` · leilão separado no banco ${list(r.auctionFolded)} (rode pnpm bars:fold-auction)` : ""} ${ok ? "✔" : "✖"}`,
       );
     }
     cursor = new Date(from.getTime() - 1);
