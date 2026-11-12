@@ -9,7 +9,8 @@
     "quote:fake": "tsx src/fake-quote.ts",
     "quote:manual": "tsx src/manual-quote.ts",
     "bars:check": "tsx src/bars-check.ts",
-    "bars:fold-auction": "tsx src/bars-fold-auction.ts"
+    "bars:fold-auction": "tsx src/bars-fold-auction.ts",
+    "bars:backfill": "tsx src/bars-backfill.ts"
   },
   "dependencies": {
     "@bbdc/config": "workspace:*",

@@ -27,7 +27,7 @@ describe("reconcileBars — conferência pós-pregão das barras M1 (banco × MT
 
     const result = reconcileBars(day, day);
 
-    expect(result).toEqual({ providerBars: 6, storedBars: 6, missing: [], changed: [], extra: [], auctionFolded: [], toWrite: [] });
+    expect(result).toEqual({ providerBars: 6, storedBars: 6, missing: [], changed: [], extra: [], auctionFolded: [], toWrite: [], corrections: [] });
   });
 
   it("mesmo preço escrito com casas diferentes (NUMERIC 13.5000 × 13.50) não é divergência; volume diferente é", () => {
@@ -49,7 +49,7 @@ describe("reconcileBars — conferência pós-pregão das barras M1 (banco × MT
 
     const result = reconcileBars(stored, provider);
 
-    expect(result).toEqual({ providerBars: 2, storedBars: 3, missing: [], changed: [], extra: [], auctionFolded: [at("18:05")], toWrite: [] });
+    expect(result).toEqual({ providerBars: 2, storedBars: 3, missing: [], changed: [], extra: [], auctionFolded: [at("18:05")], toWrite: [], corrections: [] });
 
     // BBDC3F no mesmo dia: leilão às 18:03 baixa a mínima e o fechamento para 13,32.
     const fStored = [ohlcv("17:54", "13.34", "13.34", "13.33", "13.34", "68"), ohlcv("18:03", "13.32", "13.32", "13.32", "13.32", "850")];
@@ -71,6 +71,7 @@ describe("reconcileBars — conferência pós-pregão das barras M1 (banco × MT
         extra: [at("18:05")],
         auctionFolded: [],
         toWrite: [ohlcv("17:52", "13.32", "4000")], // o buraco das 17:52 é regravado; a 17:54 ambígua, não
+        corrections: [], // acusada, não regravada ⇒ nenhuma correção (o banco fica como estava)
       });
     }
   });
@@ -79,5 +80,31 @@ describe("reconcileBars — conferência pós-pregão das barras M1 (banco × MT
     const provider = [bar("10:05", "13.50"), bar("10:02", "13.50"), bar("10:04", "13.50")];
 
     expect(reconcileBars([], provider).missing).toEqual([at("10:02"), at("10:04"), at("10:05")]);
+  });
+});
+
+// Missão de consolidação (11/11/2026), P1: o candle divergente é regravado com o valor do MT5 — o valor anterior não
+// pode se perder. A conferência devolve antes (banco) e depois (MT5) de cada correção, para o registro da execução.
+describe("reconcileBars — correções com antes e depois (rastreabilidade)", () => {
+  it("nenhuma divergência ⇒ nenhuma correção", () => {
+    const same = [bar("10:00", "13.50"), bar("10:01", "13.51")];
+    expect(reconcileBars(same, same).corrections).toEqual([]);
+  });
+
+  it("uma divergência ⇒ uma correção com o candle do banco (antes) e o do MT5 (depois)", () => {
+    const stored = [bar("10:00", "13.50"), bar("10:01", "13.50", "100")];
+    const provider = [bar("10:00", "13.50"), bar("10:01", "13.51", "300")];
+    expect(reconcileBars(stored, provider).corrections).toEqual([{ start: at("10:01"), before: bar("10:01", "13.50", "100"), after: bar("10:01", "13.51", "300") }]);
+  });
+
+  it("várias divergências ⇒ uma correção por minuto, em ordem; faltantes NÃO são correção (não havia valor anterior)", () => {
+    const stored = [bar("10:00", "13.50"), bar("10:02", "13.50"), bar("10:01", "13.50")];
+    const provider = [bar("10:02", "13.53"), bar("10:00", "13.49"), bar("10:01", "13.50"), bar("10:03", "13.55")];
+    const { corrections, missing } = reconcileBars(stored, provider);
+    expect(corrections.map((c) => [c.start, c.before.close, c.after.close])).toEqual([
+      [at("10:00"), "13.50", "13.49"],
+      [at("10:02"), "13.50", "13.53"],
+    ]);
+    expect(missing).toEqual([at("10:03")]);
   });
 });

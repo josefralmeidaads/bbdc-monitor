@@ -35,7 +35,7 @@ Síntese da skill `to-spec`: [`docs/spec.md`](../docs/spec.md). Glossário: [`GL
 | RF-04 | 13 | domínio DR-19 | — |
 | RF-05 | 43 (leilão somado + etiqueta XP), 17 ✅, 35 ✅ (BBDC3F), 36 ✅ (tela Posição), 37 (shadcn/Radix, fase 1 ✅) | E2E por viewport + axe (legenda e tabela abertas) + integração `GET /bars` | [17-tela-do-ativo](evidence/17-tela-do-ativo/README.md) |
 | RF-06 | 14, 15, 16 | dedup/histerese + integração concorrente | — |
-| RF-07 | 11 | domínio custo médio + integração transacional | — |
+| RF-07 | 11 ✅ (11/11/2026; ajuste de caixa manual pendente de decisão) | domínio `ledger.test.ts` (custo médio, venda, proventos, eventos, estorno, totais) + integração `transactions.integration.test.ts` (201/400/409/422, idempotência, rollback, CSRF) + E2E `history.spec.ts` e `csp.spec.ts` | — |
 | RF-08 / critério final 4 | 07, 34 (MT5; 09 brapi cancelado em 10/11) | `classifyFreshness` (casos 090 §3) + `Mt5Provider` + ponte (`test_bridge.py`) | [R-03](research/2026-11-09-r03-brapi-poc.md) |
 | RF-09 | 03, 24 | dedup de notícia + allowlist | — |
 | RF-10 / critério final 6 | 21, 22, 30 | integração push fake + checklist manual | — |

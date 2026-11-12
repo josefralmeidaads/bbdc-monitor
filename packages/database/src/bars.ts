@@ -1,5 +1,7 @@
 import { toFixed2, type MarketSegment, type PriceBar, type QuoteSourceName } from "@bbdc/domain";
-import { EntitySchema, In, type DataSource } from "typeorm";
+import { EntitySchema, In, type DataSource, type EntityManager } from "typeorm";
+import { BAR_BACKFILL_JOB, BAR_RECONCILIATION_JOB, type JobRunRecord } from "./job-runs.js";
+import { JobRunSchema, type JobRunRow } from "./schemas/job-run.schema.js";
 
 export interface QuoteBarRow {
   id: string;
@@ -71,6 +73,67 @@ export interface RewriteBarsInput {
   /** Inícios das barras a remover (só desta identidade símbolo/mercado/fonte). */
   remove: readonly Date[];
   receivedAt: Date;
+}
+
+export interface BarReconciliationCommit {
+  /** Registro da conferência (status, horários, detalhes com o antes/depois de cada candle corrigido). */
+  run: JobRunRecord;
+  /** Candles do MT5 a gravar, por ativo: faltantes + divergentes na conferência; só faltantes em `insertMissingBars`. */
+  writes: readonly SaveBarsInput[];
+}
+
+/**
+ * Conferência pós-pregão (missão de consolidação, 11/11/2026, P1): o registro da execução — com o valor anterior de
+ * cada candle divergente — é gravado ANTES da regravação e na MESMA transação. Falha em qualquer ponto desfaz tudo:
+ * nunca há candle trocado sem registro, nem registro de conferência que não aconteceu. Sem migration (`details` é jsonb).
+ */
+export async function commitBarReconciliation(dataSource: DataSource, { run, writes }: BarReconciliationCommit): Promise<void> {
+  await dataSource.transaction(async (manager) => {
+    const repository = manager.getRepository<JobRunRow>(JobRunSchema);
+    const row: Omit<JobRunRow, "id"> = { jobName: BAR_RECONCILIATION_JOB, ...run, details: run.details ?? null };
+    // Mesmo cast de `recordJobRun`: o TypeORM tipa `jsonb` como entidade parcial; o valor vai como JSON.
+    await repository.insert(row as Parameters<typeof repository.insert>[0]);
+    for (const write of writes) await upsertBars(manager, write);
+  });
+}
+
+async function upsertBars(manager: EntityManager, { symbol, market, source, bars, receivedAt }: SaveBarsInput): Promise<void> {
+  if (bars.length === 0) return;
+  await manager
+    .getRepository<QuoteBarRow>(QuoteBarSchema)
+    .createQueryBuilder()
+    .insert()
+    .values(bars.map((b) => ({ symbol, market, source, barStart: b.start, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume, receivedAt })))
+    .orUpdate(["open", "high", "low", "close", "volume", "received_at"], ["symbol", "market", "source", "bar_start"])
+    .execute();
+}
+
+/**
+ * Recuperação histórica (`pnpm bars:backfill`, 12/11/2026): insere SÓ candles ausentes, com INSERT puro — sem
+ * `ON CONFLICT`. Um candle que já existe viola `uq_quote_bars_identity` e desfaz TUDO (todos os ativos e o registro):
+ * nunca sobrescreve, apaga ou modifica o que está gravado. O registro (`bars.backfill`) vai na mesma transação.
+ */
+export async function insertMissingBars(dataSource: DataSource, { run, writes }: BarReconciliationCommit): Promise<number> {
+  return dataSource.transaction(async (manager) => {
+    const repository = manager.getRepository<JobRunRow>(JobRunSchema);
+    const row: Omit<JobRunRow, "id"> = { jobName: BAR_BACKFILL_JOB, ...run, details: run.details ?? null };
+    await repository.insert(row as Parameters<typeof repository.insert>[0]);
+    let inserted = 0;
+    for (const { symbol, market, source, bars, receivedAt } of writes) {
+      if (bars.length === 0) continue;
+      const result = await manager
+        .getRepository<QuoteBarRow>(QuoteBarSchema)
+        .createQueryBuilder()
+        .insert()
+        .values(bars.map((b) => ({ symbol, market, source, barStart: b.start, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume, receivedAt })))
+        .execute();
+      // `identifiers` sempre tem 1 item por valor enviado (revisão da sessão 17); `raw` são as linhas do RETURNING.
+      const rows = Array.isArray(result.raw) ? result.raw.length : -1;
+      if (rows !== bars.length) throw new Error(`${symbol}: ${rows} de ${bars.length} candles inseridos`);
+      inserted += bars.length;
+    }
+    return inserted;
+  });
 }
 
 /**

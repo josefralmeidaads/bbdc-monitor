@@ -66,6 +66,7 @@ const barCollector = mt5
       listBars: async (symbol, market, from, to) => (await database.listBars(symbol, market, from, to)).bars,
       lastReconciledSession: async () => sessionOf(await database.lastSucceededJobRun(BAR_RECONCILIATION_JOB)),
       recordReconciliation: (run) => database.recordJobRun(BAR_RECONCILIATION_JOB, run),
+      commitReconciliation: (input) => database.commitBarReconciliation(input),
       log,
     })
   : null;

@@ -43,7 +43,9 @@ export const BAR_RECONCILIATION_JOB = "bars.reconcile";
 export const DATABASE_BACKUP_JOB = "db.backup";
 /** Correção explícita e revisada de barras (ticket 43: `pnpm bars:fold-auction --aplicar`), com o que mudou. */
 export const BAR_CORRECTION_JOB = "bars.correction";
-export type JobName = typeof REALTIME_COLLECTION_JOB | typeof BAR_RECONCILIATION_JOB | typeof DATABASE_BACKUP_JOB | typeof BAR_CORRECTION_JOB;
+/** Recuperação histórica de candles ausentes (`pnpm bars:backfill --aplicar`): só inserção, nunca regravação. */
+export const BAR_BACKFILL_JOB = "bars.backfill";
+export type JobName = typeof REALTIME_COLLECTION_JOB | typeof BAR_RECONCILIATION_JOB | typeof DATABASE_BACKUP_JOB | typeof BAR_CORRECTION_JOB | typeof BAR_BACKFILL_JOB;
 
 export async function recordJobRun(dataSource: DataSource, jobName: JobName, run: JobRunRecord): Promise<void> {
   const repository = dataSource.getRepository<JobRunRow>(JobRunSchema);

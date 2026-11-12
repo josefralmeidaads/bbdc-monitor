@@ -1,5 +1,5 @@
-import type { JobRunRecord, SaveBarsInput, SaveSessionDealsInput } from "@bbdc/database";
-import { closingCallStart, foldClosingAuction, marketOf, POST_SESSION_SETTLE_MS, saoPauloDate, reconcileBars, saoPauloTime, sessionDayBounds, settledSessions, type B3Calendar, type MarketSegment, type PriceBar, type ProviderError } from "@bbdc/domain";
+import type { BarReconciliationCommit, JobRunRecord, SaveBarsInput, SaveSessionDealsInput } from "@bbdc/database";
+import { Decimal, closingCallStart, foldClosingAuction, marketOf, POST_SESSION_SETTLE_MS, saoPauloDate, reconcileBars, saoPauloTime, sessionDayBounds, settledSessions, type B3Calendar, type MarketSegment, type PriceBar, type ProviderError } from "@bbdc/domain";
 import type { BarsResult } from "./mt5-provider.js";
 import { isReadingWindow, type CollectorLog } from "./realtime-collector.js";
 
@@ -21,6 +21,8 @@ export interface BarCollectorDeps {
   /** Pregão (`aaaa-mm-dd`) da última conferência bem-sucedida, do `job_runs`; `null` se nunca houve. */
   lastReconciledSession(): Promise<string | null>;
   recordReconciliation(run: JobRunRecord): Promise<void>;
+  /** Conferência concluída: registro (com antes/depois de cada candle corrigido) + regravação numa transação só. */
+  commitReconciliation(input: BarReconciliationCommit): Promise<void>;
   log: CollectorLog;
 }
 
@@ -29,7 +31,7 @@ export type BarTickOutcome = { kind: "saved"; bars: number } | { kind: "failed";
 export type ReconcileOutcome =
   | { kind: "idle" }
   | { kind: "reconciled"; sessionDate: string; missing: number; changed: number; extra: number }
-  | { kind: "failed"; sessionDate: string; code: ProviderError["code"] | "NO_BARS" };
+  | { kind: "failed"; sessionDate: string; code: ProviderError["code"] | "NO_BARS" | "PERSIST_FAILED" };
 
 /** Minutos de um ativo no relatório da conferência (horário de São Paulo, `HH:mm`). */
 export interface SymbolReconciliation {
@@ -43,7 +45,19 @@ export interface SymbolReconciliation {
   /** Leilão guardado separado (18:05) que o MT5 somou na última barra: equivalente, não regravado. */
   auctionFolded: string[];
   written: number;
+  /** Candles divergentes regravados: o valor do banco (antes) e o do MT5 (depois), e quais campos mudaram. */
+  corrections: CandleCorrection[];
 }
+
+type Ohlcv = Pick<PriceBar, "open" | "high" | "low" | "close" | "volume">;
+export interface CandleCorrection {
+  at: string;
+  fields: Array<keyof Ohlcv>;
+  before: Ohlcv;
+  after: Ohlcv;
+}
+const OHLCV_FIELDS: Array<keyof Ohlcv> = ["open", "high", "low", "close", "volume"];
+const ohlcvOf = ({ open, high, low, close, volume }: PriceBar): Ohlcv => ({ open, high, low, close, volume });
 
 /** 1ª carga: uma semana de M1 (cobre feriado emendado). Depois, 2 min de sobreposição regravam a barra corrente. */
 const BACKFILL_MS = 7 * 86_400_000;
@@ -125,9 +139,10 @@ export class BarCollector {
       fetched.push({ symbol, market: marketOf(symbol), bars: foldClosingAuction(result.bars, this.deps.calendar) });
     }
     const symbols: SymbolReconciliation[] = [];
+    const writes: SaveBarsInput[] = [];
     for (const { symbol, market, bars } of fetched) {
       const report = reconcileBars(await this.deps.listBars(symbol, market, from, to), bars);
-      if (report.toWrite.length > 0) await this.deps.saveBars({ symbol, market, source: "MT5", bars: report.toWrite, receivedAt: now });
+      if (report.toWrite.length > 0) writes.push({ symbol, market, source: "MT5", bars: report.toWrite, receivedAt: now });
       symbols.push({
         symbol,
         market,
@@ -138,9 +153,21 @@ export class BarCollector {
         extra: report.extra.map(saoPauloTime),
         auctionFolded: report.auctionFolded.map(saoPauloTime),
         written: report.toWrite.length,
+        corrections: report.corrections.map(({ start, before, after }) => ({
+          at: saoPauloTime(start),
+          fields: OHLCV_FIELDS.filter((field) => !new Decimal(before[field]).eq(after[field])),
+          before: ohlcvOf(before),
+          after: ohlcvOf(after),
+        })),
       });
     }
-    await this.deps.recordReconciliation({ status: "succeeded", startedAt: now, finishedAt: now, error: null, details: { sessionDate, symbols } });
+    // P1 (missão de consolidação): registro com o antes/depois e regravação juntos; falha ⇒ nada muda e tenta de novo.
+    const run: JobRunRecord = { status: "succeeded", startedAt: now, finishedAt: now, error: null, details: { sessionDate, source: "MT5", symbols } };
+    try {
+      await this.deps.commitReconciliation({ run, writes });
+    } catch {
+      return this.reconcileFailed(now, sessionDate, "PERSIST_FAILED", "a conferência não foi gravada (banco indisponível?) e nenhum candle foi regravado");
+    }
     this.reconciledSession = sessionDate;
     const sum = (pick: (s: SymbolReconciliation) => string[]) => symbols.reduce((n, s) => n + pick(s).length, 0);
     const outcome = { kind: "reconciled" as const, sessionDate, missing: sum((s) => s.missing), changed: sum((s) => s.changed), extra: sum((s) => s.extra) };
@@ -148,18 +175,19 @@ export class BarCollector {
     if (sum((s) => s.auctionFolded) > 0) this.deps.log.warn({ sessionDate }, "leilão de fechamento separado no banco (dado antigo): corrija com pnpm bars:fold-auction");
     const counts = symbols.map(({ symbol, mt5Bars, storedBars }) => ({ symbol, mt5Bars, storedBars }));
     if (outcome.missing + outcome.changed + outcome.extra === 0) this.deps.log.info({ sessionDate, counts }, "barras do pregão conferidas com o MT5: banco igual");
-    else this.deps.log.warn({ sessionDate, missing: outcome.missing, changed: outcome.changed, extra: outcome.extra }, "barras do pregão conferidas com o MT5: faltantes regravadas; divergentes e minutos só do banco acusados (detalhe no job_runs)");
+    else this.deps.log.warn({ sessionDate, missing: outcome.missing, changed: outcome.changed, extra: outcome.extra }, "barras do pregão conferidas com o MT5: faltantes e divergentes regravadas com o valor do MT5; minutos só do banco acusados, não apagados (minutos no job_runs)");
     return outcome;
   }
 
-  private async reconcileFailed(now: Date, sessionDate: string, code: ProviderError["code"] | "NO_BARS", reason: string): Promise<ReconcileOutcome> {
+  private async reconcileFailed(now: Date, sessionDate: string, code: ProviderError["code"] | "NO_BARS" | "PERSIST_FAILED", reason: string): Promise<ReconcileOutcome> {
     this.reconcileRetryAt = now.getTime() + RECONCILE_RETRY_MS;
     if (this.failureRecordedFor !== sessionDate) {
       this.failureRecordedFor = sessionDate;
       const [year, month, day] = sessionDate.split("-");
       const error = `Conferência das barras de ${day}/${month}/${year} não feita: ${reason}. Nova tentativa em 10 min.`;
       this.deps.log.warn({ sessionDate, code }, error);
-      await this.deps.recordReconciliation({ status: "failed", startedAt: now, finishedAt: now, error, details: { sessionDate } });
+      // Com o banco fora, nem a falha consegue ser registrada: fica no log, e o worker segue (nova tentativa em 10 min).
+      await this.deps.recordReconciliation({ status: "failed", startedAt: now, finishedAt: now, error, details: { sessionDate } }).catch(() => undefined);
     }
     return { kind: "failed", sessionDate, code };
   }

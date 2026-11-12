@@ -18,6 +18,17 @@ export interface BarReconciliation {
   auctionFolded: Date[];
   /** Barras do MT5 a regravar (faltantes + divergentes), em ordem. */
   toWrite: PriceBar[];
+  /**
+   * Divergentes que SERÃO regravados, com o candle do banco (antes) e o do MT5 (depois), em ordem: o valor anterior
+   * nunca se perde (missão de consolidação, 11/11/2026). Faltantes não entram (não havia valor anterior).
+   */
+  corrections: BarCorrection[];
+}
+
+export interface BarCorrection {
+  start: Date;
+  before: PriceBar;
+  after: PriceBar;
 }
 
 const byStart = (a: PriceBar, b: PriceBar) => a.start.getTime() - b.start.getTime();
@@ -47,8 +58,15 @@ export function reconcileBars(stored: readonly PriceBar[], provider: readonly Pr
     toWrite.push(bar);
   }
   const extraBars = [...stored].sort(byStart).filter((b) => !providerStarts.has(b.start.getTime()));
-  const result = { providerBars: provider.length, storedBars: stored.length, missing, changed, extra: extraBars.map((b) => b.start), auctionFolded: [] as Date[], toWrite };
-  return recognizeFoldedAuction(result, storedByStart, extraBars, provider);
+  const result = { providerBars: provider.length, storedBars: stored.length, missing, changed, extra: extraBars.map((b) => b.start), auctionFolded: [] as Date[], toWrite, corrections: [] };
+  const final = recognizeFoldedAuction(result, storedByStart, extraBars, provider);
+  const rewritten = new Map(final.toWrite.map((b) => [b.start.getTime(), b]));
+  const corrections = final.changed.flatMap((start) => {
+    const after = rewritten.get(start.getTime());
+    const before = storedByStart.get(start.getTime());
+    return after && before ? [{ start, before, after }] : [];
+  });
+  return { ...final, corrections };
 }
 
 /** Banco antigo com o leilão separado × MT5 já somado: mesmo dado (banco de antes do ticket 43 ou backup restaurado). */

@@ -32,6 +32,7 @@ function setup(latest: Partial<Record<string, Date>> = {}, fail = false, session
     listBars: () => Promise.resolve([]),
     lastReconciledSession: () => Promise.resolve(null),
     recordReconciliation: () => Promise.resolve(),
+    commitReconciliation: () => Promise.resolve(),
     log: silentLog,
   });
   return { collector, requests, saved, deals };
@@ -103,6 +104,8 @@ function reconcileSetup({
   fail = false,
   providerFor,
   latest = null,
+  log = silentLog,
+  commitFails = 0,
 }: {
   provider?: Partial<Record<string, PriceBar[]>>;
   stored?: Partial<Record<string, PriceBar[]>>;
@@ -112,11 +115,16 @@ function reconcileSetup({
   providerFor?: (from: Date) => PriceBar[];
   /** Última barra gravada (coleta do pregão). */
   latest?: Date | null;
+  log?: ConstructorParameters<typeof BarCollector>[0]["log"];
+  /** Quantas gravações atômicas da conferência falham antes de funcionar (banco fora). */
+  commitFails?: number;
 } = {}) {
   const requests: Array<{ symbol: string; from: string; to: string }> = [];
   const saved: Array<{ symbol: string; starts: string[] }> = [];
   const runs: Run[] = [];
   const writes: Array<{ symbol: string; bars: readonly PriceBar[] }> = [];
+  const commits: Array<{ run: Run; writes: number }> = [];
+  let failuresLeft = commitFails;
   let lookups = 0;
   const source: BarSource = {
     getBars: (symbol, from, to) => {
@@ -144,9 +152,23 @@ function reconcileSetup({
       runs.push({ status: run.status, error: run.error, details: run.details });
       return Promise.resolve();
     },
-    log: silentLog,
+    // Conferência bem-sucedida: registro da execução (com antes/depois) e regravação numa transação só.
+    commitReconciliation: ({ run, writes: barWrites }) => {
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        return Promise.reject(new Error("connect ECONNREFUSED 127.0.0.1:5434"));
+      }
+      commits.push({ run: { status: run.status, error: run.error, details: run.details }, writes: barWrites.length });
+      runs.push({ status: run.status, error: run.error, details: run.details });
+      for (const w of barWrites) {
+        saved.push({ symbol: w.symbol, starts: w.bars.map((b) => b.start.toISOString()) });
+        writes.push({ symbol: w.symbol, bars: w.bars });
+      }
+      return Promise.resolve();
+    },
+    log,
   });
-  return { collector, requests, saved, runs, writes, lookups: () => lookups };
+  return { collector, requests, saved, runs, writes, commits, lookups: () => lookups };
 }
 
 const m1 = (time: string, close = "13.31", volume = "100"): PriceBar => ({ start: sp("2026-11-10", time), open: "13.32", high: "13.33", low: "13.30", close, volume });
@@ -173,13 +195,82 @@ describe("BarCollector.reconcileIfDue — conferência pós-pregão (bloco 0)", 
         error: null,
         details: {
           sessionDate: "2026-11-10",
+          source: "MT5",
           symbols: [
-            { symbol: "BBDC3", market: "LOTE_PADRAO", mt5Bars: 3, storedBars: 2, missing: ["17:53"], changed: ["17:54"], extra: [], auctionFolded: [], written: 2 },
-            { symbol: "BBDC3F", market: "FRACIONARIO", mt5Bars: 2, storedBars: 2, missing: [], changed: [], extra: [], auctionFolded: [], written: 0 },
+            {
+              symbol: "BBDC3",
+              market: "LOTE_PADRAO",
+              mt5Bars: 3,
+              storedBars: 2,
+              missing: ["17:53"],
+              changed: ["17:54"],
+              extra: [],
+              auctionFolded: [],
+              written: 2,
+              corrections: [
+                {
+                  at: "17:54",
+                  fields: ["volume"],
+                  before: { open: "13.32", high: "13.33", low: "13.30", close: "13.31", volume: "2100" },
+                  after: { open: "13.32", high: "13.33", low: "13.30", close: "13.31", volume: "966800" },
+                },
+              ],
+            },
+            { symbol: "BBDC3F", market: "FRACIONARIO", mt5Bars: 2, storedBars: 2, missing: [], changed: [], extra: [], auctionFolded: [], written: 0, corrections: [] },
           ],
         },
       },
     ]);
+  });
+
+  it("P1 rastreabilidade: registro (com antes/depois) e regravação vão numa gravação atômica só — nunca candle trocado sem registro", async () => {
+    const { collector, commits } = reconcileSetup({
+      provider: { BBDC3: [m1("10:00", "13.31"), m1("10:01", "13.35"), m1("10:02", "13.36")], BBDC3F: [m1("10:00")] },
+      stored: { BBDC3: [m1("10:00", "13.30"), m1("10:01", "13.35"), m1("10:02", "13.31")], BBDC3F: [m1("10:00")] },
+    });
+
+    await collector.reconcileIfDue(sp("2026-11-10", "18:30"));
+
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.writes).toBe(1); // só o BBDC3 tem o que regravar
+    const symbols = (commits[0]!.run.details as { symbols: Array<{ symbol: string; corrections: Array<{ at: string; fields: string[]; before: { close: string }; after: { close: string } }> }> }).symbols;
+    expect(symbols[0]!.corrections.map((c) => [c.at, c.fields, c.before.close, c.after.close])).toEqual([
+      ["10:00", ["close"], "13.30", "13.31"],
+      ["10:02", ["close"], "13.31", "13.36"],
+    ]);
+  });
+
+  it("banco fora na gravação: a conferência NÃO é dada como feita, nada é regravado e ela é refeita depois, uma vez só", async () => {
+    const warnings: string[] = [];
+    const { collector, commits } = reconcileSetup({
+      provider: { BBDC3: [m1("10:00", "13.31")], BBDC3F: [m1("10:00")] },
+      stored: { BBDC3: [m1("10:00", "13.30")], BBDC3F: [m1("10:00")] },
+      commitFails: 1,
+      log: { ...silentLog, warn: (_: unknown, message: string) => void warnings.push(message) },
+    });
+
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:30"))).resolves.toEqual({ kind: "failed", sessionDate: "2026-11-10", code: "PERSIST_FAILED" });
+    expect(commits).toEqual([]);
+    expect(warnings.join(" ")).toContain("não foi gravada");
+
+    // Antes da nova tentativa (10 min), nada; depois, grava uma vez com as mesmas correções; reexecução não duplica.
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:35"))).resolves.toEqual({ kind: "idle" });
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:41"))).resolves.toMatchObject({ kind: "reconciled", changed: 1 });
+    await expect(collector.reconcileIfDue(sp("2026-11-10", "18:55"))).resolves.toEqual({ kind: "idle" });
+    expect(commits).toHaveLength(1);
+  });
+
+  it("o log diz o que foi feito: faltantes E divergentes são regravados pelo MT5 (nunca “só acusados”); minutos só do banco ficam", async () => {
+    const warnings: string[] = [];
+    const { collector } = reconcileSetup({
+      provider: { BBDC3: [m1("10:00"), m1("17:53"), m1("17:54", "13.31", "966800")], BBDC3F: [m1("10:00")] },
+      stored: { BBDC3: [m1("10:00"), m1("17:54", "13.31", "2100")], BBDC3F: [m1("10:00")] },
+      log: { ...silentLog, warn: (_: unknown, message: string) => void warnings.push(message) },
+    });
+
+    await collector.reconcileIfDue(sp("2026-11-10", "18:30"));
+
+    expect(warnings).toEqual(["barras do pregão conferidas com o MT5: faltantes e divergentes regravadas com o valor do MT5; minutos só do banco acusados, não apagados (minutos no job_runs)"]);
   });
 
   it("antes de fechamento + 30 min não confere o pregão do dia (o leilão das 18:05 ainda pode chegar)", async () => {

@@ -26,6 +26,7 @@
     "quote:manual": "pnpm --filter @bbdc/worker quote:manual",
     "bars:check": "pnpm --filter @bbdc/worker bars:check",
     "bars:fold-auction": "pnpm --filter @bbdc/worker bars:fold-auction",
+    "bars:backfill": "pnpm --filter @bbdc/worker bars:backfill",
     "mt5:setup": "python -m venv apps/mt5-bridge/.venv && apps\\mt5-bridge\\.venv\\Scripts\\python -m pip install -r apps/mt5-bridge/requirements.txt",
     "mt5:bridge": "apps\\mt5-bridge\\.venv\\Scripts\\python apps/mt5-bridge/bridge.py",
     "test:mt5-bridge": "python -m unittest discover -s apps/mt5-bridge",
