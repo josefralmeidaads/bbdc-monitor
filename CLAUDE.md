@@ -26,7 +26,7 @@ O app existe para **cumprir o plano do investidor**, não para copiar o home bro
 
 ## Mapa do monorepo (existem hoje: apps/web, apps/api, apps/worker, packages/config, packages/contracts, packages/database, packages/domain, packages/testing, packages/ui, e2e; o resto é planejado)
 ```
-apps/web        React + Vite + PWA (vite-plugin-pwa), TanStack Query, shadcn/ui + Radix, Recharts (lazy)
+apps/web        React + Vite + PWA (vite-plugin-pwa), TanStack Query, shadcn/ui + Radix, lightweight-charts (gráfico financeiro, ADR-0011; Recharts só para gráficos não financeiros — ainda não instalado)
 apps/api        Fastify: presentation → application → infrastructure (TypeORM, providers, push)
 apps/worker     coleta de cotações, avaliação do plano, entrega de push (advisory locks)
 packages/domain     regras puras (portfolio math, freshness, plan evaluation, dedup) — sem ORM
@@ -57,6 +57,9 @@ Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUse
 
 ## Subagentes (`.claude/agents/`)
 `product-analyst`, `solution-architect`, `frontend-ui-engineer`, `backend-domain-engineer`, `market-data-engineer`, `qa-e2e-engineer`, `security-reviewer`, `devops-engineer`. O agente principal decide e integra; dois agentes nunca editam o mesmo arquivo ao mesmo tempo; implementador e revisor são agentes diferentes; subagentes não substituem testes reais.
+
+## Revisão e auditoria externa
+Protocolo oficial: `docs/agents/review-protocol.md` (papéis do Claude Code, revisores locais, ChatGPT e investidor; gravidade única **P0–P3**; vereditos; regras contra ciclos). Revisores sempre leem `specs/review/locked-decisions.md` e não reabrem decisão sem fato novo. Relatório no modelo `specs/review/TEMPLATE.md`, salvo conforme `specs/review/reports/README.md`. **Veredito de revisão nunca autoriza** commit, push, merge, deploy, migration ou escrita no banco.
 
 ## Fluxo de skills
 `find-skills` → `grill-me`/`grilling` (só bloqueios) → `to-spec` → `ui-ux-pro-max` + `impeccable` → `to-tickets` → `tdd` + `implement` → `code-review` → `handoff`.

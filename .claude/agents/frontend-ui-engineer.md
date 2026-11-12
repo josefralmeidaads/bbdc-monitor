@@ -14,7 +14,7 @@ Regras:
 - Cor nunca é o único indicador: sinal, ícone e texto para ganho/perda; padrões na Régua do Plano.
 - Toda cotação exibe fonte, idade e `dataQuality`; timestamp ausente ⇒ “NÃO INFORMADO”; nunca “ao vivo” sem `isRealtimeVerified`.
 - Valores monetários vêm da API como string; formatar com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`, sem aritmética float na UI.
-- Recharts com lazy-load e tabela alternativa; `prefers-reduced-motion`.
+- **Gráfico de preço (financeiro):** `lightweight-charts` com candles do MT5 (ADR-0011), carregado sob demanda só na tela do ativo, com tabela alternativa de candles. Recharts só para gráficos **não financeiros** (ADR-0011, Decisão 2), com lazy-load. `prefers-reduced-motion`.
 - Sem `dangerouslySetInnerHTML`; nada de segredo em `VITE_*`.
 - Linguagem calma; sem textos imperativos de compra/venda.
 

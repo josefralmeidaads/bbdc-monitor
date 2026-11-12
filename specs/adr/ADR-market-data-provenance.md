@@ -1,6 +1,6 @@
 # ADR-0006 — Proveniência e frescor obrigatórios em toda cotação
 
-- **Status:** Proposto
+- **Status:** Aceito — formalizado pelo investidor em 12/11/2026 (ETAPA 2.1 do [protocolo de revisão](../../docs/agents/review-protocol.md); registro LD-043). Antes: Proposto desde 09/11/2026, embora já aplicado como “decisão imutável” do `CLAUDE.md`. Regras, histórico e adendos abaixo sem alteração.
 - **Data:** 09/11/2026
 - **Arquivo exigido pelo briefing §11.2:** `specs/adr/ADR-market-data-provenance.md`
 

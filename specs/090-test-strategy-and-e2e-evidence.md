@@ -34,3 +34,5 @@ Lighthouse CI com budgets do RNF-03; rede “Slow 4G” + CPU 4×; análise de b
 
 ## 7. Evidência por ticket (Definition of Done)
 Comandos executados com saída, testes verdes, screenshots relevantes, trade-offs, resultado do `code-review`. **Nunca declarar teste executado sem saída real.**
+
+Quando a alteração for relevante pelos critérios do [protocolo de revisão §4](../docs/agents/review-protocol.md#4-quando-auditar-proporcional-ao-risco) (regra financeira, livros, migrations, auth/CSP, segredos, provedores, contratos, bloco antes de push), inclua também o **relatório de auditoria** no [modelo](review/TEMPLATE.md). O relatório **reaproveita** as execuções acima (comando, exit code, contagem, commit, sha256 do log) e não exige repetir teste cujo escopo não mudou ([protocolo §9](../docs/agents/review-protocol.md#9-política-contra-ciclos-repetitivos), regra 6).

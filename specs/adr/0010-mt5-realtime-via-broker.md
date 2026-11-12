@@ -1,6 +1,11 @@
 # ADR-0010 — Cotação em segundos via MetaTrader 5 da corretora do investidor
 
-- **Status:** Aceito pelo investidor em 09/11/2026 (seleção: “MT5 via corretora”, atualização a cada 5 s). Ligação real pendente do login do MT5 numa corretora com B3.
+- **Status:** Aceito pelo investidor em 09/11/2026 (seleção: “MT5 via corretora”).
+- **Situação atual** (atualizada em 12/11/2026 com aprovação do investidor, ETAPA 2.1; registro LD-044):
+  - Leitura do MT5 (cotação e barras) a **cada 2 s** no pregão, decisão de 10/11/2026 (seção “leitura a cada 2 s” abaixo). Configuração conferida no código: `REALTIME_TICK_MS = 2_000` e `BARS_TICK_MS = 2_000` em `apps/worker/src/main.ts`, desde o commit `bbc4a48` (10/11/2026; antes 5 000 e 30 000 ms).
+  - MT5 = fonte padrão, brapi removida (10/11/2026).
+  - Ligação real feita (ticket 34 `done` em 10/11/2026).
+- **Status original (09/11/2026, histórico):** “Aceito pelo investidor em 09/11/2026 (seleção: ‘MT5 via corretora’, atualização a cada 5 s). Ligação real pendente do login do MT5 numa corretora com B3.”
 - **Complementa:** [ADR-0005](0005-market-data-provider.md) (brapi, COTAHIST, manual) e [ADR-0006](ADR-market-data-provenance.md) (proveniência).
 - **Base:** [R-03](../research/2026-11-09-r03-brapi-poc.md) e pesquisa da sessão de 09/11/2026.
 
