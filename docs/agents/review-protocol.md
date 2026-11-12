@@ -19,7 +19,7 @@ Complementa o [CLAUDE.md](../../CLAUDE.md) (regras do projeto, que prevalecem em
 | **ChatGPT (auditor externo)** | Analisa o pacote sanitizado; confere coerência com ADRs, riscos e evidências; devolve achados no formato do §8.2, separando bloqueio de melhoria | Reabrir decisão protegida sem fato novo; exigir teste já comprovado sem justificativa (§9 regra 6); receber dados fora do pacote sanitizado |
 | **Investidor (autoridade final)** | Autoriza mudanças sensíveis, custos, cadastros, integrações, push, merge, deploy, migration, escrita no banco e operações destrutivas; decide divergências que a evidência não resolve; aceita formalmente um P1 | — |
 
-**Independência:** quem implementou não revisa (CLAUDE.md §Subagentes). Cada revisor começa com contexto novo. **Limitação atual:** só o `security-reviewer` não tem ferramentas de edição; `solution-architect` e `product-analyst` têm Edit/Write e o modo revisão é **instrução, não bloqueio técnico** (§11).
+**Independência:** quem implementou não revisa (CLAUDE.md §Subagentes). Cada revisor começa com contexto novo. **Isolamento técnico:** só o `independent-reviewer` (`Read, Grep, Glob`) é só leitura por configuração. O `security-reviewer` não tem Edit/Write, mas tem Bash; `solution-architect`, `product-analyst` e `qa-e2e-engineer` têm Edit/Write. Nesses, o modo revisão é **instrução, não bloqueio técnico** (§11).
 
 ## 2. Gravidade (escala única)
 
@@ -64,7 +64,7 @@ Momento: **depois** dos testes da fatia e **antes** de declarar o ticket conclu�
 
 | Área tocada pelo diff | Revisores |
 |---|---|
-| Qualquer código | skill `code-review` (2 subagentes: Standards + Spec), sempre |
+| Qualquer código | skill `code-review` (2 subagentes: Standards + Spec), sempre. Prefira o agente `independent-reviewer` (só leitura por configuração) para os dois eixos; o diff vai no pedido, porque ele não tem shell |
 | Auth, sessão, CSRF, CSP/headers, segredos, dependências, proibições (XP, ordens, scraping), exposição da carteira | `security-reviewer` |
 | ADRs, contratos (Zod/OpenAPI), fronteiras de módulo, novas dependências | `solution-architect` em **modo revisão** |
 | Requisitos e critérios de aceite, rastreabilidade requisito → ticket → teste | `product-analyst` (só leitura por instrução) |
@@ -83,10 +83,10 @@ Todo prompt de revisor inclui:
 2. **Implementação:** agente especialista + `tdd`. O Claude Code integra.
 3. **Testes proporcionais:** guardar para cada suíte: comando, exit code, contagem, horário, commit e sha256 do log (§7).
 4. **Revisão local:** revisores do §5 em paralelo, contexto novo, só leitura.
-5. **Triagem** pelo Claude Code: cada achado vira `corrigido`, `rejeitado_com_evidencia`, `debito_aceito` (P2/P3, ou P1 com aceite do investidor) ou `divergencia`. P0/P1 corrigidos com teste vermelho → verde.
+5. **Triagem** pelo Claude Code: todo achado nasce `aberto` e termina em `corrigido`, `rejeitado_com_evidencia`, `debito_aceito` (P2/P3, ou P1 com aceite do investidor) ou `divergencia`, que vai ao investidor. Esse é o vocabulário de **status** (§8.4). P0/P1 corrigidos com teste vermelho → verde.
 6. **Relatório:** preencher o [modelo](../../specs/review/TEMPLATE.md).
 7. **Pacote externo** (quando o §4 pedir): o investidor leva ao ChatGPT o relatório + o diff sanitizado (§8).
-8. **Retorno do ChatGPT:** triagem pelo mesmo critério do passo 5. Achado “já conhecido” ou “rejeitado com evidência” não gera trabalho.
+8. **Retorno do ChatGPT:** `pnpm review:check` valida a resposta e a triagem segue o passo 5 com o mapeamento do §8.4. A decisão `rejeitado_por_evidencia` e a de `ja_conhecido` sobre achado com status final não geram trabalho. Já `ja_conhecido` sobre achado `aberto` continua pendente.
 9. **Divergências** não resolvidas por evidência vão ao investidor (§10).
 10. **Encerramento** (§12): veredito final. As autorizações operacionais são pedidas **à parte**.
 
@@ -109,27 +109,60 @@ Todo prompt de revisor inclui:
 6. Achados anteriores desta alteração, com fingerprint e status.
 7. Instrução fixa: “Responda no formato do §8.2. Não reabra decisões protegidas nem achados `rejeitado_com_evidencia` sem fato novo identificável. Não peça reexecução de teste cujo escopo não mudou desde o log.”
 
-Enquanto não houver ferramenta de sanitização testada (ETAPA 3), o pacote é montado e conferido **manualmente** pelo Claude Code e pelo investidor antes de sair da máquina.
+Desde a ETAPA 3 o pacote é montado por `pnpm review:packet` (§8.5), que aplica a sanitização testada e **recusa** o pacote na dúvida (fail-closed). O investidor confere o `MANIFESTO.sha256` e leva os anexos ao ChatGPT manualmente: nada é enviado automaticamente.
 
 ### 8.2 Saída (o que o ChatGPT devolve) — uma entrada por achado
+Contrato JSON: `$defs/response` de [audit.v1.schema.json](../../specs/review/schema/audit.v1.schema.json), documentado em [schema/README.md](../../specs/review/schema/README.md).
+
 | Campo | Conteúdo |
 |---|---|
 | `id` | Identificador do auditor (ex.: `GPT-1`) |
-| `fingerprint` | Pelo §8.3, ou a fingerprint existente quando for achado já conhecido |
+| `fingerprint` + `fingerprintInput` | Pelo §8.3; achado já conhecido reutiliza a fingerprint e a entrada do pacote |
 | `severity` | `P0` · `P1` · `P2` · `P3` |
 | `nature` | `defeito_comprovado` · `risco_potencial` · `melhoria_opcional` |
-| `file` / `line` | Caminho relativo e linha no commit analisado |
+| `file` / `line` | Caminho relativo exportado no pacote e linha no commit analisado (`null` se não couber) |
 | `evidence` | Trecho do diff, regra citada (arquivo + seção) ou log do pacote |
-| `failure_scenario` | Entrada/estado ⇒ resultado errado |
+| `failureScenario` | Entrada/estado ⇒ resultado errado |
 | `recommendation` | Correção sugerida |
-| `decision` | `novo` · `ja_conhecido` · `rejeitado_por_evidencia` · `divergencia` |
-| `new_fact` | Obrigatório quando tocar decisão protegida ou achado rejeitado: o fato novo identificável; senão vazio |
+| `rule` | (opcional) regra documentada que o achado cita |
+| `decision` | `novo` · `ja_conhecido` · `rejeitado_por_evidencia` · `divergencia` (§8.4) |
+| `contestsDecision` | (opcional) `LD-NNN` que o achado **contesta**; contra decisão `Aceito` exige `newFact` |
+| `newFact` | `{ description, reference }`: obrigatório para contestar decisão protegida ou para divergir de status final; a referência não pode repetir a evidência anterior |
 
-Fecha com o veredito proposto (§3), separando bloqueios de melhorias opcionais. O formato JSON equivalente será definido na ETAPA 3, com os mesmos campos.
+Fecha com `verdict` (§3), `blockers` (exatamente os P0/P1 em aberto) e `optionalImprovements`. Não há campo de autorização.
 
 ### 8.3 Identificadores estáveis
-- **Hash do diff:** `git diff --binary <base> <head> | sha256sum`. Para árvore não commitada: `git diff --binary <base>` mais a lista de arquivos não rastreados (declarar no relatório qual forma foi usada).
-- **Fingerprint de achado:** primeiros 12 hex de `sha256("<regra ou categoria>|<arquivo>|<símbolo ou resumo normalizado em minúsculas>")`. **A linha fica fora** (muda a cada edição). O mesmo defeito mantém a fingerprint entre rodadas.
+- **Hash do diff:** sha256 da saída de `git diff` com opções fixas (`--binary --full-index --no-renames -U3 --diff-algorithm=myers`, prefixos `a/` e `b/`, `core.quotePath=false`, arquivo de ordem vazio), igual em qualquer configuração Git. O `build-packet` registra o comando exato em `packet.diff.command`, o hash completo em `fullSha256` e o hash do que foi exportado em `exportedSha256`. Árvore não commitada não vira pacote: commit local antes, conforme o CLAUDE.md.
+- **Fingerprint de achado:** primeiros 12 hex de `sha256("fp1|<categoria>|<caminho>|<símbolo>")`, em UTF-8, com normalização determinística:
+  - **categoria e símbolo:** NFKD, sem marcas diacríticas, minúsculas; todo trecho fora de `[a-z0-9]` **ASCII** vira um espaço (letras sem decomposição ASCII, como ł, ø, ß ou cirílico, somem; o PROMPT traz o trecho Python equivalente);
+  - **caminho:** NFC, `/`, relativo, sem `./`, `..` nem unidade do Windows, maiúsculas mantidas.
+  - **A linha fica fora.** O mesmo defeito mantém a fingerprint entre rodadas e sistemas operacionais. Detalhes e valor de referência: [schema/README.md](../../specs/review/schema/README.md#fingerprint-protocolo-83).
+
+### 8.4 Status × decisão (mapeamento único)
+- **`status`** é o ciclo de vida do achado, gravado **pelo executor**: `aberto` → `corrigido` | `rejeitado_com_evidencia` | `debito_aceito` | `divergencia`.
+- **`decision`** é a classificação **do auditor** na resposta e nunca substitui o status.
+
+| `decision` | Condição | Efeito no status |
+|---|---|---|
+| `novo` | fingerprint inédita | `aberto` |
+| `ja_conhecido` | fingerprint conhecida | nenhum |
+| `rejeitado_por_evidencia` | fingerprint conhecida; o auditor concorda que a evidência refuta o achado | `rejeitado_com_evidencia` |
+| `divergencia` | fingerprint conhecida; `newFact` obrigatório contra `corrigido`, `rejeitado_com_evidencia` ou `debito_aceito` | `divergencia` ⇒ investidor (§10) |
+
+Conta como "em aberto" no veredito:
+- `novo`;
+- `divergencia`;
+- `ja_conhecido` de um achado que já estava `aberto` ou `divergencia`;
+- achado conhecido em aberto que o auditor **não citou**.
+
+### 8.5 Ferramentas locais (ETAPA 3)
+- `pnpm review:packet`: monta o pacote **fora** do repositório (`../BBDC_REVIEWS/<AAAA-MM-DD>-<slug>/`) com `packet.json`, `diff.patch`, `PROMPT.md`, uma cópia do schema e o `MANIFESTO.sha256`. Ele:
+  - confere o sha256 de cada log de teste;
+  - exige a lista local `../BBDC_REVIEWS/.denylist` ou a dispensa explícita `--no-denylist`, registrada no pacote;
+  - recusa arquivos proibidos, conteúdo sensível, pacote vazio, a mesma fingerprint em duas fontes e a 3ª rodada sem autorização;
+  - consulta o **histórico local**: os `packet.json` das subpastas diretas de `../BBDC_REVIEWS`. Recusa o mesmo diff já auditado e rodada menor ou igual à última do histórico para o mesmo commit-base. Apagar uma pasta do histórico burla essa checagem; ela é proteção de processo, não de segurança.
+- `pnpm review:check`: confere o manifesto e valida a resposta contra o schema e contra o pacote, aplicando §2, §3, §8.4 e §9. Só lê arquivos. O exit 0 significa "resposta válida", **nunca** autorização.
+- `pnpm test:review`: testes das duas ferramentas, sobre repositórios Git sintéticos.
 
 ## 9. Política contra ciclos repetitivos
 
@@ -156,11 +189,14 @@ Ordem de resolução:
 
 ## 11. Limitações conhecidas (não declarar o contrário)
 
-- **Isolamento dos revisores é por instrução.** `solution-architect`, `product-analyst` e `qa-e2e-engineer` têm Edit/Write; o “modo revisão” não remove essas ferramentas. Só o `security-reviewer` é só leitura por configuração (Bash continua disponível, limitado por instrução).
+- **Isolamento técnico dos revisores:**
+  - O campo `tools:` do agente é uma lista de permissão aplicada pelo Claude Code. Isso foi comprovado no piloto de 12/11/2026: o `security-reviewer` não recebeu Write, Edit nem ferramentas de rede.
+  - O revisor isolado é o `independent-reviewer` (`tools: Read, Grep, Glob`: sem edição, sem shell, sem rede). Verificado em execução em 12/11/2026: o agente recebeu só `Read`, `Grep` e `Glob` (mais a ferramenta interna de devolver o relatório) e não conseguiu gravar arquivo nem rodar shell. A lista de agentes foi recarregada durante a própria sessão, depois de alguns minutos.
+  - `security-reviewer` mantém o Bash, que é uma porta de escrita (o próprio agente confirmou). `solution-architect`, `product-analyst` e `qa-e2e-engineer` têm Edit/Write. Nesses quatro, o "modo revisão" é instrução, não isolamento.
 - **Mesmo modelo:** os revisores locais compartilham pontos cegos. O ChatGPT é a única fonte de diversidade de modelo.
 - **Sem trava técnica** de push, `reset`, `--aplicar` ou `db:revert`. Não há `.claude/settings.json`, hooks, CI nem `.github/` no projeto: as proibições dependem do texto.
-- **Sem sanitizador testado:** o pacote externo é conferido à mão.
-- **Sem automação de envio:** a ponte com o ChatGPT é o investidor.
+- **Sanitização heurística:** a varredura de conteúdo pega formatos conhecidos e a lista local, mas não reconhece "valor financeiro real" nem um nome que não esteja na lista. O controle é a exclusão dos documentos sensíveis mais a conferência humana antes de enviar.
+- **Sem automação de envio:** a ponte com o ChatGPT continua sendo o investidor. Isso é decisão, não falta: não há API paga.
 
 ## 12. Encerramento de uma auditoria
 

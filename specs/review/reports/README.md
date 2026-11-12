@@ -24,6 +24,13 @@ Fora do Git, numa pasta irmã do repositório: `../BBDC_REVIEWS/<AAAA-MM-DD>-<sl
 
 O relatório cita o hash; quem audita confere pelo manifesto. Durante uma sessão, logs no scratchpad valem como rascunho, mas só os copiados para `../BBDC_REVIEWS/` com manifesto contam como evidência duradoura.
 
+## Pacotes para o auditor externo (ETAPA 3)
+- `pnpm review:packet` grava em `../BBDC_REVIEWS/<AAAA-MM-DD>-<slug>/` os arquivos `packet.json`, `diff.patch`, `PROMPT.md`, `audit.v1.schema.json` e `MANIFESTO.sha256`.
+- Ele recusa gravar dentro do repositório ou numa pasta já ocupada.
+- A pasta do pacote só contém o que pode sair da máquina. Os logs brutos ficam numa pasta separada, `--logs-dir`, também fora do repositório: o pacote leva só o hash de cada log, conferido.
+- **Lista local de termos:** `../BBDC_REVIEWS/.denylist`, um termo por linha e `#` para comentário. Use para nome, número de conta e outros dados pessoais que a varredura automática não reconhece. Ela **nunca** é versionada nem copiada para o pacote, que registra só a quantidade de termos. Salve em **UTF-8** (com ou sem BOM): UTF-16 (o `>` do PowerShell 5.1) e ANSI são recusados. Números casam por palavras e separadores (`12345-6` = `12345.6`), mas não com a forma sem separador: liste as duas (`12345-6` e `123456`). Não inclua o usuário do GitHub do projeto, que está no código da ferramenta.
+- Contrato e regras de sanitização: [schema/README.md](../schema/README.md).
+
 ## Antes de versionar um relatório
 1. Varrer o texto atrás de token, número de conta, nome, e-mail e caminhos de `../BBDC_BACKUPS` com conteúdo (a regra do CLAUDE.md para o diff antes do push vale aqui).
 2. Conferir que cada teste listado como executado tem hash de log.

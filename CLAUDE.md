@@ -56,10 +56,10 @@ Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUse
 - Nomes: `camelCase` em TS, `snake_case` no banco, termos do `GLOSSARY.md`.
 
 ## Subagentes (`.claude/agents/`)
-`product-analyst`, `solution-architect`, `frontend-ui-engineer`, `backend-domain-engineer`, `market-data-engineer`, `qa-e2e-engineer`, `security-reviewer`, `devops-engineer`. O agente principal decide e integra; dois agentes nunca editam o mesmo arquivo ao mesmo tempo; implementador e revisor são agentes diferentes; subagentes não substituem testes reais.
+`product-analyst`, `solution-architect`, `frontend-ui-engineer`, `backend-domain-engineer`, `market-data-engineer`, `qa-e2e-engineer`, `security-reviewer`, `devops-engineer`, `independent-reviewer` (só `Read, Grep, Glob`: revisor isolado por configuração). O agente principal decide e integra; dois agentes nunca editam o mesmo arquivo ao mesmo tempo; implementador e revisor são agentes diferentes; subagentes não substituem testes reais.
 
 ## Revisão e auditoria externa
-Protocolo oficial: `docs/agents/review-protocol.md` (papéis do Claude Code, revisores locais, ChatGPT e investidor; gravidade única **P0–P3**; vereditos; regras contra ciclos). Revisores sempre leem `specs/review/locked-decisions.md` e não reabrem decisão sem fato novo. Relatório no modelo `specs/review/TEMPLATE.md`, salvo conforme `specs/review/reports/README.md`. **Veredito de revisão nunca autoriza** commit, push, merge, deploy, migration ou escrita no banco.
+Protocolo oficial: `docs/agents/review-protocol.md` (papéis do Claude Code, revisores locais, ChatGPT e investidor; gravidade única **P0–P3**; vereditos; regras contra ciclos). Revisores sempre leem `specs/review/locked-decisions.md` e não reabrem decisão sem fato novo. Relatório no modelo `specs/review/TEMPLATE.md`, salvo conforme `specs/review/reports/README.md`. **Veredito de revisão nunca autoriza** commit, push, merge, deploy, migration ou escrita no banco. Ferramentas locais (sem rede, sem API paga): `pnpm review:packet` (pacote sanitizado, fail-closed, fora do repo), `pnpm review:check` (valida a resposta do ChatGPT) e `pnpm test:review`; contrato em `specs/review/schema/`.
 
 ## Fluxo de skills
 `find-skills` → `grill-me`/`grilling` (só bloqueios) → `to-spec` → `ui-ux-pro-max` + `impeccable` → `to-tickets` → `tdd` + `implement` → `code-review` → `handoff`.
