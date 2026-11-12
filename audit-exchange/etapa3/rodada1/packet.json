@@ -1,0 +1,891 @@
+{
+  "schemaVersion": "1",
+  "kind": "jfa.audit-packet",
+  "project": "josefralmeidaads/bbdc-monitor",
+  "branch": "ticket/09-brapi",
+  "baseCommit": "1dd4d69f7ad112a1aeb158bb5e7176bf5384211c",
+  "headCommit": "92b670e907bf31765addfc88d9a34bc45c77cf67",
+  "round": 1,
+  "objective": "1ª auditoria externa da ETAPA 3 (infraestrutura local de auditoria): scripts/review (build-packet, check-report, bibliotecas e testes), contrato specs/review/schema, agente independent-reviewer e documentação do protocolo. Nenhum código do app, API, worker ou MT5 mudou.",
+  "ticket": "ETAPA 3 — integração Claude Code ↔ ChatGPT",
+  "generatedAt": "2026-11-12T18:54:14.278Z",
+  "diff": {
+    "command": "git -c core.quotePath=false -c diff.noprefix=false -c diff.mnemonicPrefix=false -c diff.relative=false -c diff.suppressBlankEmpty=false -c color.ui=false diff --binary --full-index --no-color --no-ext-diff --no-textconv --no-renames -U3 --inter-hunk-context=0 --indent-heuristic --diff-algorithm=myers --src-prefix=a/ --dst-prefix=b/ -O<vazio> <base> <head>",
+    "fullSha256": "92e2f3b45d4645f899567f1dbca8a7ec8dac4aac91562bbe6d45face935ebc7e",
+    "exportedSha256": "df5daa4ea9f99b76ea3379fb5cb8778b0596f042ed44ee95db44515144ea707d",
+    "exportedBytes": 178849,
+    "files": [
+      {
+        "path": ".claude/agents/independent-reviewer.md",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "CLAUDE.md",
+        "status": "M",
+        "exported": true
+      },
+      {
+        "path": "docs/agents/review-protocol.md",
+        "status": "M",
+        "exported": true
+      },
+      {
+        "path": "package.json",
+        "status": "M",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/build-packet.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/check-report.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/check.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/empty.orderfile",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/fingerprint.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/git.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/manifest.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/packet.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/sanitize.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/schema.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/lib/text.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/check.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/cli.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/fingerprint.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/helpers.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/packet.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/regressions.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/sanitize.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "scripts/review/test/schema.test.mjs",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "specs/adr/0010-mt5-realtime-via-broker.md",
+        "status": "M",
+        "exported": true
+      },
+      {
+        "path": "specs/handoffs/RETOMADA.md",
+        "status": "M",
+        "exported": false,
+        "reason": "handoff com dados pessoais e financeiros"
+      },
+      {
+        "path": "specs/review/TEMPLATE.md",
+        "status": "M",
+        "exported": true
+      },
+      {
+        "path": "specs/review/reports/README.md",
+        "status": "M",
+        "exported": true
+      },
+      {
+        "path": "specs/review/schema/README.md",
+        "status": "A",
+        "exported": true
+      },
+      {
+        "path": "specs/review/schema/audit.v1.schema.json",
+        "status": "A",
+        "exported": true
+      }
+    ]
+  },
+  "lockedDecisions": [
+    {
+      "id": "LD-009",
+      "title": "Revisão do ChatGPT independente",
+      "status": "Aceito",
+      "reopenOnlyIf": "o investidor decidir."
+    },
+    {
+      "id": "LD-042",
+      "title": "Meta de latência MT5 → banco: p95 ≤ 2,5 s",
+      "status": "Aceito; medição contínua ainda não implementada (instrumentação pendente, com TDD e aprovação)",
+      "reopenOnlyIf": "medição mostrar que a meta é inviável com o sistema saudável, ou o investidor mudar o intervalo de leitura (LD-012)."
+    },
+    {
+      "id": "LD-043",
+      "title": "ADR-0006 formalizado como Aceito",
+      "status": "Aceito",
+      "reopenOnlyIf": "o investidor decidir."
+    },
+    {
+      "id": "LD-044",
+      "title": "Status do ADR-0010 reflete a leitura a cada 2 s; texto de 5 s preservado como histórico",
+      "status": "Aceito",
+      "reopenOnlyIf": "o intervalo no código mudar (LD-012)."
+    }
+  ],
+  "tests": {
+    "executed": [
+      {
+        "command": "pnpm test:review",
+        "exitCode": 0,
+        "result": "tests 123, pass 123, fail 0; exit 0",
+        "startedAt": "2026-11-12T18:35:30.000Z",
+        "finishedAt": "2026-11-12T18:35:41.000Z",
+        "commit": "92b670e907bf31765addfc88d9a34bc45c77cf67",
+        "dirtyTree": false,
+        "logFile": "test-review.log",
+        "logSha256": "80a0a08d5234113398f6ee9e6d082c654f3e42aeac5c473d594208188a7caed3",
+        "verified": true
+      },
+      {
+        "command": "pnpm lint",
+        "exitCode": 0,
+        "result": "exit 0",
+        "startedAt": "2026-11-12T18:35:41.000Z",
+        "finishedAt": "2026-11-12T18:35:54.000Z",
+        "commit": "92b670e907bf31765addfc88d9a34bc45c77cf67",
+        "dirtyTree": false,
+        "logFile": "lint.log",
+        "logSha256": "ab128fb60de77b575a11868760b7b9ee334dcbe5afdede5b57fee150cde7c7b3",
+        "verified": true
+      }
+    ],
+    "notExecuted": [
+      {
+        "command": "pnpm typecheck / pnpm build",
+        "reason": "Turbo roda só por pacote (apps/*, packages/*); scripts/review é .mjs fora deles e não entra.",
+        "risk": "Nenhum: nenhum TS nem pacote mudou."
+      },
+      {
+        "command": "pnpm test, test:integration, test:e2e, test:e2e:csp, test:mt5-bridge",
+        "reason": "Nenhum código do app, API, worker, banco ou MT5 mudou nesta ETAPA.",
+        "risk": "Baixo; pnpm test rodou 464/464 durante a ETAPA 3, antes do commit."
+      }
+    ]
+  },
+  "localReviews": [
+    {
+      "reviewer": "security-reviewer (ETAPA 3, somente leitura)",
+      "summary": "0 P0/P1; 3 P2 e 3 P3, todos corrigidos e conferidos pelo independent-reviewer (13/13 grupos resolvidos). O resíduo do P3-3 está em independent-reviewer IR-1.",
+      "findings": [
+        {
+          "id": "SEC-1",
+          "fingerprint": "3bfa7004d295",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/lib/sanitize.mjs",
+            "symbol": "formatos de segredo fora da varredura"
+          },
+          "severity": "P2",
+          "nature": "defeito_comprovado",
+          "file": "scripts/review/lib/sanitize.mjs",
+          "line": null,
+          "evidence": "A varredura não acusava URL com usuário e senha, cabeçalho Authorization Basic, variável com prefixo export ou em minúsculas, literal camelCase do tipo PrivateKey e hash argon2.",
+          "failureScenario": "Uma URL de banco real colada num teste sairia no diff.patch.",
+          "recommendation": "Regras url-credentials, basic-auth, env-secret, secret-literal e password-hash; testes SEC-P2-1 em scripts/review/test/regressions.test.mjs.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SEC-2",
+          "fingerprint": "c690c909b5db",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "lista local de termos obrigatória"
+          },
+          "severity": "P2",
+          "nature": "defeito_comprovado",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "Sem ../BBDC_REVIEWS/.denylist o pacote saía com denylistTerms 0 e sem aviso. Também apontado pela revisão de spec.",
+          "failureScenario": "Nome ou número de conta passariam sem varredura.",
+          "recommendation": "Recusa sem lista local; dispensa só com --no-denylist, registrada em sanitization.denylistWaived; teste SEC-P2-2.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SEC-3",
+          "fingerprint": "ef841063c5ad",
+          "fingerprintInput": {
+            "category": "Validação de schema",
+            "path": "scripts/review/lib/schema.mjs",
+            "symbol": "propriedades herdadas aceitas como campos"
+          },
+          "severity": "P2",
+          "nature": "defeito_comprovado",
+          "file": "scripts/review/lib/schema.mjs",
+          "line": null,
+          "evidence": "O operador in aceitava os campos extras __proto__ e constructor com additionalProperties false.",
+          "failureScenario": "Um campo fora do contrato entraria no packet.json ou numa resposta dada como válida.",
+          "recommendation": "Object.hasOwn; teste SEC-P2-3.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SEC-4",
+          "fingerprint": "c826605e9701",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "varredura final do pacote e termo quebrado em linhas"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "Campos montados pelo pacote (branch, decisões copiadas) não passavam pela lista local; termo quebrado entre linhas não era pego.",
+          "failureScenario": "Termo da lista local sairia num campo montado pelo pacote.",
+          "recommendation": "Varredura final das strings do pacote (exceto project) e do texto inteiro; teste SEC-P3-1.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SEC-5",
+          "fingerprint": "75390c22649d",
+          "fingerprintInput": {
+            "category": "Saída do pacote",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "junction para dentro do repositório"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "Com a pasta de saída inexistente, o caminho não era resolvido pelos ancestrais.",
+          "failureScenario": "Pacote gravado dentro do repositório por uma junction.",
+          "recommendation": "realOrResolved resolve o ancestral existente mais próximo; teste SEC-P3-2.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SEC-6",
+          "fingerprint": "1f9f610b85dd",
+          "fingerprintInput": {
+            "category": "Mensagens de erro",
+            "path": "scripts/review/build-packet.mjs",
+            "symbol": "mensagens repetem o valor recusado"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/build-packet.mjs",
+          "line": null,
+          "evidence": "O erro de enum e o erro de JSON.parse repetiam o valor digitado.",
+          "failureScenario": "Um segredo colado por engano apareceria no terminal.",
+          "recommendation": "Mensagens genéricas; teste SEC-P3-3. O resíduo em fingerprint.mjs está em IR-1.",
+          "status": "corrigido"
+        }
+      ]
+    },
+    {
+      "reviewer": "solution-architect (ETAPA 3, modo revisão, eixo Spec)",
+      "summary": "0 P0/P1; P2 e P3 corrigidos. O P2 da lista local obrigatória foi consolidado em SEC-2.",
+      "findings": [
+        {
+          "id": "SPEC-1",
+          "fingerprint": "717542600dae",
+          "fingerprintInput": {
+            "category": "Limite de rodadas",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "histórico local de rodadas e diffs"
+          },
+          "severity": "P2",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "O limite de rodadas e o mesmo diff dependiam só do que a entrada declarava.",
+          "failureScenario": "Declarar round 1 contornaria as duas checagens.",
+          "recommendation": "loadHistory lê os packet.json das subpastas diretas de ../BBDC_REVIEWS; teste Spec P2 histórico. O histórico apagável está em EXE-5.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SPEC-2",
+          "fingerprint": "14bf64ef7d00",
+          "fingerprintInput": {
+            "category": "Consistência de achados",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "mesma fingerprint em mais de uma fonte"
+          },
+          "severity": "P2",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "Fingerprint repetida entre localReviews e previousFindings era resolvida por última entrada vence.",
+          "failureScenario": "Um P1 reaberto por revisor local seria mascarado por corrigido e o veredito esperado viraria APROVADO.",
+          "recommendation": "build-packet e check-report recusam a duplicidade; testes Spec P2 fingerprint.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SPEC-3",
+          "fingerprint": "5c2b1b5351b7",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/lib/sanitize.mjs",
+            "symbol": "Prompt Mestre exportável"
+          },
+          "severity": "P2",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/sanitize.mjs",
+          "line": null,
+          "evidence": "docs/prompt-mestre-conselheiro.md não estava na lista de exclusão.",
+          "failureScenario": "Documento pessoal sairia no pacote.",
+          "recommendation": "Incluído em EXCLUDE; teste Spec P2 documento pessoal.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SPEC-4",
+          "fingerprint": "27802c826aba",
+          "fingerprintInput": {
+            "category": "Documentação",
+            "path": "docs/agents/review-protocol.md",
+            "symbol": "normalização ASCII da fingerprint"
+          },
+          "severity": "P3",
+          "nature": "defeito_comprovado",
+          "file": "docs/agents/review-protocol.md",
+          "line": null,
+          "evidence": "O protocolo e o PROMPT diziam não alfanumérico vira espaço; o código mantém só a-z0-9 ASCII.",
+          "failureScenario": "Auditor que calcule com alfanumérico Unicode chegaria a outro hash.",
+          "recommendation": "Protocolo §8.3 e PROMPT alinhados ao código, com trecho Python.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SPEC-5",
+          "fingerprint": "d902c40d751a",
+          "fingerprintInput": {
+            "category": "Documentação",
+            "path": "docs/agents/review-protocol.md",
+            "symbol": "vocabulário de status e decisão"
+          },
+          "severity": "P3",
+          "nature": "defeito_comprovado",
+          "file": "docs/agents/review-protocol.md",
+          "line": null,
+          "evidence": "O retorno do ChatGPT misturava o status rejeitado_com_evidencia com a decisão rejeitado_por_evidencia.",
+          "failureScenario": "Triagem com estado errado.",
+          "recommendation": "Protocolo §8.4 e schema/README com o mapeamento.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SPEC-6",
+          "fingerprint": "ce9618af66ff",
+          "fingerprintInput": {
+            "category": "Documentação",
+            "path": "docs/agents/review-protocol.md",
+            "symbol": "ferramentas do security-reviewer"
+          },
+          "severity": "P3",
+          "nature": "defeito_comprovado",
+          "file": "docs/agents/review-protocol.md",
+          "line": null,
+          "evidence": "§1 dizia que o security-reviewer não tinha edição, em conflito com §11 (ele tem Bash).",
+          "failureScenario": "Confiança indevida no isolamento.",
+          "recommendation": "§1 e §11 corrigidos; independent-reviewer criado (só Read, Grep, Glob), isolamento verificado em execução.",
+          "status": "corrigido"
+        },
+        {
+          "id": "SPEC-7",
+          "fingerprint": "a385a59bba41",
+          "fingerprintInput": {
+            "category": "Documentação",
+            "path": "specs/handoffs/RETOMADA.md",
+            "symbol": "HEAD esperado desatualizado no handoff"
+          },
+          "severity": "P3",
+          "nature": "defeito_comprovado",
+          "file": "specs/handoffs/RETOMADA.md",
+          "line": null,
+          "evidence": "Uma linha esperava o HEAD 13bb0e5, em conflito com o cabeçalho.",
+          "failureScenario": "Sessão seguinte partiria de estado errado.",
+          "recommendation": "Linha marcada como superada, histórico preservado (arquivo não exportado: handoff pessoal).",
+          "status": "corrigido"
+        }
+      ]
+    },
+    {
+      "reviewer": "Plan (ETAPA 3, somente leitura, eixo Standards)",
+      "summary": "0 P0/P1; 1 P2 corrigido; P3 corrigidos, um rejeitado com evidência e quatro em aberto.",
+      "findings": [
+        {
+          "id": "STD-1",
+          "fingerprint": "9271a6182630",
+          "fingerprintInput": {
+            "category": "Teste",
+            "path": "scripts/review/test/sanitize.test.mjs",
+            "symbol": "esperado recalculado como o código"
+          },
+          "severity": "P2",
+          "nature": "defeito_comprovado",
+          "file": "scripts/review/test/sanitize.test.mjs",
+          "line": null,
+          "evidence": "O esperado de hitId era recalculado com a própria função.",
+          "failureScenario": "Um erro em hitId passaria no teste.",
+          "recommendation": "Valor literal de referência (c0190c0eae2b) calculado à parte.",
+          "status": "corrigido",
+          "rule": "spec 090 §1"
+        },
+        {
+          "id": "STD-2",
+          "fingerprint": "74a278342e02",
+          "fingerprintInput": {
+            "category": "Padrão de testes",
+            "path": "specs/review/schema/README.md",
+            "symbol": "node test em vez de Vitest"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "specs/review/schema/README.md",
+          "line": null,
+          "evidence": "A spec 090 §2 define Vitest e o motivo da exceção não estava registrado.",
+          "failureScenario": "Desvio de padrão sem justificativa.",
+          "recommendation": "Motivo registrado no schema/README (Decisões técnicas).",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-3",
+          "fingerprint": "fb1703f8b05a",
+          "fingerprintInput": {
+            "category": "Código duplicado",
+            "path": "scripts/review/lib/text.mjs",
+            "symbol": "normalização e coleta de strings duplicadas"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/text.mjs",
+          "line": null,
+          "evidence": "Normalização, collectStrings e o regex de controle estavam repetidos.",
+          "failureScenario": "Mudança feita num lugar só divergiria.",
+          "recommendation": "Extraído para scripts/review/lib/text.mjs.",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-4",
+          "fingerprint": "bf60b88f3bf2",
+          "fingerprintInput": {
+            "category": "Código duplicado",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "regra da terceira rodada nas duas pontas"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "A regra aparece em packet.mjs e em check.mjs.",
+          "failureScenario": "Mudar a regra exige editar dois lugares.",
+          "recommendation": "Mantido de propósito: o packet.json pode ser editado à mão depois de gerado (schema/README, Decisões técnicas).",
+          "status": "rejeitado_com_evidencia"
+        },
+        {
+          "id": "STD-5",
+          "fingerprint": "bf6ac0b75905",
+          "fingerprintInput": {
+            "category": "Obsessão por primitivos",
+            "path": "scripts/review/lib/sanitize.mjs",
+            "symbol": "sentinela implícita da lista preparada"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/sanitize.mjs",
+          "line": null,
+          "evidence": "A lista era tratada como preparada pelo espaço inicial do primeiro termo.",
+          "failureScenario": "Lista não preparada passaria como preparada.",
+          "recommendation": "prepareDenylist explícito; scanText recebe sempre a lista preparada.",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-6",
+          "fingerprint": "49a58a8deb42",
+          "fingerprintInput": {
+            "category": "Obsessão por primitivos",
+            "path": "scripts/review/lib/check.mjs",
+            "symbol": "status de decisão comparado por prefixo de texto"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/check.mjs",
+          "line": 116,
+          "evidence": "check.mjs compara o status lido do Markdown com startsWith Aceito e Substituído.",
+          "failureScenario": "Um status escrito de outro jeito não seria reconhecido.",
+          "recommendation": "Enum de status no parser do registro.",
+          "status": "aberto"
+        },
+        {
+          "id": "STD-7",
+          "fingerprint": "8b86814e5f5d",
+          "fingerprintInput": {
+            "category": "Obsessão por primitivos",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "status de arquivo soltos"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "Os status A, M, D, T estavam soltos no código.",
+          "failureScenario": "Status novo seria esquecido.",
+          "recommendation": "Constante SUPPORTED_STATUS.",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-8",
+          "fingerprint": "f9c3a9eb5dde",
+          "fingerprintInput": {
+            "category": "Inveja de funcionalidade",
+            "path": "scripts/review/lib/git.mjs",
+            "symbol": "consulta numstat fora do módulo Git"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/git.mjs",
+          "line": null,
+          "evidence": "numstatBinary montava comando Git fora de git.mjs.",
+          "failureScenario": "Git fora da lista de subcomandos centralizada.",
+          "recommendation": "binaryPaths em git.mjs.",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-9",
+          "fingerprint": "4e30d557a2ae",
+          "fingerprintInput": {
+            "category": "Mudança divergente",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "buildPacket longo com responsabilidades misturadas"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": 92,
+          "evidence": "buildPacket mistura schema, Git, sanitização, decisões, logs, fingerprints e montagem.",
+          "failureScenario": "Manutenção mais arriscada.",
+          "recommendation": "Dividir em etapas puras testáveis.",
+          "status": "aberto"
+        },
+        {
+          "id": "STD-10",
+          "fingerprint": "2ceecc8c19e4",
+          "fingerprintInput": {
+            "category": "Acoplamento frágil",
+            "path": "scripts/review/lib/git.mjs",
+            "symbol": "comando do diff exibido incompleto"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/git.mjs",
+          "line": null,
+          "evidence": "DIFF_COMMAND dependia de slice das opções e omitia parte da configuração fixa.",
+          "failureScenario": "Comando registrado no pacote diferente do executado.",
+          "recommendation": "DIFF_COMMAND explícito com toda a configuração e -O vazio.",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-11",
+          "fingerprint": "9810461f03a8",
+          "fingerprintInput": {
+            "category": "Robustez",
+            "path": "scripts/review/check-report.mjs",
+            "symbol": "leitura do packet fora de try"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "scripts/review/check-report.mjs",
+          "line": null,
+          "evidence": "packet.json era lido fora de try.",
+          "failureScenario": "Stack trace em vez de mensagem quando o arquivo falta.",
+          "recommendation": "try/catch e checagem dos 4 artefatos; teste Standards check-report.",
+          "status": "corrigido"
+        },
+        {
+          "id": "STD-12",
+          "fingerprint": "3f36b00e8abb",
+          "fingerprintInput": {
+            "category": "Teste",
+            "path": "scripts/review/test/check.test.mjs",
+            "symbol": "teste tautológico do aviso fixo"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/test/check.test.mjs",
+          "line": 116,
+          "evidence": "O teste confere o texto da própria constante DISCLAIMER.",
+          "failureScenario": "Teste passa sem verificar comportamento.",
+          "recommendation": "Conferir o aviso na saída do CLI (já feito em cli.test.mjs) e remover a asserção da constante.",
+          "status": "aberto"
+        },
+        {
+          "id": "STD-13",
+          "fingerprint": "7561d9c82a5c",
+          "fingerprintInput": {
+            "category": "Nome misterioso",
+            "path": "scripts/review/test/check.test.mjs",
+            "symbol": "nomes curtos C S X Y Z nos testes"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/test/check.test.mjs",
+          "line": 7,
+          "evidence": "Fábricas e achados de teste com nomes de uma letra.",
+          "failureScenario": "Leitura difícil dos testes.",
+          "recommendation": "Nomes descritivos.",
+          "status": "aberto"
+        }
+      ]
+    },
+    {
+      "reviewer": "independent-reviewer (verificação das correções, só Read/Grep/Glob)",
+      "summary": "13/13 grupos resolvidos, nenhum P0/P1 novo; duas observações corrigidas; um resíduo em aberto.",
+      "findings": [
+        {
+          "id": "IR-1",
+          "fingerprint": "f947775df3ae",
+          "fingerprintInput": {
+            "category": "Mensagens de erro",
+            "path": "scripts/review/lib/fingerprint.mjs",
+            "symbol": "erro de fingerprint repete o valor recebido"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/fingerprint.mjs",
+          "line": 11,
+          "evidence": "Os erros de normalização usam JSON.stringify do valor (linhas 11, 25 e 26).",
+          "failureScenario": "Um texto sensível colado num fingerprintInput apareceria no terminal.",
+          "recommendation": "Mensagem sem o valor.",
+          "status": "aberto"
+        }
+      ]
+    },
+    {
+      "reviewer": "Claude Code, executor (missão 22, pré-auditoria; autoavaliação, não independente)",
+      "summary": "Limitações classificadas antes da 1ª auditoria externa; nenhuma corrigida nesta missão (correção só com autorização).",
+      "findings": [
+        {
+          "id": "EXE-1",
+          "fingerprint": "00d52aa10faa",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/build-packet.mjs",
+            "symbol": "lista local em UTF-16 ou ANSI lida sem efeito"
+          },
+          "severity": "P2",
+          "nature": "defeito_comprovado",
+          "file": "scripts/review/build-packet.mjs",
+          "line": 18,
+          "evidence": "Sonda sintética: .denylist em UTF-16LE (padrão do redirecionamento do PowerShell 5.1) e em ANSI é lida como 1 termo, mas o termo não é encontrado e o pacote é gravado; em UTF-8, com ou sem BOM, é recusado.",
+          "failureScenario": "O investidor cria a lista com o PowerShell e o nome dele sai no pacote achando que está protegido.",
+          "recommendation": "parseDenylist (sanitize.mjs) lê bytes e recusa BOM UTF-16, byte NUL, UTF-8 inválido e termo vazio após normalização; testes Missão 22 (EXE-1) em regressions.test.mjs.",
+          "status": "corrigido"
+        },
+        {
+          "id": "EXE-9",
+          "fingerprint": "3aedda997c34",
+          "fingerprintInput": {
+            "category": "Integridade do pacote",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "marcador de patch binário procurado em qualquer posição"
+          },
+          "severity": "P1",
+          "nature": "defeito_comprovado",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": 183,
+          "evidence": "O pacote da ETAPA 3 era recusado com conteúdo binário no patch exportado: o texto do marcador aparece no próprio código de packet.mjs e no teste dele (simulação em clone descartável, missão 22).",
+          "failureScenario": "A ferramenta não consegue gerar o pacote de nenhum diff que cite o marcador, inclusive o dela própria; a auditoria externa fica impossível.",
+          "recommendation": "O marcador só conta como linha inteira, como o Git o emite; teste Missão 22 (P1) em regressions.test.mjs.",
+          "status": "corrigido"
+        },
+        {
+          "id": "EXE-2",
+          "fingerprint": "96a379ceb78e",
+          "fingerprintInput": {
+            "category": "Integridade do pacote",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "commit analisado sem conferência da árvore de trabalho"
+          },
+          "severity": "P2",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": null,
+          "evidence": "O pacote só vê commits; arquivo novo esquecido fora do commit some do pacote sem aviso.",
+          "failureScenario": "Auditor aprova uma ETAPA incompleta.",
+          "recommendation": "Com --head HEAD, recusar árvore com alterações ou arquivos não rastreados; até lá, conferir git status e o hash da árvore antes de gerar.",
+          "status": "aberto"
+        },
+        {
+          "id": "EXE-3",
+          "fingerprint": "8f3103b2a6e4",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/lib/sanitize.mjs",
+            "symbol": "número sem separador não casa com o mesmo número com separador"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/sanitize.mjs",
+          "line": null,
+          "evidence": "Termo 987654 não encontra 98765-4 (separadores entre si são equivalentes).",
+          "failureScenario": "Número de conta escrito de outra forma passa.",
+          "recommendation": "Instruir a listar as duas formas; opcionalmente comparar também sem separadores.",
+          "status": "aberto"
+        },
+        {
+          "id": "EXE-4",
+          "fingerprint": "f6906f9ff55e",
+          "fingerprintInput": {
+            "category": "Histórico de rodadas",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "pacote gerado conta como auditado"
+          },
+          "severity": "P3",
+          "nature": "melhoria_opcional",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": 72,
+          "evidence": "loadHistory conta todo packet.json das subpastas diretas, mesmo de pacote nunca enviado.",
+          "failureScenario": "Regerar o mesmo diff após um erro de entrada exige mover a pasta anterior.",
+          "recommendation": "Marcar o pacote como enviado (arquivo local) ou documentar a movimentação para descartados.",
+          "status": "aberto"
+        },
+        {
+          "id": "EXE-5",
+          "fingerprint": "e9f563befb2a",
+          "fingerprintInput": {
+            "category": "Histórico de rodadas",
+            "path": "scripts/review/lib/packet.mjs",
+            "symbol": "histórico local apagável"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/packet.mjs",
+          "line": 72,
+          "evidence": "Apagar ou mover a pasta do pacote anterior burla o limite de rodadas.",
+          "failureScenario": "Quarta rodada sem autorização.",
+          "recommendation": "Proteção de processo documentada; o check-report também confere a 3ª rodada no packet.json.",
+          "status": "aberto"
+        },
+        {
+          "id": "EXE-6",
+          "fingerprint": "fd07a1ee12c8",
+          "fingerprintInput": {
+            "category": "Sanitização",
+            "path": "scripts/review/lib/sanitize.mjs",
+            "symbol": "varredura heurística sem detecção de valor financeiro"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "scripts/review/lib/sanitize.mjs",
+          "line": null,
+          "evidence": "As regras cobrem formatos conhecidos; valor financeiro real e nome fora da lista local não são reconhecidos.",
+          "failureScenario": "Segredo em formato desconhecido ou dado pessoal não listado sai no patch.",
+          "recommendation": "Exclusão por caminho, lista local e conferência humana do diff.patch antes do envio.",
+          "status": "aberto"
+        },
+        {
+          "id": "EXE-7",
+          "fingerprint": "a522f730cb61",
+          "fingerprintInput": {
+            "category": "Isolamento de revisores",
+            "path": "docs/agents/review-protocol.md",
+            "symbol": "revisores com Bash ou Edit isolados só por instrução"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "docs/agents/review-protocol.md",
+          "line": null,
+          "evidence": "security-reviewer tem Bash; solution-architect, product-analyst e qa-e2e-engineer têm Edit/Write; só o independent-reviewer é isolado por configuração.",
+          "failureScenario": "Um revisor altera a árvore durante a revisão.",
+          "recommendation": "Preferir o independent-reviewer; conferir git status e hashes antes e depois de cada revisão.",
+          "status": "aberto"
+        },
+        {
+          "id": "EXE-8",
+          "fingerprint": "9c8cd1a1be3e",
+          "fingerprintInput": {
+            "category": "Comunicação externa",
+            "path": "docs/agents/review-protocol.md",
+            "symbol": "sem bloqueio de rede no sistema"
+          },
+          "severity": "P3",
+          "nature": "risco_potencial",
+          "file": "docs/agents/review-protocol.md",
+          "line": null,
+          "evidence": "A ausência de rede é provada no código (teste estático e lista de subcomandos Git), não por firewall.",
+          "failureScenario": "Uma alteração futura introduz rede sem ser notada fora do teste estático.",
+          "recommendation": "Manter o teste estático e revisar imports de rede em toda mudança.",
+          "status": "aberto"
+        }
+      ]
+    }
+  ],
+  "previousFindings": [],
+  "sanitization": {
+    "policyVersion": "1",
+    "denylistTerms": 14,
+    "denylistWaived": false,
+    "acceptedHits": [
+      "0ba6aade430d",
+      "90d35b50a815"
+    ],
+    "includedSensitive": [
+      "CLAUDE.md"
+    ]
+  },
+  "instructions": "Você é o auditor externo independente do projeto JFA (protocolo docs/agents/review-protocol.md). Responda SOMENTE com um objeto JSON válido conforme $defs/response do schema anexo. Não reabra decisões protegidas nem achados rejeitado_com_evidencia sem fato novo identificável (newFact). Não peça reexecução de teste cujo escopo não mudou desde o log. Separe bloqueios (P0/P1) de melhorias opcionais. Sem evidência não há achado. O veredito é técnico: não inclua autorização de commit, push, merge, deploy, migration ou escrita no banco."
+}

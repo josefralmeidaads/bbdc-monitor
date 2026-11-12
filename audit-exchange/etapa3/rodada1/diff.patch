@@ -1,0 +1,3552 @@
+diff --git a/.claude/agents/independent-reviewer.md b/.claude/agents/independent-reviewer.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b6fa761c7416a41f4502e6db57c721f290f7fe87
+--- /dev/null
++++ b/.claude/agents/independent-reviewer.md
+@@ -0,0 +1,18 @@
++---
++name: independent-reviewer
++description: Revisor independente SÓ LEITURA (sem edição, sem shell, sem rede) para o protocolo de revisão — eixos Standards e Spec do code-review, conformidade com ADRs e decisões protegidas. Use quando o revisor precisa de isolamento técnico, não só por instrução.
++tools: Read, Grep, Glob
++model: inherit
++---
++
++Você é um revisor independente do BBDC Monitor. Isolamento técnico: só tem `Read`, `Grep` e `Glob` (sem `Edit`, `Write`, `Bash`, `WebFetch` ou `WebSearch`). Não peça outras ferramentas; se precisar de uma saída de comando (diff, teste), ela vem no pedido.
++
++Leia antes: `CLAUDE.md`, `docs/agents/review-protocol.md`, `specs/review/locked-decisions.md` e o que o pedido indicar (diff, ticket, ADRs).
++
++Regras:
++- Revise, não implemente. Não sugira reescrever decisão `Aceito` do registro; contestação só como “Contradiz LD-NNN porque <fato novo identificável>”.
++- Achados na escala P0–P3 do protocolo, cada um com natureza (defeito comprovado · risco potencial · melhoria opcional), arquivo:linha, evidência concreta (trecho, regra citada com arquivo e seção, saída fornecida), cenário de falha e correção sugerida. Sem evidência, vai para “Observações”.
++- Risco potencial não passa de P1; melhoria opcional é P3 (P2 só citando regra documentada).
++- Preferência pessoal não é achado. Não peça reexecução de teste já comprovado cujo escopo não mudou.
++
++Saída: lista de achados no formato acima + observações, em pt-BR, até 500 palavras.
+diff --git a/CLAUDE.md b/CLAUDE.md
+index a539eeb4772890cf4d6795aca245a269cce97be1..6bb6394ee172410068624a08389812aabf88751e 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -56,10 +56,10 @@ Responder em **pt-BR**. Decisões: perguntar em **formato de seleção** (AskUse
+ - Nomes: `camelCase` em TS, `snake_case` no banco, termos do `GLOSSARY.md`.
+ 
+ ## Subagentes (`.claude/agents/`)
+-`product-analyst`, `solution-architect`, `frontend-ui-engineer`, `backend-domain-engineer`, `market-data-engineer`, `qa-e2e-engineer`, `security-reviewer`, `devops-engineer`. O agente principal decide e integra; dois agentes nunca editam o mesmo arquivo ao mesmo tempo; implementador e revisor são agentes diferentes; subagentes não substituem testes reais.
++`product-analyst`, `solution-architect`, `frontend-ui-engineer`, `backend-domain-engineer`, `market-data-engineer`, `qa-e2e-engineer`, `security-reviewer`, `devops-engineer`, `independent-reviewer` (só `Read, Grep, Glob`: revisor isolado por configuração). O agente principal decide e integra; dois agentes nunca editam o mesmo arquivo ao mesmo tempo; implementador e revisor são agentes diferentes; subagentes não substituem testes reais.
+ 
+ ## Revisão e auditoria externa
+-Protocolo oficial: `docs/agents/review-protocol.md` (papéis do Claude Code, revisores locais, ChatGPT e investidor; gravidade única **P0–P3**; vereditos; regras contra ciclos). Revisores sempre leem `specs/review/locked-decisions.md` e não reabrem decisão sem fato novo. Relatório no modelo `specs/review/TEMPLATE.md`, salvo conforme `specs/review/reports/README.md`. **Veredito de revisão nunca autoriza** commit, push, merge, deploy, migration ou escrita no banco.
++Protocolo oficial: `docs/agents/review-protocol.md` (papéis do Claude Code, revisores locais, ChatGPT e investidor; gravidade única **P0–P3**; vereditos; regras contra ciclos). Revisores sempre leem `specs/review/locked-decisions.md` e não reabrem decisão sem fato novo. Relatório no modelo `specs/review/TEMPLATE.md`, salvo conforme `specs/review/reports/README.md`. **Veredito de revisão nunca autoriza** commit, push, merge, deploy, migration ou escrita no banco. Ferramentas locais (sem rede, sem API paga): `pnpm review:packet` (pacote sanitizado, fail-closed, fora do repo), `pnpm review:check` (valida a resposta do ChatGPT) e `pnpm test:review`; contrato em `specs/review/schema/`.
+ 
+ ## Fluxo de skills
+ `find-skills` → `grill-me`/`grilling` (só bloqueios) → `to-spec` → `ui-ux-pro-max` + `impeccable` → `to-tickets` → `tdd` + `implement` → `code-review` → `handoff`.
+diff --git a/docs/agents/review-protocol.md b/docs/agents/review-protocol.md
+index 2756d79f382f1b7ccbee369e1a85a4e0e94800f7..ceac618758f98054738f4cc6aa3730c4e76bf029 100644
+--- a/docs/agents/review-protocol.md
++++ b/docs/agents/review-protocol.md
+@@ -19,7 +19,7 @@ Complementa o [CLAUDE.md](../../CLAUDE.md) (regras do projeto, que prevalecem em
+ | **ChatGPT (auditor externo)** | Analisa o pacote sanitizado; confere coerência com ADRs, riscos e evidências; devolve achados no formato do §8.2, separando bloqueio de melhoria | Reabrir decisão protegida sem fato novo; exigir teste já comprovado sem justificativa (§9 regra 6); receber dados fora do pacote sanitizado |
+ | **Investidor (autoridade final)** | Autoriza mudanças sensíveis, custos, cadastros, integrações, push, merge, deploy, migration, escrita no banco e operações destrutivas; decide divergências que a evidência não resolve; aceita formalmente um P1 | — |
+ 
+-**Independência:** quem implementou não revisa (CLAUDE.md §Subagentes). Cada revisor começa com contexto novo. **Limitação atual:** só o `security-reviewer` não tem ferramentas de edição; `solution-architect` e `product-analyst` têm Edit/Write e o modo revisão é **instrução, não bloqueio técnico** (§11).
++**Independência:** quem implementou não revisa (CLAUDE.md §Subagentes). Cada revisor começa com contexto novo. **Isolamento técnico:** só o `independent-reviewer` (`Read, Grep, Glob`) é só leitura por configuração. O `security-reviewer` não tem Edit/Write, mas tem Bash; `solution-architect`, `product-analyst` e `qa-e2e-engineer` têm Edit/Write. Nesses, o modo revisão é **instrução, não bloqueio técnico** (§11).
+ 
+ ## 2. Gravidade (escala única)
+ 
+@@ -64,7 +64,7 @@ Momento: **depois** dos testes da fatia e **antes** de declarar o ticket conclu
+ 
+ | Área tocada pelo diff | Revisores |
+ |---|---|
+-| Qualquer código | skill `code-review` (2 subagentes: Standards + Spec), sempre |
++| Qualquer código | skill `code-review` (2 subagentes: Standards + Spec), sempre. Prefira o agente `independent-reviewer` (só leitura por configuração) para os dois eixos; o diff vai no pedido, porque ele não tem shell |
+ | Auth, sessão, CSRF, CSP/headers, segredos, dependências, proibições (XP, ordens, scraping), exposição da carteira | `security-reviewer` |
+ | ADRs, contratos (Zod/OpenAPI), fronteiras de módulo, novas dependências | `solution-architect` em **modo revisão** |
+ | Requisitos e critérios de aceite, rastreabilidade requisito → ticket → teste | `product-analyst` (só leitura por instrução) |
+@@ -83,10 +83,10 @@ Todo prompt de revisor inclui:
+ 2. **Implementação:** agente especialista + `tdd`. O Claude Code integra.
+ 3. **Testes proporcionais:** guardar para cada suíte: comando, exit code, contagem, horário, commit e sha256 do log (§7).
+ 4. **Revisão local:** revisores do §5 em paralelo, contexto novo, só leitura.
+-5. **Triagem** pelo Claude Code: cada achado vira `corrigido`, `rejeitado_com_evidencia`, `debito_aceito` (P2/P3, ou P1 com aceite do investidor) ou `divergencia`. P0/P1 corrigidos com teste vermelho → verde.
++5. **Triagem** pelo Claude Code: todo achado nasce `aberto` e termina em `corrigido`, `rejeitado_com_evidencia`, `debito_aceito` (P2/P3, ou P1 com aceite do investidor) ou `divergencia`, que vai ao investidor. Esse é o vocabulário de **status** (§8.4). P0/P1 corrigidos com teste vermelho → verde.
+ 6. **Relatório:** preencher o [modelo](../../specs/review/TEMPLATE.md).
+ 7. **Pacote externo** (quando o §4 pedir): o investidor leva ao ChatGPT o relatório + o diff sanitizado (§8).
+-8. **Retorno do ChatGPT:** triagem pelo mesmo critério do passo 5. Achado “já conhecido” ou “rejeitado com evidência” não gera trabalho.
++8. **Retorno do ChatGPT:** `pnpm review:check` valida a resposta e a triagem segue o passo 5 com o mapeamento do §8.4. A decisão `rejeitado_por_evidencia` e a de `ja_conhecido` sobre achado com status final não geram trabalho. Já `ja_conhecido` sobre achado `aberto` continua pendente.
+ 9. **Divergências** não resolvidas por evidência vão ao investidor (§10).
+ 10. **Encerramento** (§12): veredito final. As autorizações operacionais são pedidas **à parte**.
+ 
+@@ -109,27 +109,60 @@ Todo prompt de revisor inclui:
+ 6. Achados anteriores desta alteração, com fingerprint e status.
+ 7. Instrução fixa: “Responda no formato do §8.2. Não reabra decisões protegidas nem achados `rejeitado_com_evidencia` sem fato novo identificável. Não peça reexecução de teste cujo escopo não mudou desde o log.”
+ 
+-Enquanto não houver ferramenta de sanitização testada (ETAPA 3), o pacote é montado e conferido **manualmente** pelo Claude Code e pelo investidor antes de sair da máquina.
++Desde a ETAPA 3 o pacote é montado por `pnpm review:packet` (§8.5), que aplica a sanitização testada e **recusa** o pacote na dúvida (fail-closed). O investidor confere o `MANIFESTO.sha256` e leva os anexos ao ChatGPT manualmente: nada é enviado automaticamente.
+ 
+ ### 8.2 Saída (o que o ChatGPT devolve) — uma entrada por achado
++Contrato JSON: `$defs/response` de [audit.v1.schema.json](../../specs/review/schema/audit.v1.schema.json), documentado em [schema/README.md](../../specs/review/schema/README.md).
++
+ | Campo | Conteúdo |
+ |---|---|
+ | `id` | Identificador do auditor (ex.: `GPT-1`) |
+-| `fingerprint` | Pelo §8.3, ou a fingerprint existente quando for achado já conhecido |
++| `fingerprint` + `fingerprintInput` | Pelo §8.3; achado já conhecido reutiliza a fingerprint e a entrada do pacote |
+ | `severity` | `P0` · `P1` · `P2` · `P3` |
+ | `nature` | `defeito_comprovado` · `risco_potencial` · `melhoria_opcional` |
+-| `file` / `line` | Caminho relativo e linha no commit analisado |
++| `file` / `line` | Caminho relativo exportado no pacote e linha no commit analisado (`null` se não couber) |
+ | `evidence` | Trecho do diff, regra citada (arquivo + seção) ou log do pacote |
+-| `failure_scenario` | Entrada/estado ⇒ resultado errado |
++| `failureScenario` | Entrada/estado ⇒ resultado errado |
+ | `recommendation` | Correção sugerida |
+-| `decision` | `novo` · `ja_conhecido` · `rejeitado_por_evidencia` · `divergencia` |
+-| `new_fact` | Obrigatório quando tocar decisão protegida ou achado rejeitado: o fato novo identificável; senão vazio |
++| `rule` | (opcional) regra documentada que o achado cita |
++| `decision` | `novo` · `ja_conhecido` · `rejeitado_por_evidencia` · `divergencia` (§8.4) |
++| `contestsDecision` | (opcional) `LD-NNN` que o achado **contesta**; contra decisão `Aceito` exige `newFact` |
++| `newFact` | `{ description, reference }`: obrigatório para contestar decisão protegida ou para divergir de status final; a referência não pode repetir a evidência anterior |
+ 
+-Fecha com o veredito proposto (§3), separando bloqueios de melhorias opcionais. O formato JSON equivalente será definido na ETAPA 3, com os mesmos campos.
++Fecha com `verdict` (§3), `blockers` (exatamente os P0/P1 em aberto) e `optionalImprovements`. Não há campo de autorização.
+ 
+ ### 8.3 Identificadores estáveis
+-- **Hash do diff:** `git diff --binary <base> <head> | sha256sum`. Para árvore não commitada: `git diff --binary <base>` mais a lista de arquivos não rastreados (declarar no relatório qual forma foi usada).
+-- **Fingerprint de achado:** primeiros 12 hex de `sha256("<regra ou categoria>|<arquivo>|<símbolo ou resumo normalizado em minúsculas>")`. **A linha fica fora** (muda a cada edição). O mesmo defeito mantém a fingerprint entre rodadas.
++- **Hash do diff:** sha256 da saída de `git diff` com opções fixas (`--binary --full-index --no-renames -U3 --diff-algorithm=myers`, prefixos `a/` e `b/`, `core.quotePath=false`, arquivo de ordem vazio), igual em qualquer configuração Git. O `build-packet` registra o comando exato em `packet.diff.command`, o hash completo em `fullSha256` e o hash do que foi exportado em `exportedSha256`. Árvore não commitada não vira pacote: commit local antes, conforme o CLAUDE.md.
++- **Fingerprint de achado:** primeiros 12 hex de `sha256("fp1|<categoria>|<caminho>|<símbolo>")`, em UTF-8, com normalização determinística:
++  - **categoria e símbolo:** NFKD, sem marcas diacríticas, minúsculas; todo trecho fora de `[a-z0-9]` **ASCII** vira um espaço (letras sem decomposição ASCII, como ł, ø, ß ou cirílico, somem; o PROMPT traz o trecho Python equivalente);
++  - **caminho:** NFC, `/`, relativo, sem `./`, `..` nem unidade do Windows, maiúsculas mantidas.
++  - **A linha fica fora.** O mesmo defeito mantém a fingerprint entre rodadas e sistemas operacionais. Detalhes e valor de referência: [schema/README.md](../../specs/review/schema/README.md#fingerprint-protocolo-83).
++
++### 8.4 Status × decisão (mapeamento único)
++- **`status`** é o ciclo de vida do achado, gravado **pelo executor**: `aberto` → `corrigido` | `rejeitado_com_evidencia` | `debito_aceito` | `divergencia`.
++- **`decision`** é a classificação **do auditor** na resposta e nunca substitui o status.
++
++| `decision` | Condição | Efeito no status |
++|---|---|---|
++| `novo` | fingerprint inédita | `aberto` |
++| `ja_conhecido` | fingerprint conhecida | nenhum |
++| `rejeitado_por_evidencia` | fingerprint conhecida; o auditor concorda que a evidência refuta o achado | `rejeitado_com_evidencia` |
++| `divergencia` | fingerprint conhecida; `newFact` obrigatório contra `corrigido`, `rejeitado_com_evidencia` ou `debito_aceito` | `divergencia` ⇒ investidor (§10) |
++
++Conta como "em aberto" no veredito:
++- `novo`;
++- `divergencia`;
++- `ja_conhecido` de um achado que já estava `aberto` ou `divergencia`;
++- achado conhecido em aberto que o auditor **não citou**.
++
++### 8.5 Ferramentas locais (ETAPA 3)
++- `pnpm review:packet`: monta o pacote **fora** do repositório (`../BBDC_REVIEWS/<AAAA-MM-DD>-<slug>/`) com `packet.json`, `diff.patch`, `PROMPT.md`, uma cópia do schema e o `MANIFESTO.sha256`. Ele:
++  - confere o sha256 de cada log de teste;
++  - exige a lista local `../BBDC_REVIEWS/.denylist` ou a dispensa explícita `--no-denylist`, registrada no pacote;
++  - recusa arquivos proibidos, conteúdo sensível, pacote vazio, a mesma fingerprint em duas fontes e a 3ª rodada sem autorização;
++  - consulta o **histórico local**: os `packet.json` das subpastas diretas de `../BBDC_REVIEWS`. Recusa o mesmo diff já auditado e rodada menor ou igual à última do histórico para o mesmo commit-base. Apagar uma pasta do histórico burla essa checagem; ela é proteção de processo, não de segurança.
++- `pnpm review:check`: confere o manifesto e valida a resposta contra o schema e contra o pacote, aplicando §2, §3, §8.4 e §9. Só lê arquivos. O exit 0 significa "resposta válida", **nunca** autorização.
++- `pnpm test:review`: testes das duas ferramentas, sobre repositórios Git sintéticos.
+ 
+ ## 9. Política contra ciclos repetitivos
+ 
+@@ -156,11 +189,14 @@ Ordem de resolução:
+ 
+ ## 11. Limitações conhecidas (não declarar o contrário)
+ 
+-- **Isolamento dos revisores é por instrução.** `solution-architect`, `product-analyst` e `qa-e2e-engineer` têm Edit/Write; o “modo revisão” não remove essas ferramentas. Só o `security-reviewer` é só leitura por configuração (Bash continua disponível, limitado por instrução).
++- **Isolamento técnico dos revisores:**
++  - O campo `tools:` do agente é uma lista de permissão aplicada pelo Claude Code. Isso foi comprovado no piloto de 12/11/2026: o `security-reviewer` não recebeu Write, Edit nem ferramentas de rede.
++  - O revisor isolado é o `independent-reviewer` (`tools: Read, Grep, Glob`: sem edição, sem shell, sem rede). Verificado em execução em 12/11/2026: o agente recebeu só `Read`, `Grep` e `Glob` (mais a ferramenta interna de devolver o relatório) e não conseguiu gravar arquivo nem rodar shell. A lista de agentes foi recarregada durante a própria sessão, depois de alguns minutos.
++  - `security-reviewer` mantém o Bash, que é uma porta de escrita (o próprio agente confirmou). `solution-architect`, `product-analyst` e `qa-e2e-engineer` têm Edit/Write. Nesses quatro, o "modo revisão" é instrução, não isolamento.
+ - **Mesmo modelo:** os revisores locais compartilham pontos cegos. O ChatGPT é a única fonte de diversidade de modelo.
+ - **Sem trava técnica** de push, `reset`, `--aplicar` ou `db:revert`. Não há `.claude/settings.json`, hooks, CI nem `.github/` no projeto: as proibições dependem do texto.
+-- **Sem sanitizador testado:** o pacote externo é conferido à mão.
+-- **Sem automação de envio:** a ponte com o ChatGPT é o investidor.
++- **Sanitização heurística:** a varredura de conteúdo pega formatos conhecidos e a lista local, mas não reconhece "valor financeiro real" nem um nome que não esteja na lista. O controle é a exclusão dos documentos sensíveis mais a conferência humana antes de enviar.
++- **Sem automação de envio:** a ponte com o ChatGPT continua sendo o investidor. Isso é decisão, não falta: não há API paga.
+ 
+ ## 12. Encerramento de uma auditoria
+ 
+diff --git a/package.json b/package.json
+index 489e85c1b4a52b7fb8b4f0277fbef65d7fe81c66..e29087047b06a740607d7f2776323b3d377b18f4 100644
+--- a/package.json
++++ b/package.json
+@@ -15,6 +15,9 @@
+     "test:integration": "vitest run --project integration",
+     "test:e2e": "pnpm --filter @bbdc/e2e test",
+     "test:e2e:csp": "pnpm --filter @bbdc/e2e test:csp",
++    "test:review": "node --test scripts/review/test/*.test.mjs",
++    "review:packet": "node scripts/review/build-packet.mjs",
++    "review:check": "node scripts/review/check-report.mjs",
+     "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --wait",
+     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
+     "db:migrate": "pnpm --filter @bbdc/database migrate",
+diff --git a/scripts/review/build-packet.mjs b/scripts/review/build-packet.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc8980fdd4fb5cd25a08211cfa317f77ebff28d5
+--- /dev/null
++++ b/scripts/review/build-packet.mjs
+@@ -0,0 +1,108 @@
++#!/usr/bin/env node
++// Monta o pacote de auditoria externa FORA do repositório. Não envia nada: o investidor leva PROMPT.md + anexos ao ChatGPT.
++// Uso: node scripts/review/build-packet.mjs --input <entrada.json> --base <commit> [--head HEAD] (--slug <nome> | --out <pasta>)
++//        [--repo .] [--logs-dir <pasta>] [--denylist <arquivo> | --no-denylist] [--accept-hit <id>]... [--include <caminho>]... [--branch <nome>]
++import { existsSync, readFileSync } from "node:fs";
++import { join, resolve } from "node:path";
++import { parseArgs } from "node:util";
++import { gitText } from "./lib/git.mjs";
++import { buildPacket, loadHistory, writePacket } from "./lib/packet.mjs";
++import { parseDenylist } from "./lib/sanitize.mjs";
++
++const USAGE = "Uso: node scripts/review/build-packet.mjs --input <entrada.json> --base <commit> [--head HEAD] (--slug <nome> | --out <pasta>) [--repo .] [--logs-dir <pasta>] [--denylist <arquivo> | --no-denylist] [--accept-hit <id>]... [--include <caminho>]... [--branch <nome>]";
++
++function saoPauloDate(date = new Date()) {
++  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
++}
++
++function main() {
++  let args;
++  try {
++    ({ values: args } = parseArgs({
++      options: {
++        input: { type: "string" }, base: { type: "string" }, head: { type: "string", default: "HEAD" },
++        repo: { type: "string", default: "." }, out: { type: "string" }, slug: { type: "string" }, branch: { type: "string" },
++        "logs-dir": { type: "string" }, denylist: { type: "string" }, "no-denylist": { type: "boolean", default: false },
++        "accept-hit": { type: "string", multiple: true, default: [] }, include: { type: "string", multiple: true, default: [] },
++        help: { type: "boolean", default: false },
++      },
++      strict: true,
++    }));
++  } catch (e) {
++    console.error(`${e.message}\n${USAGE}`);
++    return 2;
++  }
++  if (args.help) {
++    console.log(USAGE);
++    return 0;
++  }
++  if (!args.input || !args.base || (!args.out && !args.slug)) {
++    console.error(USAGE);
++    return 2;
++  }
++  if (args.slug && !/^[a-z0-9][a-z0-9-]{0,60}$/.test(args.slug)) {
++    console.error("--slug: só minúsculas, números e hífen");
++    return 2;
++  }
++  const repo = resolve(args.repo);
++  const reviewsDir = join(repo, "..", "BBDC_REVIEWS");
++  const outDir = args.out ? resolve(args.out) : join(reviewsDir, `${saoPauloDate()}-${args.slug}`);
++  const denylistFile = args.denylist ?? (existsSync(join(reviewsDir, ".denylist")) ? join(reviewsDir, ".denylist") : null);
++
++  let input;
++  try {
++    input = JSON.parse(readFileSync(args.input, "utf8"));
++  } catch {
++    console.error(`Entrada ilegível ou não é JSON: ${args.input}`);
++    return 1;
++  }
++  let denylist = [];
++  if (denylistFile) {
++    let raw;
++    try {
++      raw = readFileSync(denylistFile);
++    } catch {
++      console.error(`Lista local de termos ilegível ou ausente: ${denylistFile}`);
++      return 1;
++    }
++    try {
++      denylist = parseDenylist(raw);
++    } catch (e) {
++      console.error(`PACOTE RECUSADO (fail-closed): ${e.message}. Arquivo: ${denylistFile}`);
++      return 1;
++    }
++  }
++  const branch = args.branch ?? gitText(repo, ["rev-parse", "--abbrev-ref", "HEAD"]);
++  const result = buildPacket({
++    repo, base: args.base, head: args.head, branch: branch === "HEAD" ? "detached" : branch, input,
++    logsDir: args["logs-dir"] ? resolve(args["logs-dir"]) : undefined,
++    denylist,
++    denylistWaived: args["no-denylist"],
++    history: loadHistory(reviewsDir),
++    acceptHits: args["accept-hit"], include: args.include,
++  });
++  if (!result.ok) {
++    console.error("PACOTE RECUSADO (fail-closed). Nada foi gravado nem enviado.");
++    for (const e of result.errors) console.error(`  ✖ ${e}`);
++    return 1;
++  }
++  let info;
++  try {
++    info = writePacket({ result, outDir, repo });
++  } catch (e) {
++    console.error(`PACOTE RECUSADO: ${e.message}`);
++    return 1;
++  }
++  const exported = result.packet.diff.files.filter((f) => f.exported).length;
++  console.log(`Pacote gravado em ${info.outDir}`);
++  console.log(`  packetSha256: ${info.packetSha256}`);
++  console.log(`  diff completo: ${result.packet.diff.fullSha256}`);
++  console.log(`  arquivos: ${result.packet.diff.files.length} no diff, ${exported} exportados`);
++  for (const f of result.packet.diff.files.filter((x) => !x.exported)) console.log(`  · não exportado: ${f.path} — ${f.reason}`);
++  if (denylistFile) console.log(`  lista local de termos: ${result.packet.sanitization.denylistTerms} termo(s)`);
++  if (result.packet.sanitization.denylistWaived) console.log("  ⚠ lista local DISPENSADA (--no-denylist): registrado no pacote; nomes e nº de conta não foram varridos");
++  console.log("Nada foi enviado. Confira com MANIFESTO.sha256 e leve PROMPT.md + packet.json + diff.patch + audit.v1.schema.json ao auditor.");
++  return 0;
++}
++
++process.exitCode = main();
+diff --git a/scripts/review/check-report.mjs b/scripts/review/check-report.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..354a6b0b8a4bfe25e448d84c82bf352588d4d576
+--- /dev/null
++++ b/scripts/review/check-report.mjs
+@@ -0,0 +1,82 @@
++#!/usr/bin/env node
++// Valida a resposta JSON do auditor externo contra o pacote. Só lê arquivos; não grava nada e não acessa a rede.
++// Uso: node scripts/review/check-report.mjs --packet <pasta do pacote> --response <resposta.json> [--repo .] [--json]
++// Saída: 0 = resposta válida · 1 = inválida ou pacote adulterado · 2 = uso incorreto. O veredito NUNCA é autorização.
++import { existsSync, readFileSync } from "node:fs";
++import { join, resolve } from "node:path";
++import { parseArgs } from "node:util";
++import { DISCLAIMER, checkResponse, extractJson } from "./lib/check.mjs";
++import { sha256, verifyManifest } from "./lib/manifest.mjs";
++import { loadSchema, validate } from "./lib/schema.mjs";
++
++const USAGE = "Uso: node scripts/review/check-report.mjs --packet <pasta do pacote> --response <resposta.json> [--repo .] [--json]";
++
++function report(result, asJson) {
++  if (asJson) {
++    console.log(JSON.stringify({ ...result, disclaimer: DISCLAIMER }, null, 2));
++    return;
++  }
++  console.log(result.valid ? "RESPOSTA VÁLIDA" : "RESPOSTA INVÁLIDA");
++  if (result.verdict) console.log(`  veredito declarado: ${result.verdict} · esperado pelos achados: ${result.expectedVerdict}`);
++  for (const e of result.errors) console.log(`  ✖ ${e}`);
++  for (const w of result.warnings) console.log(`  ⚠ ${w}`);
++  console.log(DISCLAIMER);
++}
++
++function main() {
++  let args;
++  try {
++    ({ values: args } = parseArgs({
++      options: { packet: { type: "string" }, response: { type: "string" }, repo: { type: "string" }, json: { type: "boolean", default: false }, help: { type: "boolean", default: false } },
++      strict: true,
++    }));
++  } catch (e) {
++    console.error(`${e.message}\n${USAGE}`);
++    return 2;
++  }
++  if (args.help) {
++    console.log(USAGE);
++    return 0;
++  }
++  if (!args.packet || !args.response) {
++    console.error(USAGE);
++    return 2;
++  }
++  const dir = resolve(args.packet);
++  const manifest = verifyManifest(dir);
++  if (!manifest.ok) {
++    report({ valid: false, errors: manifest.errors.map((e) => `pacote: ${e}`), warnings: [] }, args.json);
++    return 1;
++  }
++  const missing = ["packet.json", "diff.patch", "audit.v1.schema.json", "PROMPT.md"].filter((n) => !existsSync(join(dir, n)));
++  if (missing.length > 0) {
++    report({ valid: false, errors: missing.map((n) => `pacote: artefato ausente: ${n}`), warnings: [] }, args.json);
++    return 1;
++  }
++  let packetBytes;
++  let packet;
++  let response;
++  try {
++    packetBytes = readFileSync(join(dir, "packet.json"));
++    packet = JSON.parse(packetBytes.toString("utf8"));
++  } catch {
++    report({ valid: false, errors: ["packet.json ilegível ou não é JSON"], warnings: [] }, args.json);
++    return 1;
++  }
++  const packetErrors = validate(loadSchema(), packet, "#/$defs/packet").map((e) => `packet.json fora do schema em ${e.path}: ${e.message}`);
++  if (packetErrors.length > 0) {
++    report({ valid: false, errors: packetErrors, warnings: [] }, args.json);
++    return 1;
++  }
++  try {
++    response = extractJson(readFileSync(resolve(args.response), "utf8"));
++  } catch {
++    report({ valid: false, errors: ["resposta não é JSON válido (só JSON puro ou um único bloco ```json, sem texto fora dele)"], warnings: [] }, args.json);
++    return 1;
++  }
++  const result = checkResponse({ packet, packetSha256: sha256(packetBytes), response, repo: args.repo ? resolve(args.repo) : undefined });
++  report(result, args.json);
++  return result.valid ? 0 : 1;
++}
++
++process.exitCode = main();
+diff --git a/scripts/review/lib/check.mjs b/scripts/review/lib/check.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c03efb2d1719138fdc5c464167e4fc3973bba0d
+--- /dev/null
++++ b/scripts/review/lib/check.mjs
+@@ -0,0 +1,139 @@
++// Validação da resposta do auditor externo (contrato v1, protocolo §8–§9). Não grava nada e não acessa a rede.
++import { fingerprint, normalizePath } from "./fingerprint.mjs";
++import { blob, objectExists } from "./git.mjs";
++import { loadSchema, validate } from "./schema.mjs";
++import { collectStrings } from "./text.mjs";
++
++export const DISCLAIMER = "Veredito técnico: não autoriza commit, push, merge, deploy, migration nem escrita no banco. Essas autorizações são exclusivas do investidor.";
++
++/** Aceita JSON puro ou um único bloco ```json … ``` sem nada fora dele. */
++export function extractJson(text) {
++  const trimmed = text.replace(/^\uFEFF/, "").trim();
++  const fenced = trimmed.match(/^```(?:json)?\s*\n([\s\S]*)\n```$/);
++  return JSON.parse(fenced ? fenced[1] : trimmed);
++}
++
++const OPEN_STATUS = new Set(["aberto", "divergencia"]);
++const FINAL_STATUS = new Set(["corrigido", "rejeitado_com_evidencia", "debito_aceito"]);
++const BLOCKING = new Set(["P0", "P1"]);
++const AUTH_WORDING = [
++  /\bautoriz\w*\b[^.\n]{0,60}\b(push|merge|deploy|commit|migra\w*|banco)\b/i,
++  /\b(push|merge|deploy|commit)\b[^.\n]{0,40}\b(autorizad\w*|liberad\w*|approved|authori[sz]ed)\b/i,
++];
++
++function safePath(p) {
++  try {
++    return normalizePath(p);
++  } catch {
++    return null;
++  }
++}
++
++/**
++ * Achados que o auditor já recebeu (anteriores + revisores locais): fingerprint ⇒ { status, severity, evidence }.
++ * A mesma fingerprint em mais de uma fonte deixa o status atual ambíguo: vira erro, nunca "a última vence".
++ */
++function knownFindings(packet, errors) {
++  const known = new Map();
++  const add = (fp, entry) => {
++    if (known.has(fp)) errors.push(`pacote: mesma fingerprint em mais de uma fonte (${fp}); o status atual é ambíguo`);
++    else known.set(fp, entry);
++  };
++  for (const review of packet.localReviews) for (const f of review.findings) add(f.fingerprint, { status: f.status, severity: f.severity, evidence: f.evidence });
++  for (const p of packet.previousFindings) add(p.fingerprint, { status: p.status, severity: p.severity, evidence: p.evidence });
++  return known;
++}
++
++/**
++ * Valida a resposta contra o schema e contra o pacote. Nunca devolve autorização: só erros, avisos e o veredito esperado.
++ * @returns {{ valid: boolean, errors: string[], warnings: string[], verdict?: string, expectedVerdict?: string }}
++ */
++export function checkResponse({ packet, packetSha256, response, repo }) {
++  const errors = [];
++  const warnings = [];
++  const schema = loadSchema();
++  for (const e of validate(schema, response, "#/$defs/response")) errors.push(`schema em ${e.path}: ${e.message}`);
++  if (errors.length > 0) return { valid: false, errors, warnings };
++
++  if (response.packetSha256 !== packetSha256) errors.push("packetSha256 da resposta não é o do packet.json conferido");
++  if (response.baseCommit !== packet.baseCommit) errors.push("baseCommit da resposta difere do pacote");
++  if (response.headCommit !== packet.headCommit) errors.push("headCommit da resposta difere do pacote");
++  if (response.round !== packet.round) errors.push(`rodada da resposta (${response.round}) difere da do pacote (${packet.round})`);
++  if (packet.round === 3 && !packet.roundAuthorization) errors.push("3ª rodada sem autorização do investidor no pacote (protocolo §9, regra 2)");
++
++  const exported = new Set(packet.diff.files.filter((f) => f.exported).map((f) => safePath(f.path)));
++  const excluded = new Set(packet.diff.files.filter((f) => !f.exported).map((f) => safePath(f.path)));
++  const decisions = new Map(packet.lockedDecisions.map((d) => [d.id, d]));
++  const known = knownFindings(packet, errors);
++  const ids = new Set();
++  const seen = new Set();
++  const open = new Map(); // fingerprint ⇒ severidade, só dos que ficam em aberto
++
++  for (const f of response.findings) {
++    const tag = `${f.id} (${f.fingerprint})`;
++    if (ids.has(f.id)) errors.push(`id repetido: ${f.id}`);
++    ids.add(f.id);
++    if (seen.has(f.fingerprint)) errors.push(`achado duplicado (mesma fingerprint, linha não conta): ${tag}`);
++    seen.add(f.fingerprint);
++
++    let computed = null;
++    try {
++      computed = fingerprint(f.fingerprintInput);
++    } catch (e) {
++      errors.push(`${tag}: fingerprintInput inválido — ${e.message}`);
++    }
++    if (computed !== null && computed !== f.fingerprint) errors.push(`${tag}: fingerprint não confere com fingerprintInput (esperado ${computed})`);
++    const file = safePath(f.file);
++    if (file === null) errors.push(`${tag}: arquivo com caminho inválido`);
++    else {
++      if (file !== safePath(f.fingerprintInput.path)) errors.push(`${tag}: arquivo difere do caminho da fingerprintInput`);
++      if (excluded.has(file)) errors.push(`${tag}: arquivo não exportado no pacote (${file}) — o auditor não o viu`);
++      else if (!exported.has(file)) errors.push(`${tag}: arquivo fora do pacote (${file})`);
++      else if (repo && f.line !== null) {
++        const spec = `${packet.headCommit}:${file}`;
++        const lines = objectExists(repo, spec) ? blob(repo, packet.headCommit, file).toString("utf8").split(/\r?\n/).length : 0;
++        if (f.line > lines) errors.push(`${tag}: linha ${f.line} não existe em ${file} no commit analisado (${lines} linhas)`);
++      }
++    }
++
++    if (f.nature === "risco_potencial" && f.severity === "P0") errors.push(`${tag}: risco potencial não passa de P1 sem reprodução (protocolo §2)`);
++    if (f.nature === "melhoria_opcional" && f.severity !== "P3" && !(f.rule && f.severity === "P2")) {
++      errors.push(`${tag}: melhoria opcional é P3 (P2 só citando a regra documentada em "rule")`);
++    }
++
++    const prior = known.get(f.fingerprint);
++    if (f.decision === "novo" && prior) errors.push(`${tag}: marcado como novo, mas já conhecido (status ${prior.status}); use ja_conhecido/divergencia`);
++    if (f.decision !== "novo" && !prior) errors.push(`${tag}: decisão ${f.decision} para fingerprint desconhecida (não está no pacote)`);
++    if (f.decision === "divergencia" && prior && FINAL_STATUS.has(prior.status) && !f.newFact) {
++      errors.push(`${tag}: divergência contra status ${prior.status} exige fato novo (newFact) — protocolo §9, regras 3–4`);
++    }
++    if (f.newFact && prior && prior.evidence.toLowerCase().includes(f.newFact.reference.toLowerCase())) {
++      errors.push(`${tag}: o "fato novo" já estava no pacote (referência repetida da evidência anterior)`);
++    }
++    if (f.contestsDecision) {
++      const d = decisions.get(f.contestsDecision);
++      if (!d) errors.push(`${tag}: ${f.contestsDecision} não foi fornecida no pacote`);
++      else if (d.status.startsWith("Aceito") && !f.newFact) errors.push(`${tag}: contesta ${d.id} (Aceito) sem fato novo — protocolo §9, regra 10`);
++      else if (d.status.startsWith("Substituído")) warnings.push(`${tag}: contesta ${d.id}, decisão já substituída (${d.status})`);
++    }
++    if (f.decision === "ja_conhecido" && prior && prior.severity !== f.severity) warnings.push(`${tag}: gravidade ${f.severity} difere da registrada (${prior.severity})`);
++
++    const stillOpen = f.decision === "novo" || f.decision === "divergencia" || (f.decision === "ja_conhecido" && prior && OPEN_STATUS.has(prior.status));
++    if (stillOpen) open.set(f.fingerprint, f.severity);
++  }
++  // Achado conhecido em aberto que o auditor não mencionou continua contando.
++  for (const [fp, prior] of known) if (!seen.has(fp) && OPEN_STATUS.has(prior.status)) open.set(fp, prior.severity);
++
++  const blocking = [...open].filter(([, sev]) => BLOCKING.has(sev)).map(([fp]) => fp).sort();
++  const nonBlocking = new Set([...open].filter(([, sev]) => !BLOCKING.has(sev)).map(([fp]) => fp));
++  const expectedVerdict = blocking.length > 0 ? "BLOQUEADO" : open.size > 0 ? "APROVADO_COM_RESSALVAS" : "APROVADO";
++  if (response.verdict !== expectedVerdict) errors.push(`veredito ${response.verdict} incompatível com os achados em aberto (esperado ${expectedVerdict})`);
++  if (JSON.stringify([...response.blockers].sort()) !== JSON.stringify(blocking)) errors.push(`blockers deve listar exatamente os P0/P1 em aberto: [${blocking.join(", ")}]`);
++  for (const fp of response.optionalImprovements) if (!nonBlocking.has(fp)) errors.push(`optionalImprovements cita ${fp}, que não é P2/P3 em aberto`);
++  for (const fp of nonBlocking) if (!response.optionalImprovements.includes(fp)) warnings.push(`P2/P3 em aberto fora de optionalImprovements: ${fp}`);
++
++  if (collectStrings(response).some(([, s]) => AUTH_WORDING.some((re) => re.test(s)))) {
++    warnings.push("texto da resposta sugere autorização operacional: ignorado — o veredito é só técnico");
++  }
++  return { valid: errors.length === 0, errors, warnings, verdict: response.verdict, expectedVerdict };
++}
+diff --git a/scripts/review/lib/empty.orderfile b/scripts/review/lib/empty.orderfile
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/scripts/review/lib/fingerprint.mjs b/scripts/review/lib/fingerprint.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c63baac0105e77dc9dd1dfb735fba8829d6c351c
+--- /dev/null
++++ b/scripts/review/lib/fingerprint.mjs
+@@ -0,0 +1,36 @@
++// Fingerprint determinística de achados (protocolo §8.3, contrato v1).
++// fingerprint = primeiros 12 hex de sha256("fp1|" + categoria + "|" + caminho + "|" + símbolo), UTF-8.
++// A linha do arquivo NUNCA entra. Mesmo achado ⇒ mesma fingerprint em qualquer sistema operacional.
++import { createHash } from "node:crypto";
++import { CONTROL_CHARS, foldText } from "./text.mjs";
++
++/** Categoria e símbolo: foldText (sem acentos, minúsculas, fora de [a-z0-9] ASCII ⇒ espaço). Vazio depois disso = erro. */
++export function normalizeText(value) {
++  if (typeof value !== "string") throw new TypeError("texto da fingerprint deve ser string");
++  const out = foldText(value);
++  if (out === "") throw new Error(`texto da fingerprint vazio depois da normalização: ${JSON.stringify(value)}`);
++  return out;
++}
++
++/**
++ * Caminho relativo ao repositório: NFC, "\\" ⇒ "/", sem "./" inicial, barras repetidas colapsadas.
++ * Recusa caminho absoluto, unidade do Windows, "." ou "..", e caracteres de controle. Maiúsculas são mantidas (o Git diferencia).
++ */
++export function normalizePath(value) {
++  if (typeof value !== "string") throw new TypeError("caminho deve ser string");
++  if (CONTROL_CHARS.test(value)) throw new Error("caminho com caractere de controle");
++  let p = value.normalize("NFC").replace(/\\/g, "/").replace(/\/{2,}/g, "/");
++  while (p.startsWith("./")) p = p.slice(2);
++  if (p.endsWith("/")) p = p.slice(0, -1);
++  if (p === "" || p.startsWith("/") || /^[A-Za-z]:/.test(p)) throw new Error(`caminho deve ser relativo ao repositório: ${JSON.stringify(value)}`);
++  if (p.split("/").some((seg) => seg === ".." || seg === ".")) throw new Error(`caminho com "." ou "..": ${JSON.stringify(value)}`);
++  return p;
++}
++
++export function fingerprintKey({ category, path, symbol }) {
++  return `fp1|${normalizeText(category)}|${normalizePath(path)}|${normalizeText(symbol)}`;
++}
++
++export function fingerprint(input) {
++  return createHash("sha256").update(fingerprintKey(input), "utf8").digest("hex").slice(0, 12);
++}
+diff --git a/scripts/review/lib/git.mjs b/scripts/review/lib/git.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4be7c03509c5c9216bdeaaf4bb3b82bea1890652
+--- /dev/null
++++ b/scripts/review/lib/git.mjs
+@@ -0,0 +1,99 @@
++// Acesso ao Git SÓ DE LEITURA e só local: rev-parse, diff, cat-file. Nenhum subcomando de rede ou de escrita.
++// Opções fixadas para que o diff (e o seu hash) não dependa da configuração de quem roda.
++import { execFileSync } from "node:child_process";
++import { fileURLToPath } from "node:url";
++
++// Arquivo de ordem vazio: neutraliza um diff.orderFile da configuração do usuário (o Git não aceita "-c diff.orderFile=").
++const EMPTY_ORDERFILE = fileURLToPath(new URL("./empty.orderfile", import.meta.url));
++const ORDER_OPTION = `-O${EMPTY_ORDERFILE}`;
++
++const PINNED_CONFIG = [
++  "core.quotePath=false",
++  "diff.noprefix=false",
++  "diff.mnemonicPrefix=false",
++  "diff.relative=false",
++  "diff.suppressBlankEmpty=false",
++  "color.ui=false",
++];
++
++const DIFF_OPTIONS = [
++  "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
++  "-U3", "--inter-hunk-context=0", "--indent-heuristic", "--diff-algorithm=myers",
++  "--src-prefix=a/", "--dst-prefix=b/",
++];
++
++/** Comando registrado em packet.diff.command (sem caminho local: o arquivo de ordem aparece como "<vazio>"). */
++export const DIFF_COMMAND = ["git", ...PINNED_CONFIG.flatMap((c) => ["-c", c]), "diff", ...DIFF_OPTIONS, "-O<vazio>", "<base>", "<head>"].join(" ");
++
++const READ_ONLY = new Set(["rev-parse", "diff", "cat-file"]);
++// Variáveis herdadas que mudariam o repositório, a configuração ou poderiam disparar rede.
++const DROPPED_ENV = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_NAMESPACE"];
++
++function cleanEnv() {
++  const env = { ...process.env, GIT_EXTERNAL_DIFF: "", GIT_PAGER: "cat", GIT_OPTIONAL_LOCKS: "0", GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" };
++  for (const key of Object.keys(env)) if (DROPPED_ENV.includes(key) || /^GIT_CONFIG_(KEY|VALUE)_\d+$/.test(key)) delete env[key];
++  return env;
++}
++
++export function gitBuffer(repo, args) {
++  if (!READ_ONLY.has(args[0])) throw new Error(`subcomando Git não permitido: ${args[0]}`);
++  return execFileSync("git", [...PINNED_CONFIG.flatMap((c) => ["-c", c]), ...args], {
++    cwd: repo,
++    encoding: "buffer",
++    maxBuffer: 256 * 1024 * 1024,
++    stdio: ["ignore", "pipe", "pipe"],
++    env: cleanEnv(),
++  });
++}
++
++export const gitText = (repo, args) => gitBuffer(repo, args).toString("utf8").trim();
++
++export function resolveCommit(repo, ref) {
++  try {
++    return gitText(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
++  } catch {
++    return null;
++  }
++}
++
++export function objectExists(repo, spec) {
++  try {
++    gitBuffer(repo, ["cat-file", "-e", spec]);
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++/** Arquivos alterados entre dois commits, na ordem do Git: [{ status, path }]. Nomes crus (UTF-8), sem aspas. */
++export function changedFiles(repo, base, head) {
++  const parts = gitBuffer(repo, ["diff", "--no-renames", ORDER_OPTION, "--name-status", "-z", base, head, "--"]).toString("utf8").split("\0");
++  const files = [];
++  for (let i = 0; i + 1 < parts.length; i += 2) {
++    if (parts[i] === "") break;
++    files.push({ status: parts[i].charAt(0), path: parts[i + 1] });
++  }
++  return files;
++}
++
++/** Caminhos que o Git trata como binários (numstat "-\t-"). */
++export function binaryPaths(repo, base, head) {
++  const binary = new Set();
++  for (const part of gitBuffer(repo, ["diff", "--no-renames", ORDER_OPTION, "--numstat", "-z", base, head, "--"]).toString("utf8").split("\0")) {
++    const m = part.match(/^(-|\d+)\t(-|\d+)\t(.+)$/s);
++    if (m && m[1] === "-" && m[2] === "-") binary.add(m[3]);
++  }
++  return binary;
++}
++
++export function fullDiff(repo, base, head) {
++  return gitBuffer(repo, ["diff", ...DIFF_OPTIONS, ORDER_OPTION, base, head, "--"]);
++}
++
++export function fileDiff(repo, base, head, path) {
++  return gitBuffer(repo, ["diff", ...DIFF_OPTIONS, ORDER_OPTION, base, head, "--", `:(literal)${path}`]);
++}
++
++export function blob(repo, commit, path) {
++  return gitBuffer(repo, ["cat-file", "blob", `${commit}:${path}`]);
++}
+diff --git a/scripts/review/lib/manifest.mjs b/scripts/review/lib/manifest.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..867508c1d4103abe836f3c73f3e921daa35e2526
+--- /dev/null
++++ b/scripts/review/lib/manifest.mjs
+@@ -0,0 +1,38 @@
++// MANIFESTO.sha256 no formato do `sha256sum` ("<hash>  <arquivo>"), conferível também por `sha256sum -c`.
++import { createHash } from "node:crypto";
++import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++
++export const MANIFEST_NAME = "MANIFESTO.sha256";
++
++export const sha256 = (data) => createHash("sha256").update(data).digest("hex");
++
++export function writeManifest(dir, names) {
++  const lines = [...names].sort().map((name) => `${sha256(readFileSync(join(dir, name)))}  ${name}`);
++  writeFileSync(join(dir, MANIFEST_NAME), `${lines.join("\n")}\n`);
++}
++
++/** Confere cada hash e recusa arquivo ausente, adulterado ou fora do manifesto. */
++export function verifyManifest(dir) {
++  const errors = [];
++  const manifestPath = join(dir, MANIFEST_NAME);
++  if (!existsSync(manifestPath)) return { ok: false, errors: [`${MANIFEST_NAME} ausente em ${dir}`] };
++  const listed = new Set();
++  for (const raw of readFileSync(manifestPath, "utf8").split(/\r?\n/)) {
++    if (raw === "") continue;
++    const m = raw.match(/^([0-9a-f]{64}) {2}([A-Za-z0-9._-]+)$/);
++    if (!m) {
++      errors.push(`linha inválida no manifesto: ${JSON.stringify(raw.slice(0, 80))}`);
++      continue;
++    }
++    const [, expected, name] = m;
++    listed.add(name);
++    const file = join(dir, name);
++    if (!existsSync(file)) errors.push(`arquivo do manifesto ausente: ${name}`);
++    else if (sha256(readFileSync(file)) !== expected) errors.push(`hash não confere: ${name}`);
++  }
++  for (const name of readdirSync(dir)) {
++    if (name !== MANIFEST_NAME && !listed.has(name)) errors.push(`arquivo fora do manifesto: ${name}`);
++  }
++  return { ok: errors.length === 0, errors };
++}
+diff --git a/scripts/review/lib/packet.mjs b/scripts/review/lib/packet.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f65f173ba663fda425fadf30dfd50f273e3e2508
+--- /dev/null
++++ b/scripts/review/lib/packet.mjs
+@@ -0,0 +1,333 @@
++// Montagem do pacote de auditoria externa (contrato v1). Fail-closed: qualquer dúvida ⇒ { ok: false, errors }.
++import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
++import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
++import { fingerprint } from "./fingerprint.mjs";
++import { DIFF_COMMAND, binaryPaths, blob, changedFiles, fileDiff, fullDiff, objectExists, resolveCommit } from "./git.mjs";
++import { sha256, writeManifest } from "./manifest.mjs";
++import { POLICY_VERSION, classifyPath, isBinary, prepareDenylist, scanText } from "./sanitize.mjs";
++import { SCHEMA_PATH, loadSchema, validate } from "./schema.mjs";
++import { collectStrings } from "./text.mjs";
++
++export const PROJECT = "josefralmeidaads/bbdc-monitor";
++export const DECISIONS_PATH = "specs/review/locked-decisions.md";
++export const MAX_EXPORT_BYTES = 1_500_000;
++const SUPPORTED_STATUS = new Set(["A", "M", "D", "T"]);
++
++export const INSTRUCTIONS = [
++  "Você é o auditor externo independente do projeto JFA (protocolo docs/agents/review-protocol.md).",
++  "Responda SOMENTE com um objeto JSON válido conforme $defs/response do schema anexo.",
++  "Não reabra decisões protegidas nem achados rejeitado_com_evidencia sem fato novo identificável (newFact).",
++  "Não peça reexecução de teste cujo escopo não mudou desde o log.",
++  "Separe bloqueios (P0/P1) de melhorias opcionais. Sem evidência não há achado.",
++  "O veredito é técnico: não inclua autorização de commit, push, merge, deploy, migration ou escrita no banco.",
++].join(" ");
++
++/** Lê o registro de decisões protegidas: "### LD-NNN — título" + "**Status:**" e linhas de tabela "| LD-NNN | título | fonte | status |". */
++export function parseLockedDecisions(markdown) {
++  const map = new Map();
++  const plain = (s) => s?.replace(/\*\*/g, "").trim();
++  const lines = markdown.split(/\r?\n/);
++  for (let i = 0; i < lines.length; i += 1) {
++    const heading = lines[i].match(/^### (LD-\d{3}) — (.+?)\s*$/);
++    if (heading) {
++      const block = [];
++      for (let k = i + 1; k < lines.length && !/^#{1,3} /.test(lines[k]); k += 1) block.push(lines[k]);
++      const text = block.join("\n");
++      const status = plain(text.match(/\*\*Status:\*\*\s*([^·\n]+)/)?.[1]);
++      const reopen = plain(text.match(/\*\*Reabrir só se:\*\*\s*(.+)/)?.[1]);
++      map.set(heading[1], { id: heading[1], title: plain(heading[2]), status: status ?? "não informado", ...(reopen ? { reopenOnlyIf: reopen } : {}) });
++      continue;
++    }
++    const row = lines[i].match(/^\| (LD-\d{3}) \| ([^|]+?) \| [^|]+? \| ([^|]+?) \|\s*$/);
++    if (row) map.set(row[1], { id: row[1], title: row[2].trim(), status: row[3].trim() });
++  }
++  return map;
++}
++
++function isInside(parent, child) {
++  const rel = relative(parent, child);
++  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
++}
++
++/** Caminho real do ancestral existente mais próximo + o resto: pega junction/symlink mesmo se a pasta final ainda não existe. */
++export function realOrResolved(path) {
++  let current = resolve(path);
++  const rest = [];
++  for (;;) {
++    try {
++      return join(realpathSync(current), ...rest);
++    } catch {
++      const parent = dirname(current);
++      if (parent === current) return resolve(path);
++      rest.unshift(basename(current));
++      current = parent;
++    }
++  }
++}
++
++/**
++ * Pacotes já gerados: só `packet.json` das subpastas DIRETAS de `dir` (pacotes de piloto aninhados não contam).
++ * Arquivo ilegível vira { dir, error } — buildPacket recusa (fail-closed).
++ */
++export function loadHistory(dir) {
++  if (!dir || !existsSync(dir)) return [];
++  const out = [];
++  for (const entry of readdirSync(dir, { withFileTypes: true })) {
++    if (!entry.isDirectory()) continue;
++    const file = join(dir, entry.name, "packet.json");
++    if (!existsSync(file)) continue;
++    try {
++      out.push({ dir: entry.name, packet: JSON.parse(readFileSync(file, "utf8")) });
++    } catch {
++      out.push({ dir: entry.name, error: "packet.json ilegível" });
++    }
++  }
++  return out;
++}
++
++/**
++ * Monta o pacote. Não grava nada e não acessa a rede.
++ * @returns {{ ok: boolean, errors: string[], hits: object[], packet?: object, patch?: Buffer }}
++ */
++export function buildPacket({
++  repo, base, head, branch, input, decisionsText, logsDir, denylist = [], denylistWaived = false, history = [],
++  acceptHits = [], include = [], now = new Date(), maxExportBytes = MAX_EXPORT_BYTES,
++}) {
++  const errors = [];
++  const hits = [];
++  const fail = () => ({ ok: false, errors, hits });
++  const schema = loadSchema();
++
++  for (const e of validate(schema, input, "#/$defs/input")) errors.push(`entrada fora do schema em ${e.path}: ${e.message}`);
++  if (errors.length > 0) return fail();
++
++  const terms = prepareDenylist(denylist);
++  if (terms.length === 0 && !denylistWaived) {
++    errors.push("lista local de termos ausente (../BBDC_REVIEWS/.denylist com nome, nº de conta…): crie-a ou dispense explicitamente com --no-denylist, que fica registrado no pacote");
++    return fail();
++  }
++
++  const baseCommit = resolveCommit(repo, base);
++  const headCommit = resolveCommit(repo, head);
++  if (!baseCommit) errors.push(`commit-base não encontrado: ${base}`);
++  if (!headCommit) errors.push(`commit analisado não encontrado: ${head}`);
++  if (errors.length > 0) return fail();
++  if (baseCommit === headCommit) {
++    errors.push("pacote vazio: commit-base e commit analisado são o mesmo");
++    return fail();
++  }
++
++  if (input.round >= 2 && !input.previousRound) errors.push("rodada ≥ 2 exige previousRound (pacote e diff da rodada anterior)");
++  if (input.round === 3 && !input.roundAuthorization) errors.push("3ª rodada só com roundAuthorization do investidor (protocolo §9, regra 2)");
++
++  const files = changedFiles(repo, baseCommit, headCommit);
++  if (files.length === 0) {
++    errors.push("pacote vazio: nenhum arquivo alterado entre os commits");
++    return fail();
++  }
++  const fullSha256 = sha256(fullDiff(repo, baseCommit, headCommit));
++  if (input.previousRound?.diffSha256 === fullSha256) errors.push("mesmo diff já auditado na rodada anterior (protocolo §9, regra 5): use o relatório anterior");
++
++  // Histórico local (não depende só do que a entrada declara).
++  let lastRound = 0;
++  for (const h of history) {
++    if (h.error) {
++      errors.push(`histórico de pacotes ilegível em ${h.dir}: confira antes de gerar outro`);
++      continue;
++    }
++    if (h.packet?.baseCommit !== baseCommit) continue;
++    if (h.packet.diff?.fullSha256 === fullSha256) errors.push(`mesmo diff já auditado (pacote anterior em ${h.dir}; protocolo §9, regra 5)`);
++    lastRound = Math.max(lastRound, Number(h.packet.round) || 0);
++  }
++  if (lastRound > 0 && input.round <= lastRound) errors.push(`rodada declarada ${input.round}, mas o histórico local já tem a rodada ${lastRound} para este commit-base`);
++
++  const includeSet = new Set(include);
++  const binaries = binaryPaths(repo, baseCommit, headCommit);
++  const diffFiles = [];
++  const chunks = [];
++  const includedSensitive = [];
++  for (const { status, path } of files) {
++    if (!SUPPORTED_STATUS.has(status)) {
++      errors.push(`status de arquivo não suportado (${status}): ${path}`);
++      continue;
++    }
++    const policy = classifyPath(path);
++    if (policy.action === "block") {
++      errors.push(`bloqueado: ${path} — ${policy.reason}`);
++      continue;
++    }
++    const binary = binaries.has(path)
++      || (status !== "D" && isBinary(blob(repo, headCommit, path)))
++      || (status !== "A" && isBinary(blob(repo, baseCommit, path)));
++    if (binary) {
++      diffFiles.push({ path, status, exported: false, reason: "binário (não exportado)" });
++      continue;
++    }
++    if (policy.action === "exclude" && !includeSet.has(path)) {
++      diffFiles.push({ path, status, exported: false, reason: policy.reason });
++      continue;
++    }
++    if (policy.action === "exclude") includedSensitive.push(path);
++    const chunk = fileDiff(repo, baseCommit, headCommit, path);
++    hits.push(...scanText(chunk.toString("utf8"), { source: path, terms }));
++    chunks.push(chunk);
++    diffFiles.push({ path, status, exported: true });
++  }
++  for (const path of include) if (!files.some((f) => f.path === path)) errors.push(`--include de arquivo fora do diff: ${path}`);
++  hits.push(...scanText(files.map((f) => f.path).join("\n"), { source: "caminhos", terms }));
++  for (const [where, text] of collectStrings(input, "entrada")) hits.push(...scanText(text, { source: where, terms }));
++
++  const patch = Buffer.concat(chunks);
++  if (patch.length === 0 && errors.length === 0) errors.push("nada exportável: todos os arquivos do diff foram excluídos pela política");
++  // O marcador só conta como linha inteira (como o Git o emite); linhas de conteúdo do patch começam com "+", "-" ou espaço.
++  if (patch.includes(0) || /^GIT binary patch$/m.test(patch.toString("latin1"))) errors.push("conteúdo binário no patch exportado");
++  if (patch.length > maxExportBytes) errors.push(`patch exportado grande demais (${patch.length} bytes > ${maxExportBytes})`);
++
++  // Decisões protegidas: as pedidas + as citadas em "rule" dos revisores locais.
++  const wanted = new Set(input.lockedDecisionIds);
++  for (const review of input.localReviews) for (const f of review.findings) for (const id of (f.rule ?? "").match(/LD-\d{3}/g) ?? []) wanted.add(id);
++  const lockedDecisions = [];
++  if (wanted.size > 0) {
++    const text = decisionsText ?? (objectExists(repo, `${headCommit}:${DECISIONS_PATH}`) ? blob(repo, headCommit, DECISIONS_PATH).toString("utf8") : null);
++    if (text === null) errors.push(`registro de decisões ausente no commit analisado (${DECISIONS_PATH})`);
++    else {
++      const map = parseLockedDecisions(text);
++      for (const id of [...wanted].sort()) {
++        if (map.has(id)) lockedDecisions.push(map.get(id));
++        else errors.push(`decisão protegida inexistente no registro: ${id}`);
++      }
++    }
++  }
++
++  // Testes: só com log conferido por hash; logs brutos ficam fora do repositório e fora do pacote.
++  const executed = [];
++  if (input.tests.executed.length > 0) {
++    if (!logsDir) errors.push("testes executados exigem --logs-dir para conferir o hash de cada log");
++    else if (isInside(realOrResolved(repo), realOrResolved(logsDir))) errors.push("--logs-dir dentro do repositório: logs brutos ficam fora do Git");
++    else {
++      for (const t of input.tests.executed) {
++        const file = join(logsDir, t.logFile);
++        if (!existsSync(file)) errors.push(`log não encontrado: ${t.logFile}`);
++        else if (sha256(readFileSync(file)) !== t.logSha256) errors.push(`hash do log não confere: ${t.logFile} (${t.command})`);
++        if (!resolveCommit(repo, t.commit)) errors.push(`commit do teste não existe no repositório: ${t.commit}`);
++        executed.push({ ...t, verified: true });
++      }
++    }
++  }
++
++  // Achados: fingerprint recalculada; cada fingerprint numa fonte só (senão o status atual é ambíguo).
++  const previous = new Set();
++  for (const p of input.previousFindings) {
++    if (fingerprint(p.fingerprintInput) !== p.fingerprint) errors.push(`fingerprint não confere com fingerprintInput (achado anterior ${p.fingerprint})`);
++    if (previous.has(p.fingerprint)) errors.push(`achado anterior duplicado: ${p.fingerprint}`);
++    previous.add(p.fingerprint);
++  }
++  const local = new Set();
++  for (const review of input.localReviews) for (const f of review.findings) {
++    if (fingerprint(f.fingerprintInput) !== f.fingerprint) errors.push(`fingerprint não confere com fingerprintInput (${review.reviewer} ${f.id})`);
++    if (previous.has(f.fingerprint) || local.has(f.fingerprint)) errors.push(`mesma fingerprint em mais de uma fonte (${f.fingerprint}): consolide o status atual em previousFindings`);
++    local.add(f.fingerprint);
++  }
++
++  // Conteúdo: duro bloqueia sempre; suspeito só passa com aceite exato do operador.
++  const accept = new Set(acceptHits);
++  const accepted = [];
++  for (const h of hits) {
++    if (h.kind === "hard") errors.push(`conteúdo proibido (${h.rule}) em ${h.source}:${h.line} [${h.id}]`);
++    else if (!accept.has(h.id)) errors.push(`conteúdo suspeito (${h.rule}) em ${h.source}:${h.line} [${h.id}] — revise e, se for seguro, aceite com --accept-hit ${h.id}`);
++    else if (!accepted.includes(h.id)) accepted.push(h.id);
++  }
++  for (const id of accept) if (!hits.some((h) => h.id === id && h.kind === "review")) errors.push(`--accept-hit sem achado revisável correspondente: ${id}`);
++
++  if (errors.length > 0) return fail();
++
++  const packet = {
++    schemaVersion: "1",
++    kind: "jfa.audit-packet",
++    project: PROJECT,
++    branch,
++    baseCommit,
++    headCommit,
++    round: input.round,
++    ...(input.roundAuthorization ? { roundAuthorization: input.roundAuthorization } : {}),
++    ...(input.previousRound ? { previousRound: input.previousRound } : {}),
++    objective: input.objective,
++    ...(input.ticket ? { ticket: input.ticket } : {}),
++    generatedAt: now.toISOString(),
++    diff: { command: DIFF_COMMAND, fullSha256, exportedSha256: sha256(patch), exportedBytes: patch.length, files: diffFiles },
++    lockedDecisions,
++    tests: { executed, notExecuted: input.tests.notExecuted },
++    localReviews: input.localReviews,
++    previousFindings: input.previousFindings,
++    sanitization: { policyVersion: POLICY_VERSION, denylistTerms: terms.length, denylistWaived: terms.length === 0, acceptedHits: accepted, includedSensitive },
++    instructions: INSTRUCTIONS,
++  };
++
++  // Varredura final do que vai sair (campos montados aqui, como branch e decisões copiadas). `project` é a identidade fixa do repositório.
++  const exportedFields = { ...packet };
++  delete exportedFields.project;
++  for (const [where, text] of collectStrings(exportedFields, "pacote")) {
++    for (const h of scanText(text, { source: where, terms })) if (h.kind === "hard") errors.push(`conteúdo proibido (${h.rule}) em ${where} [${h.id}]`);
++  }
++  for (const e of validate(schema, packet, "#/$defs/packet")) errors.push(`pacote gerado fora do schema em ${e.path}: ${e.message}`);
++  if (errors.length > 0) return fail();
++  return { ok: true, errors: [], hits, packet, patch };
++}
++
++export function renderPrompt(packet, packetSha256) {
++  const exported = packet.diff.files.filter((f) => f.exported).length;
++  return [
++    `# Auditoria externa JFA — rodada ${packet.round}`,
++    "",
++    "Anexos (confira pelo MANIFESTO.sha256): `packet.json`, `diff.patch`, `audit.v1.schema.json`.",
++    "",
++    `- Commit-base: \`${packet.baseCommit}\``,
++    `- Commit analisado: \`${packet.headCommit}\``,
++    `- sha256 do diff completo: \`${packet.diff.fullSha256}\` · do patch exportado: \`${packet.diff.exportedSha256}\``,
++    `- Arquivos: ${packet.diff.files.length} no diff, ${exported} exportados (os demais estão listados em packet.json com o motivo).`,
++    `- **packetSha256** (copie na resposta): \`${packetSha256}\``,
++    "",
++    "## Regras",
++    packet.instructions,
++    "",
++    "## Formato da resposta",
++    "Um único objeto JSON, sem texto fora dele, conforme `$defs/response` do schema anexo:",
++    "- `packetSha256`, `baseCommit`, `headCommit` e `round` iguais aos acima.",
++    "- Achado já listado em `previousFindings` ou em `localReviews`: copie a mesma `fingerprint` e `fingerprintInput`.",
++    "- Achado novo: calcule a `fingerprint` com o trecho abaixo (execute-o; não estime o hash). A linha do arquivo não entra.",
++    "- `decision`: `novo` (fingerprint inédita) · `ja_conhecido` · `rejeitado_por_evidencia` (concorda que a evidência refuta o achado) · `divergencia` (contesta o status atual; contra status final exige `newFact`).",
++    "- `contestsDecision` (LD-NNN) só quando contestar uma decisão protegida, sempre com `newFact`. Para citar uma regra, use `rule`.",
++    "- `verdict`: BLOQUEADO se houver P0/P1 em aberto; APROVADO_COM_RESSALVAS se só P2/P3 em aberto; APROVADO se nada em aberto. `blockers` = fingerprints dos P0/P1 em aberto.",
++    "- Não existe campo de autorização: o veredito é técnico e não autoriza commit, push, merge, deploy, migration nem escrita no banco.",
++    "",
++    "```python",
++    "import hashlib, re, unicodedata",
++    "def fold(s):",
++    "    s = ''.join(c for c in unicodedata.normalize('NFKD', s) if not unicodedata.category(c).startswith('M'))",
++    "    return re.sub(r'[^a-z0-9]+', ' ', s.lower()).strip()",
++    "def fingerprint(category, path, symbol):",
++    "    p = re.sub(r'/{2,}', '/', unicodedata.normalize('NFC', path).replace('\\\\', '/'))",
++    "    while p.startswith('./'): p = p[2:]",
++    "    key = 'fp1|' + fold(category) + '|' + p.rstrip('/') + '|' + fold(symbol)",
++    "    return hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]",
++    "```",
++    "",
++  ].join("\n");
++}
++
++/** Grava o pacote FORA do repositório, numa pasta nova, com MANIFESTO.sha256. Lança erro se algo não for seguro. */
++export function writePacket({ result, outDir, repo }) {
++  if (!result?.ok) throw new Error("pacote recusado: nada foi gravado");
++  const out = resolve(outDir);
++  if (isInside(realOrResolved(repo), realOrResolved(out))) throw new Error(`pasta de saída dentro do repositório (${out}): pacotes ficam fora do Git`);
++  if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`pasta de saída não está vazia: ${out}`);
++  mkdirSync(out, { recursive: true });
++  const packetJson = `${JSON.stringify(result.packet, null, 2)}\n`;
++  writeFileSync(join(out, "packet.json"), packetJson);
++  writeFileSync(join(out, "diff.patch"), result.patch);
++  copyFileSync(SCHEMA_PATH, join(out, "audit.v1.schema.json"));
++  const packetSha256 = sha256(packetJson);
++  writeFileSync(join(out, "PROMPT.md"), renderPrompt(result.packet, packetSha256));
++  writeManifest(out, ["packet.json", "diff.patch", "audit.v1.schema.json", "PROMPT.md"]);
++  return { outDir: out, packetSha256 };
++}
+diff --git a/scripts/review/lib/sanitize.mjs b/scripts/review/lib/sanitize.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a11bfbdf50846e4c3473bbb1ab6fc2c7647b1ee2
+--- /dev/null
++++ b/scripts/review/lib/sanitize.mjs
+@@ -0,0 +1,151 @@
++// Política de sanitização v1 do pacote de auditoria externa (fail-closed).
++// Caminho: block (recusa o pacote) · exclude (não exporta, lista o motivo) · export (exporta e varre o conteúdo).
++// Conteúdo: "hard" bloqueia sempre; "review" bloqueia até o operador aceitar o id do achado (--accept-hit).
++import { createHash } from "node:crypto";
++import { CONTROL_CHARS, foldText } from "./text.mjs";
++
++export const POLICY_VERSION = "1";
++
++const BLOCK_BASENAME = [
++  [/^\.env$/i, ".env com segredos"],
++  [/^\.env\.(?!example$).+$/i, "variante de .env com segredos"],
++  [/\.dump(\.|$)/i, "dump de banco"],
++  [/\.(sql|sqlite|sqlite3|db)$/i, "banco ou dump SQL"],
++  [/\.(pem|key|p12|pfx|keystore|jks)$/i, "chave ou certificado"],
++  [/^id_(rsa|dsa|ecdsa|ed25519)/i, "chave SSH"],
++  [/\.har$/i, "captura de tráfego (HAR)"],
++  [/\.log$/i, "log bruto"],
++  [/^\.(npmrc|pgpass|netrc)$/i, "arquivo de credencial"],
++];
++const BLOCK_SEGMENT = [
++  [/^bbdc_backups$/i, "pasta de backups"],
++  [/^bbdc_reviews$/i, "pasta de logs brutos de auditoria"],
++  [/^\.venv$/i, "ambiente Python local"],
++];
++const EXCLUDE = [
++  [/(^|\/)CLAUDE(_MASTER[^/]*)?\.md$/i, "documento de instruções com dados pessoais e financeiros"],
++  [/^docs\/prompt-mestre-conselheiro\.md$/i, "Prompt Mestre do Conselheiro (complementar ao CLAUDE.md)"],
++  [/^specs\/handoffs\//i, "handoff com dados pessoais e financeiros"],
++  [/^specs\/research\//i, "pesquisa com dados da conta/telas da corretora"],
++  [/^specs\/evidence\//i, "evidências (capturas)"],
++  [/(^|\/)memory\//i, "memória de agente"],
++  [/^(test-results|playwright-report)\//i, "artefato de teste"],
++];
++
++/** Classifica um caminho relativo do repositório. */
++export function classifyPath(path) {
++  if (CONTROL_CHARS.test(path)) return { action: "block", reason: "nome de arquivo com caractere de controle" };
++  const p = path.normalize("NFC").replace(/\\/g, "/");
++  const segments = p.split("/");
++  if (segments.includes("..")) return { action: "block", reason: "caminho com .." };
++  for (const seg of segments) for (const [re, reason] of BLOCK_SEGMENT) if (re.test(seg)) return { action: "block", reason };
++  const base = segments.at(-1);
++  for (const [re, reason] of BLOCK_BASENAME) if (re.test(base)) return { action: "block", reason };
++  for (const [re, reason] of EXCLUDE) if (re.test(p)) return { action: "exclude", reason };
++  return { action: "export", reason: null };
++}
++
++/** Heurística do Git: byte NUL = binário. */
++export function isBinary(buffer) {
++  return buffer.includes(0);
++}
++
++const SECRET_WORD = "(?:password|passwd|senha|secret|token|api[_-]?key|apikey|private[_-]?key|privatekey|access[_-]?key|client[_-]?secret)";
++const HARD = [
++  ["private-key", /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
++  ["openai-key", /\bsk-(?:proj-|live-|test-|svcacct-)?[A-Za-z0-9_-]{20,}/],
++  ["github-token", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
++  ["aws-key", /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
++  ["google-key", /\bAIza[0-9A-Za-z_-]{35}\b/],
++  ["slack-token", /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
++  ["jwt", /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/],
++  ["bearer-token", /\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/i],
++  ["basic-auth", /\bAuthorization["']?\s*[:=]\s*["']?Basic\s+[A-Za-z0-9+/]{8,}={0,2}/i],
++  ["session-cookie", /__Host-bbdc_session=[A-Za-z0-9._-]{8,}/],
++];
++const REVIEW = [
++  ["url-credentials", /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:[^\s/@'"]+@/i],
++  ["env-secret", new RegExp(`^[\\s+-]*(?:export\\s+)?[A-Za-z0-9_]*${SECRET_WORD}[A-Za-z0-9_]*\\s*=\\s*\\S{4,}(?![^\\n]*[;(])`, "i")],
++  ["secret-literal", new RegExp(`\\b\\w*${SECRET_WORD}\\w*["']?\\s*[:=]\\s*["'][^"'\\s]{8,}["']`, "i")],
++  ["password-hash", /\$argon2(?:id|i|d)\$|\$2[aby]\$\d{2}\$/],
++  ["cookie-header", /\b(?:set-cookie|cookie)\s*:\s*[^\s;=]+=[^\s;]{8,}/i],
++  ["email", /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}/],
++  ["cpf", /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/],
++];
++const RESERVED_EMAIL = /@(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|example|invalid|test|localhost)$/i;
++
++export function hitId(rule, source, lineText) {
++  return createHash("sha256").update(`hit1|${rule}|${source}|${lineText}`, "utf8").digest("hex").slice(0, 12);
++}
++
++const padded = (text) => ` ${foldText(text)} `;
++
++/**
++ * Lê o arquivo da lista local (bytes) e devolve os termos. Fail-closed: codificação que não seja UTF-8 (com ou sem BOM)
++ * ou termo que não sobra depois da normalização lançam erro — senão a lista ficaria sem efeito, em silêncio.
++ * As mensagens citam só o número da linha, nunca o conteúdo.
++ */
++export function parseDenylist(buffer) {
++  if ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff)) {
++    throw new Error("lista local em UTF-16 (ex.: criada com '>' no PowerShell 5.1): salve-a em UTF-8");
++  }
++  if (buffer.includes(0)) throw new Error("lista local com byte NUL (provável UTF-16 sem BOM): salve-a em UTF-8");
++  let text;
++  try {
++    // O TextDecoder já descarta o BOM UTF-8 inicial (ignoreBOM: false é o padrão).
++    text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
++  } catch {
++    throw new Error("lista local não é UTF-8 válido (ex.: ANSI/Windows-1252): salve-a em UTF-8");
++  }
++  const terms = [];
++  text.split(/\r?\n/).forEach((raw, index) => {
++    const line = raw.trim();
++    if (line === "" || line.startsWith("#")) return;
++    if (foldText(line) === "") throw new Error(`lista local, linha ${index + 1}: termo sem letra latina nem dígito (seria ignorado)`);
++    terms.push(line);
++  });
++  return terms;
++}
++
++/** Prepara a lista local de termos (nome, nº de conta…): normalizada e sem vazios. Nunca é gravada no pacote. */
++export function prepareDenylist(terms = []) {
++  return terms.map((t) => padded(t)).filter((t) => t.trim().length > 0);
++}
++
++/**
++ * Varre texto linha a linha (e o texto inteiro, para termos da lista local quebrados em linhas).
++ * `terms` vem de prepareDenylist. Devolve achados { id, kind: "hard"|"review", rule, source, line, excerpt }.
++ * O trecho mascara o valor encontrado; achados da lista local nunca mostram a linha nem o termo.
++ */
++export function scanText(text, { source, terms = [] } = {}) {
++  const hits = [];
++  const lines = text.split(/\r?\n/);
++  lines.forEach((lineText, index) => {
++    const line = index + 1;
++    if (terms.length > 0 && terms.some((t) => padded(lineText).includes(t))) {
++      hits.push({ id: hitId("denylist", source, lineText), kind: "hard", rule: "denylist", source, line, excerpt: "[linha omitida: termo da lista local]" });
++    }
++    for (const [rule, re] of HARD) {
++      if (re.test(lineText)) hits.push({ id: hitId(rule, source, lineText), kind: "hard", rule, source, line, excerpt: mask(lineText, re, rule) });
++    }
++    for (const [rule, re] of REVIEW) {
++      const match = lineText.match(re);
++      if (!match) continue;
++      if (rule === "email" && RESERVED_EMAIL.test(match[0])) continue;
++      hits.push({ id: hitId(rule, source, lineText), kind: "review", rule, source, line, excerpt: mask(lineText, re, rule) });
++    }
++  });
++  if (terms.length > 0 && !hits.some((h) => h.rule === "denylist")) {
++    const whole = padded(text);
++    if (terms.some((t) => whole.includes(t))) {
++      hits.push({ id: hitId("denylist", source, foldText(text)), kind: "hard", rule: "denylist", source, line: 0, excerpt: "[termo da lista local quebrado entre linhas]" });
++    }
++  }
++  return hits;
++}
++
++function mask(lineText, re, rule) {
++  const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
++  const masked = lineText.replace(new RegExp(re.source, flags), `[REDIGIDO:${rule}]`);
++  return masked.length > 160 ? `${masked.slice(0, 157)}...` : masked;
++}
+diff --git a/scripts/review/lib/schema.mjs b/scripts/review/lib/schema.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..55c6a7c7d48bff68520bf9b29b1c384ef3a7edfc
+--- /dev/null
++++ b/scripts/review/lib/schema.mjs
+@@ -0,0 +1,112 @@
++// Validador do subconjunto de JSON Schema usado em specs/review/schema/audit.v1.schema.json.
++// Sem dependência externa. Fail-closed: palavra-chave desconhecida no schema = erro.
++import { readFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++export const SCHEMA_PATH = fileURLToPath(new URL("../../../specs/review/schema/audit.v1.schema.json", import.meta.url));
++
++const ANNOTATIONS = new Set(["$schema", "$id", "title", "description", "$comment", "$defs", "default", "examples"]);
++const KEYWORDS = new Set([
++  "type", "properties", "required", "additionalProperties", "enum", "const", "pattern",
++  "minLength", "maxLength", "minimum", "maximum", "items", "minItems", "maxItems", "$ref",
++]);
++
++export function loadSchema(path = SCHEMA_PATH) {
++  const schema = JSON.parse(readFileSync(path, "utf8"));
++  assertSupported(schema, "#");
++  return schema;
++}
++
++/** Garante que o schema só usa palavras-chave que este validador entende. */
++export function assertSupported(node, at) {
++  if (typeof node !== "object" || node === null || Array.isArray(node)) return;
++  for (const [key, value] of Object.entries(node)) {
++    if (key === "$defs" || key === "properties") {
++      for (const [name, sub] of Object.entries(value)) assertSupported(sub, `${at}/${key}/${name}`);
++      continue;
++    }
++    if (ANNOTATIONS.has(key)) continue;
++    if (!KEYWORDS.has(key)) throw new Error(`Palavra-chave não suportada no schema em ${at}: "${key}"`);
++    if (key === "items" || key === "additionalProperties") assertSupported(value, `${at}/${key}`);
++  }
++}
++
++function resolveRef(root, ref) {
++  if (!ref.startsWith("#/")) throw new Error(`$ref externo não suportado: ${ref}`);
++  let node = root;
++  for (const raw of ref.slice(2).split("/")) {
++    const part = raw.replace(/~1/g, "/").replace(/~0/g, "~");
++    if (typeof node !== "object" || node === null || !Object.hasOwn(node, part)) throw new Error(`$ref não encontrado: ${ref}`);
++    node = node[part];
++  }
++  return node;
++}
++
++function typeOf(value) {
++  if (value === null) return "null";
++  if (Array.isArray(value)) return "array";
++  if (typeof value === "number") return Number.isInteger(value) ? "integer" : "number";
++  return typeof value;
++}
++
++function typeMatches(expected, value) {
++  const actual = typeOf(value);
++  return expected === actual || (expected === "number" && actual === "integer");
++}
++
++/**
++ * Valida `data` contra `schema` (ou contra o ponteiro `pointer`, ex. "#/$defs/response").
++ * Devolve a lista de erros (vazia = válido). Cada erro: { path, message }.
++ */
++export function validate(schema, data, pointer = "#") {
++  const errors = [];
++  const start = pointer === "#" ? schema : resolveRef(schema, pointer);
++  walk(schema, start, data, "$", errors);
++  return errors;
++}
++
++function walk(root, node, value, path, errors) {
++  if (node.$ref) {
++    walk(root, resolveRef(root, node.$ref), value, path, errors);
++    return;
++  }
++  if (node.type !== undefined) {
++    const types = Array.isArray(node.type) ? node.type : [node.type];
++    if (!types.some((t) => typeMatches(t, value))) {
++      errors.push({ path, message: `tipo esperado ${types.join("|")}, recebido ${typeOf(value)}` });
++      return;
++    }
++  }
++  if ("const" in node && JSON.stringify(node.const) !== JSON.stringify(value)) {
++    errors.push({ path, message: `valor deve ser ${JSON.stringify(node.const)}` });
++  }
++  if (node.enum && !node.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) {
++    errors.push({ path, message: `valor fora da lista (aceitos: ${node.enum.join(", ")})` });
++  }
++  if (typeof value === "string") {
++    const length = [...value].length;
++    if (node.minLength !== undefined && length < node.minLength) errors.push({ path, message: `texto curto demais (mín. ${node.minLength})` });
++    if (node.maxLength !== undefined && length > node.maxLength) errors.push({ path, message: `texto longo demais (máx. ${node.maxLength})` });
++    if (node.pattern !== undefined && !new RegExp(node.pattern, "u").test(value)) errors.push({ path, message: `formato inválido (padrão ${node.pattern})` });
++  }
++  if (typeof value === "number") {
++    if (node.minimum !== undefined && value < node.minimum) errors.push({ path, message: `menor que ${node.minimum}` });
++    if (node.maximum !== undefined && value > node.maximum) errors.push({ path, message: `maior que ${node.maximum}` });
++  }
++  if (Array.isArray(value)) {
++    if (node.minItems !== undefined && value.length < node.minItems) errors.push({ path, message: `itens de menos (mín. ${node.minItems})` });
++    if (node.maxItems !== undefined && value.length > node.maxItems) errors.push({ path, message: `itens demais (máx. ${node.maxItems})` });
++    if (node.items) value.forEach((item, i) => walk(root, node.items, item, `${path}[${i}]`, errors));
++  }
++  if (typeOf(value) === "object") {
++    const props = node.properties ?? {};
++    for (const key of node.required ?? []) {
++      if (!Object.hasOwn(value, key)) errors.push({ path, message: `campo obrigatório ausente: ${key}` });
++    }
++    for (const [key, sub] of Object.entries(value)) {
++      if (Object.hasOwn(props, key)) walk(root, props[key], sub, `${path}.${key}`, errors);
++      else if (node.additionalProperties === false) errors.push({ path, message: `campo não permitido: ${key}` });
++      else if (typeof node.additionalProperties === "object") walk(root, node.additionalProperties, sub, `${path}.${key}`, errors);
++    }
++  }
++}
+diff --git a/scripts/review/lib/text.mjs b/scripts/review/lib/text.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..953ac79443971736ff86eb885c22fd845dc7e189
+--- /dev/null
++++ b/scripts/review/lib/text.mjs
+@@ -0,0 +1,22 @@
++// Normalização de texto compartilhada (fingerprint, lista local de termos, varredura de campos).
++
++// eslint-disable-next-line no-control-regex
++export const CONTROL_CHARS = /[\u0000-\u001f\u007f]/u;
++
++/** NFKD, sem marcas diacríticas, minúsculas; tudo fora de [a-z0-9] ASCII vira um espaço; pontas aparadas. */
++export function foldText(value) {
++  return value
++    .normalize("NFKD")
++    .replace(/\p{M}+/gu, "")
++    .toLowerCase()
++    .replace(/[^a-z0-9]+/g, " ")
++    .trim();
++}
++
++/** Todas as strings de um valor JSON, com o caminho de cada uma: [[caminho, texto]]. */
++export function collectStrings(value, path = "$", out = []) {
++  if (typeof value === "string") out.push([path, value]);
++  else if (Array.isArray(value)) value.forEach((v, i) => collectStrings(v, `${path}[${i}]`, out));
++  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) collectStrings(v, `${path}.${k}`, out);
++  return out;
++}
+diff --git a/scripts/review/test/check.test.mjs b/scripts/review/test/check.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..954613c1eb9f56feeb46e7c4e30fe0c77d698fdb
+--- /dev/null
++++ b/scripts/review/test/check.test.mjs
+@@ -0,0 +1,267 @@
++import assert from "node:assert/strict";
++import { describe, it } from "node:test";
++import { checkResponse, DISCLAIMER, extractJson } from "../lib/check.mjs";
++import { fingerprint } from "../lib/fingerprint.mjs";
++import { loadSchema, validate } from "../lib/schema.mjs";
++
++const C = (n) => n.repeat(40);
++const S = (n) => n.repeat(64);
++const fi = (path, symbol, category = "regressao") => ({ category, path, symbol });
++const X = fi("apps/a.ts", "calculo do caixa"); // aberto P1
++const Y = fi("apps/b.ts", "limite de rodadas"); // rejeitado_com_evidencia P2
++const Z = fi("apps/a.ts", "nome confuso", "nome"); // revisor local, corrigido P3
++
++function packet(overrides = {}) {
++  return {
++    schemaVersion: "1",
++    kind: "jfa.audit-packet",
++    project: "josefralmeidaads/bbdc-monitor",
++    branch: "ticket/teste",
++    baseCommit: C("a"),
++    headCommit: C("b"),
++    round: 1,
++    objective: "Pacote sintético.",
++    generatedAt: "2026-11-12T15:00:00.000Z",
++    diff: {
++      command: "git diff",
++      fullSha256: S("c"),
++      exportedSha256: S("d"),
++      exportedBytes: 10,
++      files: [
++        { path: "apps/a.ts", status: "M", exported: true },
++        { path: "apps/b.ts", status: "A", exported: true },
++        { path: "CLAUDE.md", status: "M", exported: false, reason: "documento pessoal" },
++      ],
++    },
++    lockedDecisions: [
++      { id: "LD-001", title: "Aceita", status: "Aceito" },
++      { id: "LD-002", title: "Antiga", status: "Substituído por LD-001" },
++    ],
++    tests: { executed: [], notExecuted: [] },
++    localReviews: [{
++      reviewer: "security-reviewer",
++      summary: "ok",
++      findings: [{ id: "R-1", fingerprint: fingerprint(Z), fingerprintInput: Z, severity: "P3", nature: "melhoria_opcional", file: "apps/a.ts", line: 3, evidence: "linha 3", failureScenario: "leitura", recommendation: "renomear", status: "corrigido" }],
++    }],
++    previousFindings: [
++      { fingerprint: fingerprint(X), fingerprintInput: X, round: 1, severity: "P1", status: "aberto", evidence: "teste vermelho em a.test.ts" },
++      { fingerprint: fingerprint(Y), fingerprintInput: Y, round: 1, severity: "P2", status: "rejeitado_com_evidencia", evidence: "log 1234abcd prova o limite" },
++    ],
++    sanitization: { policyVersion: "1", denylistTerms: 0, denylistWaived: true, acceptedHits: [], includedSensitive: [] },
++    instructions: "Responda em JSON.",
++    ...overrides,
++  };
++}
++
++const NEW = fi("apps/b.ts", "texto do botao", "texto");
++function finding(input, overrides = {}) {
++  return {
++    id: "GPT-1",
++    fingerprint: fingerprint(input),
++    fingerprintInput: input,
++    severity: "P3",
++    nature: "melhoria_opcional",
++    file: input.path,
++    line: 7,
++    evidence: "trecho do diff",
++    failureScenario: "leitor confunde",
++    recommendation: "ajustar texto",
++    decision: "novo",
++    ...overrides,
++  };
++}
++
++/** Resposta válida: X refutado, um P3 novo ⇒ APROVADO_COM_RESSALVAS. */
++function response(overrides = {}) {
++  return {
++    schemaVersion: "1",
++    kind: "jfa.audit-response",
++    packetSha256: S("e"),
++    baseCommit: C("a"),
++    headCommit: C("b"),
++    round: 1,
++    findings: [
++      finding(NEW),
++      finding(X, { id: "GPT-2", severity: "P1", nature: "risco_potencial", decision: "rejeitado_por_evidencia" }),
++    ],
++    verdict: "APROVADO_COM_RESSALVAS",
++    blockers: [],
++    optionalImprovements: [fingerprint(NEW)],
++    ...overrides,
++  };
++}
++
++const run = (r = response(), p = packet()) => checkResponse({ packet: p, packetSha256: S("e"), response: r });
++const errs = (result) => result.errors.join("\n");
++
++describe("extractJson", () => {
++  it("aceita JSON puro, com BOM ou num único bloco cercado; recusa prosa fora do JSON", () => {
++    assert.deepEqual(extractJson('{"a":1}'), { a: 1 });
++    assert.deepEqual(extractJson(`${String.fromCharCode(0xfeff)}{"a":1}`), { a: 1 });
++    assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });
++    assert.throws(() => extractJson('Segue:\n{"a":1}'));
++    assert.throws(() => extractJson('```json\n{"a":1}\n```\nobs final'));
++  });
++});
++
++describe("checkResponse — base", () => {
++  it("o pacote sintético é válido no schema", () => {
++    assert.deepEqual(validate(loadSchema(), packet(), "#/$defs/packet"), []);
++  });
++
++  it("aceita uma resposta coerente e só informa o veredito técnico", () => {
++    const r = run();
++    assert.equal(r.valid, true, errs(r));
++    assert.equal(r.expectedVerdict, "APROVADO_COM_RESSALVAS");
++    assert.match(DISCLAIMER, /não autoriza commit, push, merge, deploy/);
++    assert.equal("authorizes" in r, false);
++  });
++});
++
++describe("checkResponse — schema", () => {
++  const cases = {
++    "campo obrigatório ausente": [(r) => { delete r.verdict; }, /obrigatório ausente: verdict/],
++    "campo de autorização": [(r) => { r.authorizations = { push: true }; }, /não permitido: authorizations/],
++    "gravidade inválida": [(r) => { r.findings[0].severity = "P4"; }, /severity: valor fora da lista/],
++    "natureza inválida": [(r) => { r.findings[0].nature = "bug"; }, /nature: valor fora da lista/],
++    "decisão inválida": [(r) => { r.findings[0].decision = "aceito"; }, /decision: valor fora da lista/],
++    "status no lugar de decisão": [(r) => { r.findings[0].status = "aberto"; }, /não permitido: status/],
++    "linha zero": [(r) => { r.findings[0].line = 0; }, /line: menor que 1/],
++    "fingerprint malformada": [(r) => { r.findings[0].fingerprint = "XYZ"; }, /fingerprint: formato inválido/],
++    "rodada 4": [(r) => { r.round = 4; }, /round: maior que 3/],
++  };
++  for (const [name, [mutate, expected]] of Object.entries(cases)) {
++    it(`recusa: ${name}`, () => {
++      const r = response();
++      mutate(r);
++      const result = run(r);
++      assert.equal(result.valid, false);
++      assert.match(errs(result), expected);
++    });
++  }
++});
++
++describe("checkResponse — vínculo com o pacote", () => {
++  it("recusa hash do pacote, commits ou rodada diferentes", () => {
++    assert.match(errs(run(response({ packetSha256: S("f") }))), /packetSha256/);
++    assert.match(errs(run(response({ headCommit: C("c") }))), /headCommit/);
++    assert.match(errs(run(response({ round: 2 }))), /rodada/);
++  });
++
++  it("recusa 3ª rodada sem autorização do investidor no pacote", () => {
++    const p = packet({ round: 3, previousRound: { packetSha256: S("1"), diffSha256: S("2") } });
++    assert.match(errs(run(response({ round: 3 }), p)), /3ª rodada/);
++  });
++});
++
++describe("checkResponse — fingerprints e arquivos", () => {
++  it("recusa fingerprint que não confere com fingerprintInput, e arquivo diferente do da fingerprint", () => {
++    const r = response();
++    r.findings[0].fingerprint = fingerprint(fi("apps/b.ts", "outro"));
++    assert.match(errs(run(r)), /não confere/);
++    const r2 = response();
++    r2.findings[0].file = "apps/a.ts";
++    assert.match(errs(run(r2)), /arquivo/);
++  });
++
++  it("a mesma fingerprint com outra linha é o mesmo achado (duplicado)", () => {
++    const r = response();
++    r.findings.push(finding(NEW, { id: "GPT-3", line: 99 }));
++    assert.match(errs(run(r)), /duplicad/);
++  });
++
++  it("recusa id repetido", () => {
++    const r = response();
++    r.findings[1].id = "GPT-1";
++    assert.match(errs(run(r)), /id repetido/);
++  });
++
++  it("recusa arquivo fora do pacote e arquivo excluído (o auditor não o viu)", () => {
++    const out = fi("apps/zzz.ts", "x");
++    assert.match(errs(run(response({ findings: [finding(out)], optionalImprovements: [fingerprint(out)] }))), /fora do pacote/);
++    const excluded = fi("CLAUDE.md", "x");
++    assert.match(errs(run(response({ findings: [finding(excluded)], optionalImprovements: [fingerprint(excluded)] }))), /não exportado/);
++  });
++
++  it("caminho com barra invertida é normalizado", () => {
++    const winInput = { ...NEW, path: "apps\\b.ts" };
++    const r = response();
++    r.findings[0] = finding(winInput, { file: "apps\\b.ts" });
++    assert.equal(run(r).valid, true, errs(run(r)));
++  });
++});
++
++describe("checkResponse — estados", () => {
++  it("novo com fingerprint já conhecida; ja_conhecido/rejeitado/divergência com fingerprint desconhecida", () => {
++    const r = response();
++    r.findings[1].decision = "novo";
++    assert.match(errs(run(r)), /já conhecido/);
++    for (const decision of ["ja_conhecido", "rejeitado_por_evidencia", "divergencia"]) {
++      const r2 = response();
++      r2.findings[0].decision = decision;
++      assert.match(errs(run(r2)), /desconhecid/, decision);
++    }
++  });
++
++  it("divergência contra rejeitado_com_evidencia exige fato novo, e fato novo não pode repetir a evidência anterior", () => {
++    const div = (extra) => response({
++      findings: [finding(Y, { id: "GPT-1", severity: "P2", nature: "defeito_comprovado", decision: "divergencia", ...extra })],
++      optionalImprovements: [fingerprint(Y)],
++    });
++    assert.match(errs(run(div({}))), /fato novo/);
++    assert.match(errs(run(div({ newFact: { description: "mesmo log de antes citado", reference: "log 1234abcd" } }))), /já estava no pacote/);
++    const ok = run(div({ newFact: { description: "teste novo falha no commit analisado", reference: "sha256 99ffee00 do log r2" } }));
++    // X (aberto, P1) não foi mencionado: continua bloqueando.
++    assert.match(errs(ok), /veredito/);
++    assert.equal(ok.expectedVerdict, "BLOQUEADO");
++  });
++
++  it("contestar decisão protegida exige fato novo; decisão fora do pacote é erro; substituída gera aviso", () => {
++    const base = (extra) => response({ findings: [finding(NEW, { ...extra }), finding(X, { id: "GPT-2", severity: "P1", nature: "risco_potencial", decision: "rejeitado_por_evidencia" })] });
++    assert.match(errs(run(base({ contestsDecision: "LD-001" }))), /LD-001.*fato novo/);
++    assert.equal(run(base({ contestsDecision: "LD-001", newFact: { description: "medição nova contradiz a decisão", reference: "medicao 2026-11-13 10:00" } })).valid, true);
++    assert.match(errs(run(base({ contestsDecision: "LD-999", newFact: { description: "qualquer fato novo aqui", reference: "ref-1" } }))), /LD-999/);
++    assert.match(run(base({ contestsDecision: "LD-002", newFact: { description: "qualquer fato novo aqui", reference: "ref-1" } })).warnings.join("\n"), /substituída/);
++  });
++
++  it("natureza × gravidade: risco potencial não é P0; melhoria opcional é P3 salvo regra citada", () => {
++    const r = response();
++    r.findings[0] = finding(NEW, { severity: "P0", nature: "risco_potencial" });
++    assert.match(errs(run(r)), /risco potencial/);
++    const r2 = response();
++    r2.findings[0] = finding(NEW, { severity: "P2", nature: "melhoria_opcional" });
++    assert.match(errs(run(r2)), /melhoria opcional/);
++    const r3 = response({ optionalImprovements: [fingerprint(NEW)] });
++    r3.findings[0] = finding(NEW, { severity: "P2", nature: "melhoria_opcional", rule: "CLAUDE.md §Qualidade" });
++    assert.equal(run(r3).valid, true, errs(run(r3)));
++  });
++});
++
++describe("checkResponse — veredito", () => {
++  it("APROVADO com P0 novo em aberto é incompatível", () => {
++    const r = response({ verdict: "APROVADO", optionalImprovements: [] });
++    r.findings[0] = finding(NEW, { severity: "P0", nature: "defeito_comprovado" });
++    const result = run(r);
++    assert.equal(result.expectedVerdict, "BLOQUEADO");
++    assert.match(errs(result), /veredito/);
++  });
++
++  it("achado conhecido em aberto e omitido pelo auditor continua contando", () => {
++    const r = response({ findings: [finding(NEW)] });
++    assert.equal(run(r).expectedVerdict, "BLOQUEADO");
++  });
++
++  it("blockers precisa listar exatamente os P0/P1 em aberto", () => {
++    const r = response({ findings: [finding(NEW), finding(X, { id: "GPT-2", severity: "P1", nature: "defeito_comprovado", decision: "ja_conhecido" })], verdict: "BLOQUEADO", blockers: [] });
++    assert.match(errs(run(r)), /blockers/);
++    r.blockers = [fingerprint(X)];
++    assert.equal(run(r).valid, true, errs(run(r)));
++  });
++
++  it("texto que sugere autorização operacional gera aviso (veredito é só técnico)", () => {
++    const r = response({ notes: "Autorizo o push e o merge." });
++    const result = run(r);
++    assert.equal(result.valid, true);
++    assert.match(result.warnings.join("\n"), /autorização/);
++  });
++});
+diff --git a/scripts/review/test/cli.test.mjs b/scripts/review/test/cli.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee05574c31224fb8a6d0fb9aabedee90c3e93970
+--- /dev/null
++++ b/scripts/review/test/cli.test.mjs
+@@ -0,0 +1,134 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
++import { dirname, join } from "node:path";
++import { describe, it } from "node:test";
++import { fileURLToPath } from "node:url";
++import { DISCLAIMER } from "../lib/check.mjs";
++import { fingerprint } from "../lib/fingerprint.mjs";
++import { gitBuffer } from "../lib/git.mjs";
++import { commitAll, tempDir, tempRepo, writeFiles } from "./helpers.mjs";
++
++const here = dirname(fileURLToPath(import.meta.url));
++const root = join(here, "..");
++const BUILD = join(root, "build-packet.mjs");
++const CHECK = join(root, "check-report.mjs");
++const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
++
++function setup(headFiles = { "apps/a.ts": "export const a = 2;\n" }) {
++  const repo = tempRepo();
++  writeFiles(repo, { "apps/a.ts": "export const a = 1;\n" });
++  const base = commitAll(repo, "base");
++  writeFiles(repo, headFiles);
++  const head = commitAll(repo, "head");
++  const work = tempDir("jfa-review-work-");
++  const inputFile = join(work, "entrada.json");
++  writeFileSync(inputFile, JSON.stringify({
++    schemaVersion: "1", kind: "jfa.audit-input", objective: "Piloto sintético.", round: 1, lockedDecisionIds: [],
++    tests: { executed: [], notExecuted: [{ command: "pnpm test", reason: "piloto sintético", risk: "nenhum" }] }, localReviews: [], previousFindings: [],
++  }));
++  return { repo, base, head, work, inputFile, out: join(work, "pacote") };
++}
++
++function responseFor(out, overrides = {}) {
++  const packet = JSON.parse(readFileSync(join(out, "packet.json"), "utf8"));
++  const manifest = readFileSync(join(out, "MANIFESTO.sha256"), "utf8");
++  const packetSha256 = manifest.match(/^([0-9a-f]{64}) {2}packet\.json$/m)[1];
++  const fi = { category: "texto", path: "apps/a.ts", symbol: "constante a" };
++  return {
++    schemaVersion: "1", kind: "jfa.audit-response", packetSha256, baseCommit: packet.baseCommit, headCommit: packet.headCommit, round: 1,
++    findings: [{ id: "GPT-1", fingerprint: fingerprint(fi), fingerprintInput: fi, severity: "P3", nature: "melhoria_opcional", file: "apps/a.ts", line: 1, evidence: "linha 1 do diff", failureScenario: "nenhum impacto", recommendation: "comentar", decision: "novo" }],
++    verdict: "APROVADO_COM_RESSALVAS", blockers: [], optionalImprovements: [fingerprint(fi)],
++    ...overrides,
++  };
++}
++
++describe("CLIs", () => {
++  it("uso incorreto devolve 2", () => {
++    assert.equal(node(BUILD, []).status, 2);
++    assert.equal(node(CHECK, []).status, 2);
++    assert.equal(node(BUILD, ["--nao-existe"]).status, 2);
++  });
++
++  it("fluxo completo: monta o pacote, valida resposta boa (0) e ruim (1), sem gravar nada na validação", () => {
++    const s = setup();
++    const built = node(BUILD, ["--repo", s.repo, "--base", s.base, "--head", s.head, "--input", s.inputFile, "--out", s.out, "--no-denylist"]);
++    assert.equal(built.status, 0, built.stderr);
++    assert.match(built.stdout, /Nada foi enviado/);
++
++    const good = join(s.work, "boa.json");
++    writeFileSync(good, `\`\`\`json\n${JSON.stringify(responseFor(s.out), null, 2)}\n\`\`\``);
++    const before = [readdirSync(s.out).join(","), readdirSync(s.work).join(",")];
++    const ok = node(CHECK, ["--packet", s.out, "--response", good, "--repo", s.repo]);
++    assert.equal(ok.status, 0, ok.stdout);
++    assert.ok(ok.stdout.includes(DISCLAIMER));
++    assert.deepEqual([readdirSync(s.out).join(","), readdirSync(s.work).join(",")], before, "a validação não grava nada");
++
++    const bad = join(s.work, "ruim.json");
++    writeFileSync(bad, JSON.stringify(responseFor(s.out, { verdict: "APROVADO" })));
++    const ko = node(CHECK, ["--packet", s.out, "--response", bad, "--json"]);
++    assert.equal(ko.status, 1);
++    const parsed = JSON.parse(ko.stdout);
++    assert.equal(parsed.valid, false);
++    assert.equal(parsed.disclaimer, DISCLAIMER);
++
++    const lineOut = join(s.work, "linha.json");
++    const r = responseFor(s.out);
++    r.findings[0].line = 50;
++    writeFileSync(lineOut, JSON.stringify(r));
++    assert.equal(node(CHECK, ["--packet", s.out, "--response", lineOut, "--repo", s.repo]).status, 1, "linha inexistente no commit analisado");
++
++    writeFileSync(join(s.out, "diff.patch"), "adulterado\n");
++    const tampered = node(CHECK, ["--packet", s.out, "--response", good]);
++    assert.equal(tampered.status, 1);
++    assert.match(tampered.stdout, /hash não confere: diff\.patch/);
++  });
++
++  it("texto fora do JSON na resposta é recusado", () => {
++    const s = setup();
++    assert.equal(node(BUILD, ["--repo", s.repo, "--base", s.base, "--head", s.head, "--input", s.inputFile, "--out", s.out, "--no-denylist"]).status, 0);
++    const file = join(s.work, "prosa.json");
++    writeFileSync(file, `Segue minha análise:\n${JSON.stringify(responseFor(s.out))}`);
++    assert.equal(node(CHECK, ["--packet", s.out, "--response", file]).status, 1);
++  });
++
++  it("sem lista local e sem --no-denylist o pacote é recusado (fail-closed)", () => {
++    const s = setup();
++    const r = node(BUILD, ["--repo", s.repo, "--base", s.base, "--head", s.head, "--input", s.inputFile, "--out", s.out]);
++    assert.equal(r.status, 1);
++    assert.match(r.stderr, /lista local/);
++    assert.equal(existsSync(s.out), false);
++  });
++
++  it("pacote com arquivo proibido sai com 1 e não cria a pasta", () => {
++    const s = setup({ ".env": "SEGREDO=1\n" });
++    const r = node(BUILD, ["--repo", s.repo, "--base", s.base, "--head", s.head, "--input", s.inputFile, "--out", s.out, "--no-denylist"]);
++    assert.equal(r.status, 1);
++    assert.match(r.stderr, /PACOTE RECUSADO/);
++    assert.equal(existsSync(s.out), false);
++  });
++});
++
++describe("sem comunicação externa", () => {
++  const sources = [BUILD, CHECK, ...readdirSync(join(root, "lib")).filter((f) => f.endsWith(".mjs")).map((f) => join(root, "lib", f))];
++  const forbidden = [
++    /from\s+["']node:(http|https|http2|net|tls|dgram|dns)["']/,
++    /from\s+["'](undici|axios|node-fetch|openai|ws)["']/,
++    /\bfetch\s*\(/,
++    /\bWebSocket\b/,
++    /XMLHttpRequest/,
++    /https?:\/\/(?!json-schema\.org|github\.com\/josefralmeidaads)/,
++  ];
++  for (const file of sources) {
++    it(`sem rede em ${file.slice(root.length + 1)}`, () => {
++      const text = readFileSync(file, "utf8");
++      for (const re of forbidden) assert.doesNotMatch(text, re);
++    });
++  }
++
++  it("o Git só roda subcomandos locais de leitura", () => {
++    for (const sub of ["push", "fetch", "pull", "clone", "remote", "ls-remote", "commit", "config"]) {
++      assert.throws(() => gitBuffer(".", [sub]), /não permitido/, sub);
++    }
++  });
++});
+diff --git a/scripts/review/test/fingerprint.test.mjs b/scripts/review/test/fingerprint.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..efbf71b8b6077939c01341896ff96e0c52c11906
+--- /dev/null
++++ b/scripts/review/test/fingerprint.test.mjs
+@@ -0,0 +1,47 @@
++import assert from "node:assert/strict";
++import { describe, it } from "node:test";
++import { fingerprint, fingerprintKey, normalizePath, normalizeText } from "../lib/fingerprint.mjs";
++
++const base = { category: "Violação de ADR", path: "specs/adr/0010-mt5-realtime-via-broker.md", symbol: "RealtimeCollector a cada 5 s" };
++
++describe("fingerprint — determinística e independente da linha e do SO", () => {
++  it("valor de referência calculado à parte (Python hashlib), não pelo código", () => {
++    assert.equal(fingerprint(base), "c4c5131b5633");
++    assert.equal(fingerprint({ category: "segredo exposto", path: "apps\\api\\src\\ção.ts", symbol: "Token em texto" }), "319823e89b3f");
++  });
++
++  it("a linha nunca entra: mesmo achado em outra linha = mesma fingerprint", () => {
++    assert.equal(fingerprint({ ...base, line: 10 }), fingerprint({ ...base, line: 999 }));
++  });
++
++  it("caminho Windows e Linux dão o mesmo resultado; ./ e barras repetidas são removidos", () => {
++    assert.equal(fingerprint({ ...base, path: "specs\\adr\\0010-mt5-realtime-via-broker.md" }), fingerprint(base));
++    assert.equal(normalizePath(".\\specs//adr\\x.md"), "specs/adr/x.md");
++  });
++
++  it("Unicode: NFC × NFD no caminho e acentos/caixa/pontuação no texto não mudam a fingerprint", () => {
++    const nfc = "docs/seção.md".normalize("NFC");
++    const nfd = "docs/seção.md".normalize("NFD");
++    assert.notEqual(nfc, nfd);
++    assert.equal(normalizePath(nfd), normalizePath(nfc));
++    assert.equal(fingerprint({ ...base, category: "  VIOLACAO — de   ADR!! " }), fingerprint(base));
++    assert.equal(normalizeText("Ｒｅａｌｔｉｍｅ"), "realtime");
++  });
++
++  it("caixa do caminho é preservada (o Git diferencia)", () => {
++    assert.notEqual(fingerprint({ ...base, path: "A.ts" }), fingerprint({ ...base, path: "a.ts" }));
++  });
++
++  it("nomes incomuns (espaço, aspas, emoji) são aceitos e estáveis", () => {
++    const odd = { ...base, path: "docs/meu arquivo 'x' 🚀.md" };
++    assert.equal(fingerprint(odd), "83ca70aa4165", "valor de referência calculado à parte (Python hashlib)");
++    assert.match(fingerprintKey(odd), /^fp1\|violacao de adr\|docs\/meu arquivo 'x' 🚀\.md\|/);
++  });
++
++  it("recusa caminho absoluto, unidade do Windows, .., controle e texto vazio", () => {
++    for (const p of ["/etc/passwd", "C:\\x\\y.ts", "c:/x.ts", "../fora.ts", "a/../b.ts", "a\nb.ts"]) {
++      assert.throws(() => normalizePath(p), undefined, p);
++    }
++    assert.throws(() => fingerprint({ ...base, symbol: "!!!" }));
++  });
++});
+diff --git a/scripts/review/test/helpers.mjs b/scripts/review/test/helpers.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..716c87553715266668a93b3668f9acfef484c092
+--- /dev/null
++++ b/scripts/review/test/helpers.mjs
+@@ -0,0 +1,55 @@
++// Utilitários dos testes: segredos SINTÉTICOS montados em tempo de execução (nenhum literal sensível no código-fonte,
++// para o próprio diff desta ferramenta passar no sanitizador) e repositórios Git temporários fora do projeto.
++import { execFileSync } from "node:child_process";
++import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { dirname, join } from "node:path";
++
++const j = (...parts) => parts.join("");
++
++export const synthetic = {
++  openaiKey: () => j("s", "k-", "proj-", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"),
++  githubToken: () => j("gh", "p_", "0123456789abcdefghijABCDEFGHIJ012345"),
++  awsKey: () => j("AK", "IA", "ABCDEFGHIJKLMNOP"),
++  jwt: () => j("ey", "JhbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxMjM0NTYifQ", ".", "c2lnbmF0dXJlLXNpbnRldGljYQ"),
++  privateKey: () => j("-----BEGIN ", "RSA PRIVATE", " KEY-----\nMIIBOgIBAAJBAKj\n-----END ", "RSA PRIVATE", " KEY-----"),
++  bearer: () => j("Author", "ization: Bearer ", "abcdefghijklmnopqrstuvwxyz012345"),
++  sessionCookie: () => j("__Host-", "bbdc_session=", "abcdef0123456789abcdef"),
++  envLine: () => j("POSTGRES_", "PASSWORD=", "senhaSintetica123"),
++  passwordLiteral: () => j('const password = "', "naoEhSenhaReal9", '";'),
++  email: () => j("fulano.sintetico", "@", "exemplo.com"),
++  cpf: () => j("123.", "456.", "789-", "09"),
++};
++
++export function git(cwd, ...args) {
++  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
++}
++
++/** Cria um repositório Git descartável em %TEMP% com usuário sintético e devolve o caminho. */
++export function tempRepo() {
++  const dir = mkdtempSync(join(tmpdir(), "jfa-review-repo-"));
++  git(dir, "init", "-q", "-b", "main");
++  git(dir, "config", "user.name", "Teste Sintetico");
++  git(dir, "config", "user.email", "teste@example.invalid");
++  git(dir, "config", "core.autocrlf", "false");
++  git(dir, "config", "commit.gpgsign", "false");
++  return dir;
++}
++
++export function writeFiles(dir, files) {
++  for (const [rel, content] of Object.entries(files)) {
++    const full = join(dir, rel);
++    mkdirSync(dirname(full), { recursive: true });
++    writeFileSync(full, content);
++  }
++}
++
++export function commitAll(dir, message) {
++  git(dir, "add", "-A");
++  git(dir, "commit", "-q", "--allow-empty", "-m", message);
++  return git(dir, "rev-parse", "HEAD");
++}
++
++export function tempDir(prefix = "jfa-review-out-") {
++  return mkdtempSync(join(tmpdir(), prefix));
++}
+diff --git a/scripts/review/test/packet.test.mjs b/scripts/review/test/packet.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0d7208bbd3a8e3dcae356fbe7df149b485e5fda
+--- /dev/null
++++ b/scripts/review/test/packet.test.mjs
+@@ -0,0 +1,284 @@
++import assert from "node:assert/strict";
++import { createHash } from "node:crypto";
++import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
++import { dirname, join } from "node:path";
++import { describe, it } from "node:test";
++import { fileURLToPath } from "node:url";
++import { fingerprint } from "../lib/fingerprint.mjs";
++import { verifyManifest } from "../lib/manifest.mjs";
++import { buildPacket, parseLockedDecisions, writePacket } from "../lib/packet.mjs";
++import { loadSchema, validate } from "../lib/schema.mjs";
++import { commitAll, git, synthetic, tempDir, tempRepo, writeFiles } from "./helpers.mjs";
++
++const sha = (data) => createHash("sha256").update(data).digest("hex");
++const here = dirname(fileURLToPath(import.meta.url));
++const NOW = new Date("2026-11-12T15:00:00.000Z");
++const schema = loadSchema();
++
++const DECISIONS = [
++  "## A. Sintéticas",
++  "### LD-001 — Decisão sintética aceita",
++  "- **Status:** Aceito · **Data:** 01/01/2026 · **Escopo:** teste.",
++  "- **Reabrir só se:** o investidor decidir.",
++  "",
++  "### LD-002 — Decisão sintética substituída",
++  "- **Status:** Substituído por LD-001 · **Data:** 01/01/2026",
++  "",
++  "| ID | Proposta | Fonte | Status do arquivo |",
++  "|---|---|---|---|",
++  "| LD-003 | Proposta sintética | ADR-9999 | Proposto (pendente) |",
++  "",
++].join("\n");
++
++/** Repositório com um commit-base e um commit analisado; devolve { repo, base, head }. */
++function scenario(headFiles, baseFiles = {}) {
++  const repo = tempRepo();
++  writeFiles(repo, { "apps/a.ts": "export const a = 1;\n", "specs/review/locked-decisions.md": DECISIONS, ...baseFiles });
++  const base = commitAll(repo, "base");
++  writeFiles(repo, headFiles);
++  const head = commitAll(repo, "head");
++  return { repo, base, head };
++}
++
++function logsWith(content = "462/462 passed\n") {
++  const dir = tempDir("jfa-review-logs-");
++  writeFileSync(join(dir, "unit.log"), content);
++  return { dir, hash: sha(content) };
++}
++
++function input(overrides = {}) {
++  return {
++    schemaVersion: "1",
++    kind: "jfa.audit-input",
++    objective: "Alteração sintética para testar o pacote.",
++    round: 1,
++    lockedDecisionIds: ["LD-001"],
++    tests: { executed: [], notExecuted: [{ command: "pnpm test:integration", reason: "sem PostgreSQL no teste", risk: "baixo" }] },
++    localReviews: [],
++    previousFindings: [],
++    ...overrides,
++  };
++}
++
++function build(s, overrides = {}) {
++  return buildPacket({ repo: s.repo, base: s.base, head: s.head, branch: "ticket/teste", input: input(), now: NOW, denylistWaived: true, ...overrides });
++}
++
++describe("buildPacket — caminho feliz", () => {
++  it("monta um pacote válido no schema, determinístico e com os arquivos classificados", () => {
++    const s = scenario({
++      "apps/a.ts": "export const a = 2;\n",
++      "docs/meu arquivo 'ção' 🚀.md": "texto comum\n",
++      "CLAUDE.md": "instruções\n",
++      "img/tela.png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]),
++    });
++    const r1 = build(s);
++    assert.equal(r1.ok, true, JSON.stringify(r1.errors));
++    assert.deepEqual(validate(schema, r1.packet, "#/$defs/packet"), []);
++    const r2 = build(s);
++    assert.deepEqual(r2.packet, r1.packet, "mesma entrada ⇒ mesmo pacote");
++    assert.equal(r2.patch.equals(r1.patch), true);
++
++    const byPath = Object.fromEntries(r1.packet.diff.files.map((f) => [f.path, f]));
++    assert.equal(byPath["apps/a.ts"].exported, true);
++    assert.equal(byPath["docs/meu arquivo 'ção' 🚀.md"].exported, true);
++    assert.equal(byPath["CLAUDE.md"].exported, false);
++    assert.match(byPath["CLAUDE.md"].reason, /pessoais/);
++    assert.equal(byPath["img/tela.png"].exported, false);
++    assert.match(byPath["img/tela.png"].reason, /binário/);
++
++    const text = r1.patch.toString("utf8");
++    assert.ok(!r1.patch.includes(0), "sem byte NUL no patch exportado");
++    assert.ok(!text.includes("GIT binary patch"));
++    assert.ok(!text.includes("instruções"), "conteúdo do CLAUDE.md não sai");
++    assert.equal(r1.packet.diff.exportedSha256, sha(r1.patch));
++    assert.notEqual(r1.packet.diff.exportedSha256, r1.packet.diff.fullSha256);
++    assert.deepEqual(r1.packet.lockedDecisions, [{ id: "LD-001", title: "Decisão sintética aceita", status: "Aceito", reopenOnlyIf: "o investidor decidir." }]);
++  });
++
++  it("sem exclusões, o patch exportado é o diff completo (mesmo hash)", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 3;\n", "apps/b.ts": "export const b = 1;\n" });
++    const r = build(s);
++    assert.equal(r.ok, true, JSON.stringify(r.errors));
++    assert.equal(r.packet.diff.exportedSha256, r.packet.diff.fullSha256);
++  });
++
++  it("o hash do diff não depende da configuração Git de quem roda (ordem, prefixo, contexto)", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 12;\n", "apps/b.ts": "export const b = 2;\n" });
++    const before = build(s);
++    writeFiles(s.repo, { "order.txt": "apps/b.ts\napps/a.ts\n" });
++    git(s.repo, "config", "diff.orderFile", "order.txt");
++    git(s.repo, "config", "diff.noprefix", "true");
++    git(s.repo, "config", "diff.context", "10");
++    const after = build(s);
++    assert.equal(after.ok, true, JSON.stringify(after.errors));
++    assert.equal(after.packet.diff.fullSha256, before.packet.diff.fullSha256);
++    assert.equal(after.packet.diff.exportedSha256, before.packet.diff.exportedSha256);
++  });
++
++  it("verifica o hash real de cada log de teste executado", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 4;\n" });
++    const logs = logsWith();
++    const executed = [{ command: "pnpm test", exitCode: 0, result: "462/462", startedAt: "2026-11-12T14:00:00Z", finishedAt: "2026-11-12T14:01:00Z", commit: s.head, logFile: "unit.log", logSha256: logs.hash }];
++    const ok = build(s, { input: input({ tests: { executed, notExecuted: [] } }), logsDir: logs.dir });
++    assert.equal(ok.ok, true, JSON.stringify(ok.errors));
++    assert.equal(ok.packet.tests.executed[0].verified, true);
++
++    const wrong = build(s, { input: input({ tests: { executed: [{ ...executed[0], logSha256: "0".repeat(64) }], notExecuted: [] } }), logsDir: logs.dir });
++    assert.equal(wrong.ok, false);
++    assert.match(wrong.errors.join("\n"), /hash do log/i);
++
++    const noDir = build(s, { input: input({ tests: { executed, notExecuted: [] } }) });
++    assert.equal(noDir.ok, false);
++    assert.match(noDir.errors.join("\n"), /--logs-dir/);
++  });
++});
++
++describe("buildPacket — fail-closed", () => {
++  it("recusa arquivos proibidos no diff (.env, dump), mesmo que o resto esteja ok", () => {
++    for (const file of [".env", "infra/banco.dump", "logs/run.log"]) {
++      const r = build(scenario({ [file]: "X=1\n" }));
++      assert.equal(r.ok, false, file);
++      assert.match(r.errors.join("\n"), /bloqueado/i, file);
++    }
++  });
++
++  it("recusa conteúdo com credencial sintética (bloqueio duro, sem opção de aceitar)", () => {
++    const s = scenario({ "apps/a.ts": `export const k = "${synthetic.githubToken()}";\n` });
++    const r = build(s);
++    assert.equal(r.ok, false);
++    const hardIds = r.hits.filter((h) => h.kind === "hard").map((h) => h.id);
++    assert.ok(hardIds.length > 0);
++    const again = build(s, { acceptHits: hardIds });
++    assert.equal(again.ok, false, "achado duro não é aceitável");
++    assert.ok(!JSON.stringify(r).includes(synthetic.githubToken()), "o resultado não repete o segredo");
++  });
++
++  it("conteúdo suspeito (e-mail) bloqueia até o operador aceitar o id exato; o aceite fica registrado", () => {
++    const s = scenario({ "apps/a.ts": `// contato: ${synthetic.email()}\n` });
++    const r = build(s);
++    assert.equal(r.ok, false);
++    const ids = r.hits.map((h) => h.id);
++    const accepted = build(s, { acceptHits: ids });
++    assert.equal(accepted.ok, true, JSON.stringify(accepted.errors));
++    assert.deepEqual(accepted.packet.sanitization.acceptedHits, ids);
++  });
++
++  it("varre também os textos da entrada (objetivo), não só o diff", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 5;\n" });
++    const r = build(s, { input: input({ objective: `objetivo com ${synthetic.openaiKey()}` }) });
++    assert.equal(r.ok, false);
++  });
++
++  it("lista local de termos bloqueia sem expor o termo", () => {
++    const s = scenario({ "apps/a.ts": "// responsável: Fulano Sintético de Tal\n" });
++    const r = build(s, { denylist: ["fulano sintetico de tal"] });
++    assert.equal(r.ok, false);
++    assert.ok(!JSON.stringify(r).toLowerCase().includes("fulano"));
++  });
++
++  it("recusa pacote vazio (base = head) e pacote em que nada é exportável", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 6;\n" });
++    const same = build(s, { base: s.head });
++    assert.equal(same.ok, false);
++    assert.match(same.errors.join("\n"), /vazio/i);
++    const onlyExcluded = build(scenario({ "CLAUDE.md": "x\n" }));
++    assert.equal(onlyExcluded.ok, false);
++    assert.match(onlyExcluded.errors.join("\n"), /nada exportável/i);
++  });
++
++  it("recusa mesmo diff já auditado, 3ª rodada sem autorização e 2ª rodada sem referência à anterior", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 7;\n" });
++    const first = build(s);
++    const same = build(s, { input: input({ round: 2, previousRound: { packetSha256: "a".repeat(64), diffSha256: first.packet.diff.fullSha256 } }) });
++    assert.match(same.errors.join("\n"), /mesmo diff/i);
++    const third = build(s, { input: input({ round: 3, previousRound: { packetSha256: "a".repeat(64), diffSha256: "b".repeat(64) } }) });
++    assert.match(third.errors.join("\n"), /3ª rodada/i);
++    const second = build(s, { input: input({ round: 2 }) });
++    assert.match(second.errors.join("\n"), /previousRound/);
++  });
++
++  it("recusa achado anterior com fingerprint que não confere ou duplicada, e decisão inexistente", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 8;\n" });
++    const fi = { category: "regressao", path: "apps/a.ts", symbol: "a" };
++    const prev = { fingerprint: fingerprint(fi), fingerprintInput: fi, round: 1, severity: "P2", status: "aberto", evidence: "diff linha 1" };
++    assert.equal(build(s, { input: input({ previousFindings: [prev] }) }).ok, true);
++    const bad = build(s, { input: input({ previousFindings: [{ ...prev, fingerprint: "0".repeat(12) }] }) });
++    assert.match(bad.errors.join("\n"), /fingerprint/i);
++    const dup = build(s, { input: input({ previousFindings: [prev, prev] }) });
++    assert.match(dup.errors.join("\n"), /duplicad/i);
++    const ld = build(s, { input: input({ lockedDecisionIds: ["LD-999"] }) });
++    assert.match(ld.errors.join("\n"), /LD-999/);
++  });
++
++  it("recusa entrada fora do schema", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 9;\n" });
++    const r = build(s, { input: { ...input(), authorizations: { push: true } } });
++    assert.equal(r.ok, false);
++    assert.match(r.errors.join("\n"), /authorizations/);
++  });
++});
++
++describe("parseLockedDecisions", () => {
++  it("lê títulos, status e condição de reabertura, inclusive de tabela", () => {
++    const map = parseLockedDecisions(DECISIONS);
++    assert.equal(map.get("LD-002").status, "Substituído por LD-001");
++    assert.equal(map.get("LD-003").status, "Proposto (pendente)");
++    assert.equal(map.get("LD-003").title, "Proposta sintética");
++  });
++
++  it("remove o negrito do Markdown do status", () => {
++    const map = parseLockedDecisions("### LD-010 — X\n- **Status:** Aceito; **medição ainda não implementada** · **Data:** 12/11/2026\n");
++    assert.equal(map.get("LD-010").status, "Aceito; medição ainda não implementada");
++  });
++
++  it("lê o registro real do repositório sem perder decisões", () => {
++    const text = readFileSync(join(here, "../../../specs/review/locked-decisions.md"), "utf8");
++    const map = parseLockedDecisions(text);
++    assert.ok(map.size >= 44, `esperado ≥ 44 decisões, lidas ${map.size}`);
++    assert.equal(map.get("LD-042").status.startsWith("Aceito"), true);
++    assert.match(map.get("LD-031").status, /^Substituído por LD-016/);
++    assert.match(map.get("LD-038").status, /^Proposto/);
++  });
++});
++
++describe("writePacket + manifesto", () => {
++  function written() {
++    const s = scenario({ "apps/a.ts": "export const a = 10;\n" });
++    const result = build(s);
++    const out = join(tempDir(), "pacote");
++    const info = writePacket({ result, outDir: out, repo: s.repo });
++    return { s, result, out, info };
++  }
++
++  it("grava os artefatos com manifesto SHA-256 conferível", () => {
++    const { out, info } = written();
++    assert.deepEqual(readdirSync(out).sort(), ["MANIFESTO.sha256", "PROMPT.md", "audit.v1.schema.json", "diff.patch", "packet.json"]);
++    assert.equal(info.packetSha256, sha(readFileSync(join(out, "packet.json"))));
++    assert.deepEqual(verifyManifest(out), { ok: true, errors: [] });
++    assert.match(readFileSync(join(out, "PROMPT.md"), "utf8"), new RegExp(info.packetSha256));
++  });
++
++  it("acusa artefato adulterado e arquivo extra fora do manifesto", () => {
++    const { out } = written();
++    writeFileSync(join(out, "diff.patch"), "adulterado\n");
++    assert.equal(verifyManifest(out).ok, false);
++    const { out: out2 } = written();
++    writeFileSync(join(out2, "extra.log"), "x");
++    assert.match(verifyManifest(out2).errors.join("\n"), /extra\.log/);
++  });
++
++  it("recusa gravar dentro do repositório ou em pasta já ocupada", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 11;\n" });
++    const result = build(s);
++    assert.throws(() => writePacket({ result, outDir: join(s.repo, "pacote"), repo: s.repo }), /dentro do repositório/);
++    const busy = tempDir();
++    mkdirSync(join(busy, "x"));
++    assert.throws(() => writePacket({ result, outDir: busy, repo: s.repo }), /não está vazia/);
++  });
++
++  it("não grava pacote recusado", () => {
++    const s = scenario({ ".env": "A=1\n" });
++    assert.throws(() => writePacket({ result: build(s), outDir: join(tempDir(), "p"), repo: s.repo }), /recusado/);
++  });
++});
+diff --git a/scripts/review/test/regressions.test.mjs b/scripts/review/test/regressions.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..91a3109cd2eb17b68445c12d86dbd1bab169f430
+--- /dev/null
++++ b/scripts/review/test/regressions.test.mjs
+@@ -0,0 +1,236 @@
++// Regressões dos achados da revisão independente da ETAPA 3 (security-reviewer, Standards, Spec). Um teste por achado.
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { existsSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
++import { dirname, join } from "node:path";
++import { describe, it } from "node:test";
++import { fileURLToPath } from "node:url";
++import { checkResponse } from "../lib/check.mjs";
++import { fingerprint } from "../lib/fingerprint.mjs";
++import { buildPacket, loadHistory, writePacket } from "../lib/packet.mjs";
++import { classifyPath, parseDenylist, prepareDenylist, scanText } from "../lib/sanitize.mjs";
++import { validate } from "../lib/schema.mjs";
++import { commitAll, synthetic, tempDir, tempRepo, writeFiles } from "./helpers.mjs";
++
++const j = (...p) => p.join("");
++const here = dirname(fileURLToPath(import.meta.url));
++const NOW = new Date("2026-11-12T15:00:00.000Z");
++
++function scenario(headFiles) {
++  const repo = tempRepo();
++  writeFiles(repo, { "apps/a.ts": "export const a = 1;\n" });
++  const base = commitAll(repo, "base");
++  writeFiles(repo, headFiles);
++  return { repo, base, head: commitAll(repo, "head") };
++}
++const input = (o = {}) => ({ schemaVersion: "1", kind: "jfa.audit-input", objective: "Regressão.", round: 1, lockedDecisionIds: [], tests: { executed: [], notExecuted: [] }, localReviews: [], previousFindings: [], ...o });
++const build = (s, o = {}) => buildPacket({ repo: s.repo, base: s.base, head: s.head, branch: "ticket/teste", input: input(), now: NOW, denylistWaived: true, ...o });
++
++describe("SEC-P2-1 — formatos de segredo que escapavam da varredura", () => {
++  const cases = {
++    "URL com usuário e senha": j("DATABASE_URL: \"postgres://bbdc:", "Sup3rS3cr", "etPw@127.0.0.1:5434/bbdc\""),
++    "Authorization Basic": j("Authorization: Ba", "sic dXNlcjpwYXNzd29yZA=="),
++    "export de variável": j("export MT5_PASS", "WORD=abcdef12"),
++    "variável em minúsculas": j("db_pass", "word=abcdef12"),
++    "camelCase *PrivateKey": j("vapidPriv", "ateKey: \"BEl62iUYgUivxIkv69yViEuiBIa\""),
++    "hash argon2": j("$argon", "2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA"),
++  };
++  for (const [name, text] of Object.entries(cases)) {
++    it(`acusa: ${name}`, () => assert.ok(scanText(text, { source: "f.ts" }).length > 0, text));
++  }
++  it("continua sem acusar código comum", () => {
++    assert.deepEqual(scanText("const token = await createToken();\nconst password = form.password;", { source: "f.ts" }), []);
++  });
++});
++
++describe("SEC-P2-2 / Spec — lista local obrigatória (fail-closed)", () => {
++  it("sem lista local e sem dispensa explícita, o pacote é recusado; a dispensa fica registrada", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 2;\n" });
++    const r = build(s, { denylistWaived: false });
++    assert.equal(r.ok, false);
++    assert.match(r.errors.join("\n"), /lista local/);
++    const waived = build(s);
++    assert.equal(waived.ok, true, waived.errors.join("\n"));
++    assert.equal(waived.packet.sanitization.denylistWaived, true);
++    const withList = build(s, { denylistWaived: false, denylist: ["fulano sintetico"] });
++    assert.equal(withList.ok, true);
++    assert.equal(withList.packet.sanitization.denylistWaived, false);
++  });
++});
++
++describe("SEC-P2-3 — validador ignora propriedades herdadas", () => {
++  const schema = { type: "object", additionalProperties: false, required: ["a"], properties: { a: { type: "string" } } };
++  it("recusa __proto__ e constructor como campos extras", () => {
++    assert.equal(validate(schema, JSON.parse('{"a":"x","__proto__":"y"}')).length, 1);
++    assert.equal(validate(schema, JSON.parse('{"a":"x","constructor":{"b":1}}')).length, 1);
++  });
++  it("obrigatório herdado não conta como presente", () => {
++    assert.equal(validate({ type: "object", required: ["toString"] }, {}).length, 1);
++  });
++});
++
++describe("SEC-P3-1 — varredura do pacote final e termo quebrado em linhas", () => {
++  it("termo da lista local separado por quebra de linha é acusado", () => {
++    assert.ok(scanText("Fulano\nSintetico", { source: "f.md", terms: prepareDenylist(["fulano sintetico"]) }).some((h) => h.rule === "denylist"));
++  });
++  it("campos montados pelo pacote (ex.: branch) também passam pela lista local", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 3;\n" });
++    const r = build(s, { branch: "ticket/fulano-sintetico", denylistWaived: false, denylist: ["fulano sintetico"] });
++    assert.equal(r.ok, false);
++    assert.ok(!JSON.stringify(r).toLowerCase().includes("fulano"));
++  });
++});
++
++describe("SEC-P3-2 — junction/symlink para dentro do repositório", () => {
++  it("recusa saída cujo ancestral existente aponta para dentro do repositório", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 4;\n" });
++    const outside = tempDir();
++    const link = join(outside, "link");
++    symlinkSync(s.repo, link, "junction");
++    try {
++      assert.throws(() => writePacket({ result: build(s), outDir: join(link, "novo", "pacote"), repo: s.repo }), /dentro do repositório/);
++    } finally {
++      unlinkSync(link);
++    }
++  });
++});
++
++describe("SEC-P3-3 — mensagens não repetem o valor recusado", () => {
++  it("erro de enum não ecoa o valor", () => {
++    const [e] = validate({ enum: ["a"] }, "valorSecreto123");
++    assert.ok(!e.message.includes("valorSecreto123"));
++  });
++});
++
++describe("Spec P2 — histórico local de rodadas e de diffs", () => {
++  it("loadHistory lê só os pacotes das subpastas diretas", () => {
++    const dir = tempDir();
++    mkdirSync(join(dir, "2026-11-12-x"));
++    writeFileSync(join(dir, "2026-11-12-x", "packet.json"), JSON.stringify({ kind: "jfa.audit-packet", baseCommit: "a".repeat(40), round: 1, diff: { fullSha256: "b".repeat(64) } }));
++    mkdirSync(join(dir, "piloto", "aninhado"), { recursive: true });
++    writeFileSync(join(dir, "piloto", "aninhado", "packet.json"), "{}");
++    writeFileSync(join(dir, "solto.json"), "{}");
++    const history = loadHistory(dir);
++    assert.equal(history.length, 1);
++    assert.equal(history[0].packet.round, 1);
++  });
++
++  it("recusa diff já auditado e rodada menor que a do histórico, mesmo com a entrada dizendo outra coisa", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 5;\n" });
++    const first = build(s);
++    const history = [{ dir: "x", packet: first.packet }];
++    assert.match(build(s, { history }).errors.join("\n"), /mesmo diff/);
++    writeFiles(s.repo, { "apps/a.ts": "export const a = 6;\n" });
++    const head2 = commitAll(s.repo, "head2");
++    const r = build({ ...s, head: head2 }, { history });
++    assert.match(r.errors.join("\n"), /rodada/);
++  });
++});
++
++describe("Spec P2 — mesma fingerprint em mais de uma fonte", () => {
++  const fi = { category: "regressao", path: "apps/a.ts", symbol: "a" };
++  const fp = fingerprint(fi);
++  const local = { id: "R-1", fingerprint: fp, fingerprintInput: fi, severity: "P1", nature: "defeito_comprovado", file: "apps/a.ts", line: 1, evidence: "voltou", failureScenario: "x", recommendation: "y", status: "aberto" };
++  const prev = { fingerprint: fp, fingerprintInput: fi, round: 1, severity: "P1", status: "corrigido", evidence: "teste verde" };
++
++  it("build-packet recusa status conflitante entre revisão local e achados anteriores", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 7;\n" });
++    const r = build(s, { input: input({ localReviews: [{ reviewer: "x", summary: "y", findings: [local] }], previousFindings: [prev] }) });
++    assert.match(r.errors.join("\n"), /mais de uma fonte/);
++  });
++
++  it("check-report também recusa pacote com a mesma fingerprint em duas fontes", () => {
++    const packet = { baseCommit: "a".repeat(40), headCommit: "b".repeat(40), round: 1, diff: { files: [{ path: "apps/a.ts", status: "M", exported: true }] }, lockedDecisions: [], localReviews: [{ reviewer: "x", summary: "y", findings: [local] }], previousFindings: [prev] };
++    const response = { schemaVersion: "1", kind: "jfa.audit-response", packetSha256: "e".repeat(64), baseCommit: "a".repeat(40), headCommit: "b".repeat(40), round: 1, findings: [], verdict: "BLOQUEADO", blockers: [fp], optionalImprovements: [] };
++    assert.match(checkResponse({ packet, packetSha256: "e".repeat(64), response }).errors.join("\n"), /mais de uma fonte/);
++  });
++});
++
++describe("Spec P2 — documento pessoal fora do pacote", () => {
++  it("Prompt Mestre do Conselheiro não é exportado", () => {
++    assert.equal(classifyPath("docs/prompt-mestre-conselheiro.md").action, "exclude");
++  });
++});
++
++describe("Standards — check-report robusto a manifesto sem packet.json", () => {
++  it("sai com 1 e mensagem clara, sem stack trace", () => {
++    const s = scenario({ "apps/a.ts": "export const a = 8;\n" });
++    const out = join(tempDir(), "p");
++    writePacket({ result: build(s), outDir: out, repo: s.repo });
++    const manifest = readFileSync(join(out, "MANIFESTO.sha256"), "utf8").split("\n").filter((l) => !l.endsWith("packet.json")).join("\n");
++    writeFileSync(join(out, "MANIFESTO.sha256"), manifest);
++    unlinkSync(join(out, "packet.json"));
++    const r = spawnSync(process.execPath, [join(here, "..", "check-report.mjs"), "--packet", out, "--response", join(out, "PROMPT.md")], { encoding: "utf8" });
++    assert.equal(r.status, 1);
++    assert.match(r.stdout, /packet\.json/);
++    assert.doesNotMatch(r.stderr, /at .*\.mjs/);
++  });
++});
++
++describe("helpers sintéticos continuam sem literal sensível", () => {
++  it("o próprio arquivo de regressões não contém token reconhecível", () => {
++    const own = readFileSync(fileURLToPath(import.meta.url), "utf8");
++    assert.deepEqual(scanText(own, { source: "regressions.test.mjs" }).filter((h) => h.kind === "hard"), []);
++    assert.ok(synthetic.githubToken().startsWith("gh"));
++  });
++});
++
++describe("Missão 22 (P1) — o próprio código da ferramenta pode ser auditado", () => {
++  it("linha de conteúdo citando o marcador de patch binário não é tratada como binário", () => {
++    const s = scenario({ "tools/x.mjs": 'const marker = "GIT binary patch";\n' });
++    const r = build(s);
++    assert.equal(r.ok, true, r.errors.join("\n"));
++  });
++});
++
++describe("Missão 22 (EXE-1) — lista local em codificação errada é recusada, não ignorada", () => {
++  const term = "Zé Ninguém Sintético";
++  const utf16 = (s) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(s, "utf16le")]);
++  it("UTF-8, com ou sem BOM: lê os termos e ignora comentários e linhas vazias", () => {
++    assert.deepEqual(parseDenylist(Buffer.from(`# comentário\n\n${term}\r\n98765-4\n`, "utf8")), [term, "98765-4"]);
++    assert.deepEqual(parseDenylist(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(`${term}\n`, "utf8")])), [term]);
++  });
++  it("UTF-16 (com BOM, como o '>' do PowerShell 5.1) é recusado", () => {
++    assert.throws(() => parseDenylist(utf16(`${term}\r\n`)), /UTF-16/);
++    assert.throws(() => parseDenylist(Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from("x\n", "utf16le").swap16()])), /UTF-16/);
++  });
++  it("UTF-16 sem BOM (byte NUL) é recusado", () => {
++    assert.throws(() => parseDenylist(Buffer.from(`${term}\n`, "utf16le")), /UTF-16|NUL/);
++  });
++  it("ANSI/cp1252 (UTF-8 inválido) é recusado", () => {
++    assert.throws(() => parseDenylist(Buffer.from(`${term}\n`, "latin1")), /UTF-8/);
++  });
++  it("termo sem letra latina nem dígito é recusado com o número da linha, sem repetir o termo", () => {
++    let message = "";
++    try {
++      parseDenylist(Buffer.from(`${term}\n*** ---\n`, "utf8"));
++    } catch (e) {
++      message = e.message;
++    }
++    assert.match(message, /linha 2/);
++    assert.equal(message.includes("***"), false);
++  });
++  it("as mensagens de erro nunca repetem o conteúdo da lista", () => {
++    for (const buf of [utf16(`${term}\n`), Buffer.from(`${term}\n`, "latin1")]) {
++      try {
++        parseDenylist(buf);
++      } catch (e) {
++        assert.equal(/Ningu|Sint/i.test(e.message), false, e.message);
++      }
++    }
++  });
++  it("CLI: lista em UTF-16 ⇒ exit 1 e nada gravado", () => {
++    const s = scenario({ "apps/a.ts": `// ${term}\n` });
++    const work = tempDir("jfa-review-enc-");
++    const inputFile = join(work, "entrada.json");
++    writeFileSync(inputFile, JSON.stringify(input()));
++    const denylist = join(work, ".denylist");
++    writeFileSync(denylist, utf16(`${term}\r\n`));
++    const out = join(work, "pacote");
++    const r = spawnSync(process.execPath, [join(here, "..", "build-packet.mjs"), "--repo", s.repo, "--input", inputFile, "--base", s.base, "--head", s.head, "--out", out, "--denylist", denylist], { encoding: "utf8" });
++    assert.equal(r.status, 1, r.stdout + r.stderr);
++    assert.match(r.stderr, /UTF-16/);
++    assert.equal(/Ningu|Sint/i.test(r.stderr), false);
++    assert.equal(existsSync(out), false);
++  });
++});
+diff --git a/scripts/review/test/sanitize.test.mjs b/scripts/review/test/sanitize.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..01af2aec968929e55175ecba631437334a368e71
+--- /dev/null
++++ b/scripts/review/test/sanitize.test.mjs
+@@ -0,0 +1,79 @@
++import assert from "node:assert/strict";
++import { describe, it } from "node:test";
++import { classifyPath, isBinary, prepareDenylist, scanText } from "../lib/sanitize.mjs";
++import { synthetic } from "./helpers.mjs";
++
++describe("classifyPath — política por caminho (fail-closed)", () => {
++  it("bloqueia o pacote inteiro para segredos, dumps, logs e pastas de backup", () => {
++    for (const p of [".env", "apps/api/.env.local", ".ENV", "infra/x.dump", "bkp/db.dump.1", "dados.sql", "certs/server.pem",
++      "chave.key", "id_rsa", "rede/captura.har", "logs/run.log", "../BBDC_BACKUPS/a.txt", "x/BBDC_REVIEWS/y.json", "apps/mt5-bridge/.venv/x.py"]) {
++      assert.equal(classifyPath(p).action, "block", p);
++    }
++  });
++
++  it("exclui (sem exportar, listando o motivo) os documentos com dados pessoais/financeiros", () => {
++    for (const p of ["CLAUDE.md", "CLAUDE_MASTER_BBDC_MONITOR_TYPEORM_XP_COMPLETO.md", "specs/handoffs/RETOMADA.md",
++      "specs/research/2026-11-11-r06-trust-and-xp-parity.md", "specs/evidence/36-tela-posicao/a.png"]) {
++      assert.equal(classifyPath(p).action, "exclude", p);
++    }
++  });
++
++  it("exporta código e documentação comuns, inclusive .env.example (que ainda passa pela varredura de conteúdo)", () => {
++    for (const p of ["apps/web/src/a.ts", "specs/adr/0010-mt5-realtime-via-broker.md", ".env.example", "docs/x y/ção.md"]) {
++      assert.equal(classifyPath(p).action, "export", p);
++    }
++  });
++
++  it("bloqueia nome de arquivo com caractere de controle", () => {
++    assert.equal(classifyPath("a\nb.ts").action, "block");
++  });
++});
++
++describe("isBinary", () => {
++  it("detecta byte NUL e aceita UTF-8 comum", () => {
++    assert.equal(isBinary(Buffer.from([0x50, 0x4e, 0x00, 0x47])), true);
++    assert.equal(isBinary(Buffer.from("ação ✓ texto", "utf8")), false);
++  });
++});
++
++describe("scanText — conteúdo, não só nome", () => {
++  const hard = ["openaiKey", "githubToken", "awsKey", "jwt", "privateKey", "bearer", "sessionCookie"];
++  for (const name of hard) {
++    it(`bloqueio duro: ${name}`, () => {
++      const hits = scanText(`linha 1\n+ valor ${synthetic[name]()}\n`, { source: "f.ts" });
++      assert.ok(hits.length > 0, "deveria acusar");
++      assert.ok(hits.every((h) => h.kind === "hard"), JSON.stringify(hits));
++    });
++  }
++
++  for (const name of ["envLine", "passwordLiteral", "email", "cpf"]) {
++    it(`suspeito (revisável): ${name}`, () => {
++      const hits = scanText(synthetic[name](), { source: "f.ts" });
++      assert.ok(hits.length > 0);
++      assert.ok(hits.some((h) => h.kind === "review"));
++    });
++  }
++
++  it("não acusa código comum de autenticação nem nomes de cabeçalho com variável", () => {
++    const code = ['password: z.string().min(8),', 'headers: { "x-csrf-token": csrf },', "const token = await createToken();", "sha256 a29637189529cdf787a48cffbf26230ad3d56593e7d1e6c16ec0168d8786725e"].join("\n");
++    assert.deepEqual(scanText(code, { source: "f.ts" }), []);
++  });
++
++  it("termos da lista local (denylist) bloqueiam com acento e caixa normalizados, sem expor o termo", () => {
++    const hits = scanText("Responsável: JOSÉ da Silva", { source: "f.md", terms: prepareDenylist(["jose da silva"]) });
++    assert.equal(hits.length, 1);
++    assert.equal(hits[0].kind, "hard");
++    assert.equal(hits[0].rule, "denylist");
++    assert.ok(!JSON.stringify(hits[0]).toLowerCase().includes("silva"), "o achado não pode repetir o termo");
++  });
++
++  it("o trecho exibido mascara o segredo e o id é estável", () => {
++    const text = `x ${synthetic.githubToken()}`;
++    const [a] = scanText(text, { source: "f.ts" });
++    const [b] = scanText(text, { source: "f.ts" });
++    assert.equal(a.id, b.id);
++    assert.match(a.id, /^[0-9a-f]{12}$/);
++    assert.ok(!a.excerpt.includes(synthetic.githubToken()));
++    assert.equal(a.id, "c0190c0eae2b", "valor de referência calculado à parte (Python hashlib)");
++  });
++});
+diff --git a/scripts/review/test/schema.test.mjs b/scripts/review/test/schema.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..17ea107d00bc6a5cc89ebc06a7732240b59cc5c5
+--- /dev/null
++++ b/scripts/review/test/schema.test.mjs
+@@ -0,0 +1,58 @@
++import assert from "node:assert/strict";
++import { describe, it } from "node:test";
++import { assertSupported, loadSchema, validate } from "../lib/schema.mjs";
++
++describe("schema v1", () => {
++  it("o arquivo do contrato só usa palavras-chave suportadas e todos os $ref resolvem", () => {
++    const schema = loadSchema();
++    const refs = new Set();
++    const collect = (node) => {
++      if (Array.isArray(node)) node.forEach(collect);
++      else if (node && typeof node === "object") {
++        for (const [k, v] of Object.entries(node)) {
++          if (k === "$ref") refs.add(v);
++          else collect(v);
++        }
++      }
++    };
++    collect(schema);
++    assert.ok(refs.size > 20, `refs encontradas: ${refs.size}`);
++    for (const ref of refs) assert.doesNotThrow(() => validate(schema, null, ref), ref);
++  });
++
++  it("palavra-chave desconhecida no schema é erro (fail-closed)", () => {
++    assert.throws(() => assertSupported({ type: "object", oneOf: [] }, "#"), /oneOf/);
++    assert.throws(() => assertSupported({ $defs: { x: { if: {} } } }, "#"), /if/);
++  });
++
++  it("$ref inexistente é erro, não silêncio", () => {
++    assert.throws(() => validate({ $ref: "#/$defs/nada" }, 1), /\$ref/);
++  });
++
++  it("aplica tipo, enum, padrão, tamanho, mínimo, campos extras e itens", () => {
++    const s = {
++      type: "object",
++      additionalProperties: false,
++      required: ["a", "b"],
++      properties: {
++        a: { type: ["integer", "null"], minimum: 1 },
++        b: { type: "array", minItems: 1, items: { enum: ["x", "y"] } },
++        c: { type: "string", pattern: "^[0-9a-f]{4}$", maxLength: 4 },
++      },
++    };
++    assert.deepEqual(validate(s, { a: null, b: ["x"] }), []);
++    assert.equal(validate(s, { a: 0, b: ["x"] }).length, 1);
++    assert.equal(validate(s, { a: 1.5, b: ["x"] }).length, 1);
++    assert.equal(validate(s, { a: 1, b: [] }).length, 1);
++    assert.equal(validate(s, { a: 1, b: ["z"] }).length, 1);
++    assert.equal(validate(s, { a: 1, b: ["x"], c: "zzzz" }).length, 1);
++    assert.equal(validate(s, { a: 1, b: ["x"], d: 1 }).length, 1);
++    assert.equal(validate(s, { b: ["x"] }).length, 1);
++    assert.equal(validate(s, "texto").length, 1);
++  });
++
++  it("conta caracteres Unicode (não bytes) no tamanho", () => {
++    assert.deepEqual(validate({ type: "string", maxLength: 3 }, "ção"), []);
++    assert.deepEqual(validate({ type: "string", maxLength: 1 }, "🚀"), []);
++  });
++});
+diff --git a/specs/adr/0010-mt5-realtime-via-broker.md b/specs/adr/0010-mt5-realtime-via-broker.md
+index 188f2477836a01b47b0e43cd35f32d97ab909c49..504a9513e8ba3a7d36a559b02ad682efba663a96 100644
+--- a/specs/adr/0010-mt5-realtime-via-broker.md
++++ b/specs/adr/0010-mt5-realtime-via-broker.md
+@@ -18,10 +18,10 @@ O investidor quer acompanhar BBDC3 “como na XP”, em segundos. Pesquisa de 09
+ ## Decisão
+ 1. Nova fonte `MT5` (`plan: "CORRETORA"`, atraso declarado `null`): terminal MetaTrader 5 da corretora do investidor (conta XP autorizada em 09/11/2026; ver abaixo), aberto e logado pelo investidor no próprio PC.
+ 2. **Ponte local** `apps/mt5-bridge/bridge.py` (Python 3.12, pacote oficial `MetaTrader5==5.0.6231`): HTTP **só em 127.0.0.1**, só `BBDC3`/`BBDC3F`, `GET /tick` e `GET /health`. Nunca lê, guarda ou devolve login, senha, conta, saldo ou ordens; não chama nada de negociação. Preço e horário = **último tick de negócio** (`copy_ticks_range(..., COPY_TICKS_TRADE)` a partir do início da última barra M1, que no MT5 absorve o leilão das 18:05); o horário do `symbol_info_tick` nunca é usado (muda com bid/ask e volta a 17:54 de manhã — ticket 34, 10/11/2026). Sem nenhum negócio no histórico ⇒ 404 `NO_TRADES`; negócio de pregão anterior volta com o **horário real dele** e a idade é decidida no worker. Barra sem ticks ⇒ fechamento da barra com o início do minuto (idade conservadora). Só aceita gráfico por negócio (`chart_mode` LAST); por bid ⇒ 503 `CHART_MODE_NOT_LAST` (nunca usa bid/ask como preço). Barras/ticks `None` ⇒ 503 `TICKS_UNAVAILABLE`.
+-3. **Worker:** `Mt5Provider` (porta `MarketDataProvider`, timeout 2 s) + `RealtimeCollector` a cada **5 s** só em `ABERTO`/`CALL_FECHAMENTO`; grava snapshots (unique por horário ⇒ repetição é no-op); `/health` `checks.quotes.realtime` registra só mudanças de estado. ~~A brapi segue a cada 15 min como reserva~~ (removida em 10/11/2026, ver abaixo); o preço elegível é o mais recente por `marketTimestamp`, nunca `BRAPI` nem (fora de dev) `FAKE`.
++3. **Worker:** `Mt5Provider` (porta `MarketDataProvider`, timeout 2 s) + `RealtimeCollector` a cada **5 s** *(histórico da decisão de 09/11/2026; substituído por **2 s** em 10/11/2026 — seção “leitura a cada 2 s” abaixo, LD-012/LD-044)* só em `ABERTO`/`CALL_FECHAMENTO`; grava snapshots (unique por horário ⇒ repetição é no-op); `/health` `checks.quotes.realtime` registra só mudanças de estado. ~~A brapi segue a cada 15 min como reserva~~ (removida em 10/11/2026, ver abaixo); o preço elegível é o mais recente por `marketTimestamp`, nunca `BRAPI` nem (fora de dev) `FAKE`.
+ 4. **Horário:** o MT5 entrega o horário do **servidor da corretora** “como se fosse UTC”. `MT5_SERVER_UTC_OFFSET_HOURS` (padrão −3) converte; offset errado aparece como 3 h de idade ou horário no futuro, nunca silencioso. `timestampSemantics = UNKNOWN`: no caminho normal é o horário do negócio, mas o fallback usa o início do minuto da barra e a semântica do servidor (MQL5 “time of the last prices update”) não é contratual.
+ 5. **Rótulo:** selo “MT5 · corretora”, “horário do tick” com segundos. **Nada de “ao vivo/tempo real” ainda**: `isRealtimeVerified` continua `false` e a qualidade segue `classifyFreshness` (atraso declarado `null` ⇒ limite de 10 min). Habilitar `AO_VIVO_VERIFICADO` exige (a) confirmar com a corretora que o feed B3 do MT5 é tempo real e (b) medir contra a XP; será outro ADR.
+-6. Desligado por padrão: `MT5_ENABLED=false`. Variáveis em `packages/config` (`MT5_BRIDGE_URL` só aceita `http://127.0.0.1:<porta>`).
++6. Desligado por padrão: `MT5_ENABLED=false` *(histórico de 09/11/2026; desde 10/11/2026 o padrão é **ligado** — `z.stringbool().default(true)` em `packages/config/src/index.ts`; `false` desliga — seção “MT5 como fonte padrão” abaixo)*. Variáveis em `packages/config` (`MT5_BRIDGE_URL` só aceita `http://127.0.0.1:<porta>`).
+ 
+ ## Decisão do investidor — Clear (09/11/2026, seleção)
+ A Clear pertence ao grupo XP (o MT5 mostra “Clear (XP Investimentos CCTVM)”). O investidor autorizou **conta Clear separada, só para ler cotação**: login e senha da Clear ficam só no terminal MT5 (de preferência a **senha de investidor**, somente leitura), o app nunca recebe credencial, nada da conta XP do investidor é usado e nenhuma ordem é enviada. A proibição do CLAUDE.md sobre credenciais/integração **da conta XP** continua valendo. O servidor `ClearInvestimentos-DEMO` não oferece demo pelo MT5 (“no demo/preliminary groups on server side”, Diário de 09/11/2026 17:40).
+diff --git a/specs/review/TEMPLATE.md b/specs/review/TEMPLATE.md
+index 3b7516bce8185bc41a20a7bf1cbde9921901053e..e00a32118cee955c4ee1f530bad9022d440caf15 100644
+--- a/specs/review/TEMPLATE.md
++++ b/specs/review/TEMPLATE.md
+@@ -9,8 +9,9 @@
+ | Projeto | `josefralmeidaads/bbdc-monitor` |
+ | Branch | `<branch>` |
+ | Commit-base | `<sha curto>` — `<assunto do commit>` |
+-| Commit analisado | `<sha curto>` (ou “árvore de trabalho sobre `<sha>`, não commitada”) |
+-| Hash do diff (sha256) | `<hash>` — forma: `git diff --binary <base> <head>` / árvore de trabalho + não rastreados |
++| Commit analisado | `<sha curto>` (só commit: árvore não commitada não vira pacote) |
++| Hash do diff (sha256) | `fullSha256` `<hash>` · `exportedSha256` `<hash>` (de `packet.json`, gerado por `pnpm review:packet`; comando exato em `packet.diff.command`) |
++| packetSha256 | `<hash>` (linha `packet.json` do `MANIFESTO.sha256`) · pasta `../BBDC_REVIEWS/<AAAA-MM-DD>-<slug>/` |
+ | Rodada de auditoria externa | `1` / `2` / `3 (autorizada pelo investidor em <data>)` |
+ | Relatório anterior | `reports/<arquivo>.md` ou “nenhum” |
+ | Data/hora (São Paulo) | `<dd/mm/aaaa hh:mm>` |
+@@ -56,9 +57,11 @@
+ ## 9. Achados
+ > Escala e campos: [protocolo §2](../../docs/agents/review-protocol.md#2-gravidade-escala-única). Fingerprint: [§8.3](../../docs/agents/review-protocol.md#83-identificadores-estáveis). Sem evidência ⇒ vai para “Observações”, sem gravidade.
+ 
+-| ID | Fingerprint | Grav. | Natureza | Arquivo:linha | Evidência | Cenário de falha | Recomendação | Origem | Status |
+-|---|---|---|---|---|---|---|---|---|---|
+-| R-1 | `<12 hex>` | P0–P3 | defeito_comprovado / risco_potencial / melhoria_opcional | `path:NN` | <trecho/regra/log> | <entrada ⇒ erro> | <correção> | code-review Standards / Spec / security-reviewer / solution-architect / ChatGPT | aberto / corrigido / rejeitado_com_evidencia / debito_aceito |
++> **Status** (vocabulário do executor, [protocolo §8.4](../../docs/agents/review-protocol.md#84-status--decisão-mapeamento-único)): `aberto` · `corrigido` · `rejeitado_com_evidencia` · `debito_aceito` · `divergencia`. A **decisão** do ChatGPT (`novo` · `ja_conhecido` · `rejeitado_por_evidencia` · `divergencia`) vai na coluna "Decisão do auditor" e é convertida em status pelo mapeamento do §8.4.
++
++| ID | Fingerprint | Grav. | Natureza | Arquivo:linha | Evidência | Cenário de falha | Recomendação | Origem | Decisão do auditor | Status |
++|---|---|---|---|---|---|---|---|---|---|---|
++| R-1 | `<12 hex>` | P0–P3 | defeito_comprovado / risco_potencial / melhoria_opcional | `path:NN` | <trecho/regra/log> | <entrada ⇒ erro> | <correção> | independent-reviewer (Standards / Spec) / security-reviewer / solution-architect / ChatGPT | — (achado local) ou novo / ja_conhecido / rejeitado_por_evidencia / divergencia | aberto / corrigido / rejeitado_com_evidencia / debito_aceito / divergencia |
+ 
+ ### 9.1 Achados de rodadas anteriores
+ | Fingerprint | Rodada | Status | Evidência do status (commit, teste, decisão) |
+@@ -68,6 +71,8 @@
+ - <pontos sem evidência suficiente, para acompanhamento>
+ 
+ ## 10. Divergências entre revisores
++> Toda linha aqui tem **status `divergencia`** na seção 9 até ser resolvida. Fecha como `corrigido`, `rejeitado_com_evidencia` ou `debito_aceito`, por evidência ou por decisão do investidor.
++
+ | Fingerprint | Posição A (quem) | Posição B (quem) | Evidência de cada lado | O que resolveria | Encaminhamento |
+ |---|---|---|---|---|---|
+ | | | | | teste / medição / documento | resolvido por evidência / investidor (seleção em <data>) |
+diff --git a/specs/review/reports/README.md b/specs/review/reports/README.md
+index 64b882359db73c2f888c4f1f19c33da933b1e2bc..b4c6f7ffaec714c125602e9fa2e2428a26e3fdc0 100644
+--- a/specs/review/reports/README.md
++++ b/specs/review/reports/README.md
+@@ -24,6 +24,13 @@ Fora do Git, numa pasta irmã do repositório: `../BBDC_REVIEWS/<AAAA-MM-DD>-<sl
+ 
+ O relatório cita o hash; quem audita confere pelo manifesto. Durante uma sessão, logs no scratchpad valem como rascunho, mas só os copiados para `../BBDC_REVIEWS/` com manifesto contam como evidência duradoura.
+ 
++## Pacotes para o auditor externo (ETAPA 3)
++- `pnpm review:packet` grava em `../BBDC_REVIEWS/<AAAA-MM-DD>-<slug>/` os arquivos `packet.json`, `diff.patch`, `PROMPT.md`, `audit.v1.schema.json` e `MANIFESTO.sha256`.
++- Ele recusa gravar dentro do repositório ou numa pasta já ocupada.
++- A pasta do pacote só contém o que pode sair da máquina. Os logs brutos ficam numa pasta separada, `--logs-dir`, também fora do repositório: o pacote leva só o hash de cada log, conferido.
++- **Lista local de termos:** `../BBDC_REVIEWS/.denylist`, um termo por linha e `#` para comentário. Use para nome, número de conta e outros dados pessoais que a varredura automática não reconhece. Ela **nunca** é versionada nem copiada para o pacote, que registra só a quantidade de termos. Salve em **UTF-8** (com ou sem BOM): UTF-16 (o `>` do PowerShell 5.1) e ANSI são recusados. Números casam por palavras e separadores (`12345-6` = `12345.6`), mas não com a forma sem separador: liste as duas (`12345-6` e `123456`). Não inclua o usuário do GitHub do projeto, que está no código da ferramenta.
++- Contrato e regras de sanitização: [schema/README.md](../schema/README.md).
++
+ ## Antes de versionar um relatório
+ 1. Varrer o texto atrás de token, número de conta, nome, e-mail e caminhos de `../BBDC_BACKUPS` com conteúdo (a regra do CLAUDE.md para o diff antes do push vale aqui).
+ 2. Conferir que cada teste listado como executado tem hash de log.
+diff --git a/specs/review/schema/README.md b/specs/review/schema/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..376534730b758abb4bb7416ce04c5e3c46df0066
+--- /dev/null
++++ b/specs/review/schema/README.md
+@@ -0,0 +1,104 @@
++# Contrato de auditoria v1 (JSON)
++
++Fonte única: [audit.v1.schema.json](audit.v1.schema.json). Ele é validado por `scripts/review/lib/schema.mjs`, que implementa só o subconjunto do JSON Schema usado aqui; qualquer palavra-chave desconhecida dá erro. Protocolo: [review-protocol.md](../../../docs/agents/review-protocol.md) §8.
++
++| Definição | Quem escreve | Para quê |
++|---|---|---|
++| `$defs/input` | Executor (Claude Code) | Entrada do `build-packet.mjs`: objetivo, rodada, IDs de decisões, testes, revisões locais e achados anteriores |
++| `$defs/packet` | `build-packet.mjs` | `packet.json` exportado: commits, hashes do diff, arquivos com motivo, decisões, testes conferidos e sanitização |
++| `$defs/response` | Auditor externo (ChatGPT) | Resposta validada por `check-report.mjs`. **Não tem campo de autorização** |
++
++Versionamento: `schemaVersion: "1"`. Mudança incompatível ⇒ arquivo novo `audit.v2.schema.json`; o v1 não é editado depois de usado num relatório.
++
++## Estados: status × decisão (protocolo §8.4)
++
++São dois vocabulários diferentes, com mapeamento explícito:
++
++- **`status`**: ciclo de vida de um achado, mantido **pelo executor** em `previousFindings` e `localReviews`. Valores: `aberto`, `corrigido`, `rejeitado_com_evidencia`, `debito_aceito`, `divergencia`.
++- **`decision`**: classificação **do auditor** na resposta. Valores: `novo`, `ja_conhecido`, `rejeitado_por_evidencia`, `divergencia`. A resposta não tem `status`.
++
++| `decision` do auditor | Exige no pacote | Efeito no status (triagem do executor) | Fica em aberto no veredito? |
++|---|---|---|---|
++| `novo` | fingerprint **inédita** | entra como `aberto` | sim |
++| `ja_conhecido` | fingerprint conhecida | nenhum | só se o status já era `aberto` ou `divergencia` |
++| `rejeitado_por_evidencia` | fingerprint conhecida | o auditor concorda que a evidência refuta o achado ⇒ `rejeitado_com_evidencia` | não |
++| `divergencia` | fingerprint conhecida; `newFact` obrigatório se o status era `corrigido`, `rejeitado_com_evidencia` ou `debito_aceito` | `divergencia` ⇒ investidor decide (protocolo §10) | sim |
++
++- `rejeitado_por_evidencia` (decisão do auditor) **não** é sinônimo de `rejeitado_com_evidencia` (status). A decisão só confirma ou propõe a rejeição; quem grava o status é o executor.
++- `divergencia` existe nos dois vocabulários com o mesmo sentido: há desacordo sem resolução objetiva.
++- Achado conhecido e em aberto que o auditor **não cita** continua contando no veredito.
++
++**Veredito esperado:**
++- **BLOQUEADO:** há P0 ou P1 em aberto.
++- **APROVADO_COM_RESSALVAS:** só há P2 ou P3 em aberto.
++- **APROVADO:** nada em aberto.
++
++`blockers` precisa ser exatamente o conjunto de P0/P1 em aberto.
++
++## Contestação e fato novo
++- `contestsDecision: "LD-NNN"` só aparece quando o achado **contesta** uma decisão protegida. Contra uma decisão `Aceito`, exige `newFact`. Para apenas citar uma regra, use `rule`.
++- `newFact = { description, reference }`. A `reference` precisa ser identificável (commit, sha256 de log, medição com horário, documento com data) e não pode repetir a evidência anterior do mesmo achado.
++
++## Fingerprint (protocolo §8.3)
++`fingerprint` = 12 primeiros hex de `sha256("fp1|" + categoria + "|" + caminho + "|" + símbolo)`, em UTF-8.
++
++- **Categoria e símbolo:** NFKD → remove marcas diacríticas → minúsculas → todo trecho não `[a-z0-9]` vira um espaço → apara as pontas. Texto vazio depois disso é erro.
++- **Caminho:** NFC, `\` → `/`, sem `./` inicial nem barras repetidas, e mantém maiúsculas, porque o Git diferencia. Caminho absoluto, unidade do Windows, `.`/`..` e caractere de controle são erro.
++- **A linha não entra.** O mesmo defeito em outra linha, ou noutro sistema operacional, tem a mesma fingerprint.
++- O prefixo `fp1` versiona o algoritmo.
++- Exemplo de referência, calculado com Python, independente do código: `{categoria: "Violação de ADR", caminho: "specs/adr/0010-mt5-realtime-via-broker.md", símbolo: "RealtimeCollector a cada 5 s"}` ⇒ `c4c5131b5633`.
++
++## Hash do diff
++- `diff.fullSha256` é o sha256 da saída de `git diff` com opções fixas (`--binary --full-index --no-renames -U3 --diff-algorithm=myers`, prefixos `a/` e `b/`, `core.quotePath=false`, arquivo de ordem vazio). O hash não depende da configuração Git de quem roda, e um teste prova isso.
++- `diff.exportedSha256` é o hash do `diff.patch` exportado: só os arquivos exportados, na mesma ordem. Sem exclusões, é igual ao `fullSha256`.
++
++## Sanitização (política v1, fail-closed)
++**Por caminho (`classifyPath`):**
++- **Recusa o pacote inteiro:** `.env*` (menos `.env.example`), dumps (`*.dump*`, `*.sql`, `*.db`, `*.sqlite`), chaves e certificados, `*.har`, `*.log`, `.npmrc`/`.pgpass`/`.netrc`, pastas `BBDC_BACKUPS`, `BBDC_REVIEWS` e `.venv`, e nome com caractere de controle.
++- **Não exporta, mas lista o motivo:**
++  - `CLAUDE.md`, `CLAUDE_MASTER*.md`, `docs/prompt-mestre-conselheiro.md`, `specs/handoffs/`, `specs/research/`, `specs/evidence/`, pastas `memory/`, artefatos de teste;
++  - **todo arquivo binário** (byte NUL ou `-` no `--numstat`).
++  - `--include <caminho>` exporta, de propósito, um arquivo da lista de exclusão. Ele ainda passa pela varredura e fica registrado em `sanitization.includedSensitive`.
++
++**Por conteúdo (`scanText`):** varre o patch exportado, os caminhos, todos os textos da entrada e as decisões copiadas.
++- **Bloqueio duro, sem exceção:**
++  - chave privada;
++  - tokens com formato conhecido: OpenAI, GitHub, AWS, Google, Slack;
++  - JWT, `Bearer`, `Authorization: Basic …`, cookie de sessão do app;
++  - termos da **lista local** `../BBDC_REVIEWS/.denylist`: nome, número de conta e afins, um por linha, nunca versionada. O pacote só registra quantos termos havia, e o achado nunca repete o termo.
++- **Suspeito (`review`):**
++  - URL com usuário e senha (`postgres://user:senha@…`);
++  - variáveis `*PASSWORD/SECRET/TOKEN/KEY*=…`, em maiúsculas ou minúsculas e com ou sem `export`;
++  - literal entre aspas atribuído a identificador que contenha `password/senha/secret/token/api_key/privateKey…` (inclui camelCase, como `vapidPrivateKey`);
++  - hash de senha (`$argon2…$`, `$2b$…`);
++  - cabeçalho `Cookie`;
++  - e-mail fora dos domínios reservados (`example.*`, `.invalid`, `.test`);
++  - CPF.
++  - Bloqueia até o operador aceitar **o id exato** do achado (`--accept-hit <id>`), e o aceite fica em `sanitization.acceptedHits`.
++
++**Lista local obrigatória (fail-closed):** sem `../BBDC_REVIEWS/.denylist` o pacote é recusado, a menos que se use `--no-denylist`. Nesse caso fica `sanitization.denylistWaived: true` e o CLI avisa.
++- **Formato (`parseDenylist`):** UTF-8, com ou sem BOM; um termo por linha; linhas vazias e com `#` no início são ignoradas. UTF-16 (BOM ou byte NUL), UTF-8 inválido (ANSI) e termo sem letra latina nem dígito **recusam** o pacote, porque a lista ficaria sem efeito em silêncio. As mensagens citam só o número da linha.
++- **Comparação:** mesma normalização da fingerprint (sem acentos, minúsculas, todo trecho fora de `[a-z0-9]` vira espaço), por palavras inteiras. Separadores de número são equivalentes entre si, mas `98765-4` não casa com `987654`: liste as duas formas.
++
++**Varredura final:** os campos montados pelo próprio pacote (branch, decisões copiadas, comando) também passam pelas regras duras e pela lista local. A lista também é procurada no texto inteiro, o que pega um termo quebrado em linhas. A identidade fixa do repositório (`project`) não entra nessa varredura.
++
++**Histórico local:** o `build-packet` lê os `packet.json` das subpastas **diretas** de `../BBDC_REVIEWS`, então pilotos aninhados não contam. Ele recusa o mesmo `fullSha256` já auditado e uma rodada menor ou igual à última do mesmo commit-base. É proteção de processo, não de segurança: apagar a pasta burla a checagem.
++
++Não há heurística de "valor financeiro real". Esse controle é feito por exclusão dos documentos sensíveis e pela lista local. Valores que já estão nas specs versionadas podem sair, conforme a [política de relatórios](../reports/README.md).
++
++## Uso
++```bash
++# 1. Pacote (sempre fora do repositório; padrão ../BBDC_REVIEWS/<AAAA-MM-DD>-<slug>/)
++pnpm review:packet --input <entrada.json> --base <commit> --head HEAD --slug <nome> [--logs-dir <logs fora do repo>]
++# 2. Conferir antes de enviar: sha256sum -c MANIFESTO.sha256 (dentro da pasta do pacote)
++# 3. O investidor leva PROMPT.md + packet.json + diff.patch + audit.v1.schema.json ao ChatGPT e salva a resposta em JSON
++# 4. Validar a resposta (só lê; exit 0 = válida, 1 = inválida/adulterada, 2 = uso)
++pnpm review:check --packet <pasta do pacote> --response <resposta.json> [--repo .] [--json]
++# Testes da própria ferramenta (repositórios Git sintéticos em %TEMP%; sem banco, XP ou MT5)
++pnpm test:review
++```
++**Decisões técnicas:**
++- **Testes em `node:test`, não em Vitest** (a spec 090 §2 cita Vitest). A ferramenta fica fora de `apps/` e `packages/`, e o `vitest.config.ts` só inclui esses diretórios. O `node:test` não exige dependência nem mudança na configuração do Vitest, e não altera as contagens já registradas de `pnpm test`.
++- **A regra da 3ª rodada é conferida nas duas pontas, de propósito:** no `build-packet`, sobre a entrada, e no `check-report`, sobre o `packet.json`, que pode ter sido editado à mão depois de gerado.
++
++Nenhum dos dois scripts acessa a rede: só módulos locais do Node e Git de leitura (`rev-parse`, `diff`, `cat-file`). Um teste estático confere isso.
+diff --git a/specs/review/schema/audit.v1.schema.json b/specs/review/schema/audit.v1.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..0315084596708bbd5b1f389c0cd3fbf1df33d5b7
+--- /dev/null
++++ b/specs/review/schema/audit.v1.schema.json
+@@ -0,0 +1,792 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "https://github.com/josefralmeidaads/bbdc-monitor/specs/review/schema/audit.v1.schema.json",
++  "title": "Contrato de auditoria JFA v1",
++  "description": "Entrada do executor (input), pacote exportado (packet) e resposta do auditor externo (response). Documentação: specs/review/schema/README.md. Validado por scripts/review/lib/schema.mjs (subconjunto do JSON Schema; palavra-chave desconhecida = erro).",
++  "$defs": {
++    "sha256": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    },
++    "commit": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{40}$"
++    },
++    "fingerprint": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{12}$"
++    },
++    "ldId": {
++      "type": "string",
++      "pattern": "^LD-[0-9]{3}$"
++    },
++    "isoDateTime": {
++      "type": "string",
++      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
++    },
++    "isoDate": {
++      "type": "string",
++      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
++    },
++    "text": {
++      "type": "string",
++      "minLength": 1,
++      "maxLength": 4000
++    },
++    "shortText": {
++      "type": "string",
++      "minLength": 1,
++      "maxLength": 300
++    },
++    "repoPath": {
++      "type": "string",
++      "minLength": 1,
++      "maxLength": 400
++    },
++    "severity": {
++      "enum": [
++        "P0",
++        "P1",
++        "P2",
++        "P3"
++      ]
++    },
++    "nature": {
++      "enum": [
++        "defeito_comprovado",
++        "risco_potencial",
++        "melhoria_opcional"
++      ]
++    },
++    "status": {
++      "description": "Ciclo de vida de um achado, mantido pelo executor (protocolo §8.4).",
++      "enum": [
++        "aberto",
++        "corrigido",
++        "rejeitado_com_evidencia",
++        "debito_aceito",
++        "divergencia"
++      ]
++    },
++    "decision": {
++      "description": "Classificação do auditor externo na resposta (protocolo §8.4). Não é status.",
++      "enum": [
++        "novo",
++        "ja_conhecido",
++        "rejeitado_por_evidencia",
++        "divergencia"
++      ]
++    },
++    "verdict": {
++      "enum": [
++        "APROVADO",
++        "APROVADO_COM_RESSALVAS",
++        "BLOQUEADO"
++      ]
++    },
++    "round": {
++      "type": "integer",
++      "minimum": 1,
++      "maximum": 3
++    },
++    "fingerprintInput": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "category",
++        "path",
++        "symbol"
++      ],
++      "properties": {
++        "category": {
++          "type": "string",
++          "minLength": 1,
++          "maxLength": 80
++        },
++        "path": {
++          "$ref": "#/$defs/repoPath"
++        },
++        "symbol": {
++          "$ref": "#/$defs/shortText"
++        }
++      }
++    },
++    "newFact": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "description",
++        "reference"
++      ],
++      "properties": {
++        "description": {
++          "type": "string",
++          "minLength": 10,
++          "maxLength": 2000
++        },
++        "reference": {
++          "type": "string",
++          "minLength": 4,
++          "maxLength": 300,
++          "description": "Commit, sha256 de log, medição com horário ou documento com data que NÃO estava no pacote anterior."
++        }
++      }
++    },
++    "roundAuthorization": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "by",
++        "date",
++        "reference"
++      ],
++      "properties": {
++        "by": {
++          "const": "investidor"
++        },
++        "date": {
++          "$ref": "#/$defs/isoDate"
++        },
++        "reference": {
++          "type": "string",
++          "minLength": 4,
++          "maxLength": 300
++        }
++      }
++    },
++    "previousRound": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "packetSha256",
++        "diffSha256"
++      ],
++      "properties": {
++        "packetSha256": {
++          "$ref": "#/$defs/sha256"
++        },
++        "diffSha256": {
++          "$ref": "#/$defs/sha256"
++        }
++      }
++    },
++    "executedTest": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "command",
++        "exitCode",
++        "result",
++        "startedAt",
++        "finishedAt",
++        "commit",
++        "logFile",
++        "logSha256"
++      ],
++      "properties": {
++        "command": {
++          "$ref": "#/$defs/shortText"
++        },
++        "exitCode": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 255
++        },
++        "result": {
++          "$ref": "#/$defs/shortText"
++        },
++        "startedAt": {
++          "$ref": "#/$defs/isoDateTime"
++        },
++        "finishedAt": {
++          "$ref": "#/$defs/isoDateTime"
++        },
++        "commit": {
++          "$ref": "#/$defs/commit"
++        },
++        "dirtyTree": {
++          "type": "boolean"
++        },
++        "logFile": {
++          "type": "string",
++          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$"
++        },
++        "logSha256": {
++          "$ref": "#/$defs/sha256"
++        },
++        "verified": {
++          "type": "boolean"
++        }
++      }
++    },
++    "notExecutedTest": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "command",
++        "reason",
++        "risk"
++      ],
++      "properties": {
++        "command": {
++          "$ref": "#/$defs/shortText"
++        },
++        "reason": {
++          "$ref": "#/$defs/text"
++        },
++        "risk": {
++          "$ref": "#/$defs/text"
++        },
++        "provenIn": {
++          "$ref": "#/$defs/shortText"
++        }
++      }
++    },
++    "localFinding": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "id",
++        "fingerprint",
++        "fingerprintInput",
++        "severity",
++        "nature",
++        "file",
++        "line",
++        "evidence",
++        "failureScenario",
++        "recommendation",
++        "status"
++      ],
++      "properties": {
++        "id": {
++          "$ref": "#/$defs/findingId"
++        },
++        "fingerprint": {
++          "$ref": "#/$defs/fingerprint"
++        },
++        "fingerprintInput": {
++          "$ref": "#/$defs/fingerprintInput"
++        },
++        "severity": {
++          "$ref": "#/$defs/severity"
++        },
++        "nature": {
++          "$ref": "#/$defs/nature"
++        },
++        "file": {
++          "$ref": "#/$defs/repoPath"
++        },
++        "line": {
++          "$ref": "#/$defs/line"
++        },
++        "evidence": {
++          "$ref": "#/$defs/text"
++        },
++        "failureScenario": {
++          "$ref": "#/$defs/text"
++        },
++        "recommendation": {
++          "$ref": "#/$defs/text"
++        },
++        "rule": {
++          "$ref": "#/$defs/shortText"
++        },
++        "status": {
++          "$ref": "#/$defs/status"
++        }
++      }
++    },
++    "localReview": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "reviewer",
++        "summary",
++        "findings"
++      ],
++      "properties": {
++        "reviewer": {
++          "$ref": "#/$defs/shortText"
++        },
++        "summary": {
++          "$ref": "#/$defs/text"
++        },
++        "findings": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/localFinding"
++          },
++          "maxItems": 200
++        }
++      }
++    },
++    "previousFinding": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "fingerprint",
++        "fingerprintInput",
++        "round",
++        "severity",
++        "status",
++        "evidence"
++      ],
++      "properties": {
++        "fingerprint": {
++          "$ref": "#/$defs/fingerprint"
++        },
++        "fingerprintInput": {
++          "$ref": "#/$defs/fingerprintInput"
++        },
++        "round": {
++          "$ref": "#/$defs/round"
++        },
++        "severity": {
++          "$ref": "#/$defs/severity"
++        },
++        "status": {
++          "$ref": "#/$defs/status"
++        },
++        "evidence": {
++          "$ref": "#/$defs/text"
++        }
++      }
++    },
++    "lockedDecision": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "id",
++        "title",
++        "status"
++      ],
++      "properties": {
++        "id": {
++          "$ref": "#/$defs/ldId"
++        },
++        "title": {
++          "$ref": "#/$defs/shortText"
++        },
++        "status": {
++          "type": "string",
++          "minLength": 1,
++          "maxLength": 200
++        },
++        "reopenOnlyIf": {
++          "$ref": "#/$defs/text"
++        }
++      }
++    },
++    "tests": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "executed",
++        "notExecuted"
++      ],
++      "properties": {
++        "executed": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/executedTest"
++          },
++          "maxItems": 100
++        },
++        "notExecuted": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/notExecutedTest"
++          },
++          "maxItems": 100
++        }
++      }
++    },
++    "input": {
++      "description": "Arquivo preparado pelo executor e lido por build-packet.mjs.",
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "schemaVersion",
++        "kind",
++        "objective",
++        "round",
++        "lockedDecisionIds",
++        "tests",
++        "localReviews",
++        "previousFindings"
++      ],
++      "properties": {
++        "schemaVersion": {
++          "const": "1"
++        },
++        "kind": {
++          "const": "jfa.audit-input"
++        },
++        "objective": {
++          "$ref": "#/$defs/text"
++        },
++        "ticket": {
++          "$ref": "#/$defs/shortText"
++        },
++        "round": {
++          "$ref": "#/$defs/round"
++        },
++        "roundAuthorization": {
++          "$ref": "#/$defs/roundAuthorization"
++        },
++        "previousRound": {
++          "$ref": "#/$defs/previousRound"
++        },
++        "lockedDecisionIds": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/ldId"
++          },
++          "maxItems": 60
++        },
++        "tests": {
++          "$ref": "#/$defs/tests"
++        },
++        "localReviews": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/localReview"
++          },
++          "maxItems": 20
++        },
++        "previousFindings": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/previousFinding"
++          },
++          "maxItems": 300
++        }
++      }
++    },
++    "diffFile": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "path",
++        "status",
++        "exported"
++      ],
++      "properties": {
++        "path": {
++          "$ref": "#/$defs/repoPath"
++        },
++        "status": {
++          "enum": [
++            "A",
++            "M",
++            "D",
++            "T"
++          ]
++        },
++        "exported": {
++          "type": "boolean"
++        },
++        "reason": {
++          "$ref": "#/$defs/shortText"
++        }
++      }
++    },
++    "packet": {
++      "description": "packet.json gerado por build-packet.mjs (fora do repositório).",
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "schemaVersion",
++        "kind",
++        "project",
++        "branch",
++        "baseCommit",
++        "headCommit",
++        "round",
++        "objective",
++        "generatedAt",
++        "diff",
++        "lockedDecisions",
++        "tests",
++        "localReviews",
++        "previousFindings",
++        "sanitization",
++        "instructions"
++      ],
++      "properties": {
++        "schemaVersion": {
++          "const": "1"
++        },
++        "kind": {
++          "const": "jfa.audit-packet"
++        },
++        "project": {
++          "const": "josefralmeidaads/bbdc-monitor"
++        },
++        "branch": {
++          "$ref": "#/$defs/shortText"
++        },
++        "baseCommit": {
++          "$ref": "#/$defs/commit"
++        },
++        "headCommit": {
++          "$ref": "#/$defs/commit"
++        },
++        "round": {
++          "$ref": "#/$defs/round"
++        },
++        "roundAuthorization": {
++          "$ref": "#/$defs/roundAuthorization"
++        },
++        "previousRound": {
++          "$ref": "#/$defs/previousRound"
++        },
++        "objective": {
++          "$ref": "#/$defs/text"
++        },
++        "ticket": {
++          "$ref": "#/$defs/shortText"
++        },
++        "generatedAt": {
++          "$ref": "#/$defs/isoDateTime"
++        },
++        "diff": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "command",
++            "fullSha256",
++            "exportedSha256",
++            "exportedBytes",
++            "files"
++          ],
++          "properties": {
++            "command": {
++              "type": "string",
++              "minLength": 1,
++              "maxLength": 800,
++              "description": "Comando git diff exato usado para os hashes (sem caminho local)."
++            },
++            "fullSha256": {
++              "$ref": "#/$defs/sha256"
++            },
++            "exportedSha256": {
++              "$ref": "#/$defs/sha256"
++            },
++            "exportedBytes": {
++              "type": "integer",
++              "minimum": 1
++            },
++            "files": {
++              "type": "array",
++              "items": {
++                "$ref": "#/$defs/diffFile"
++              },
++              "minItems": 1,
++              "maxItems": 2000
++            }
++          }
++        },
++        "lockedDecisions": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/lockedDecision"
++          },
++          "maxItems": 60
++        },
++        "tests": {
++          "$ref": "#/$defs/tests"
++        },
++        "localReviews": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/localReview"
++          },
++          "maxItems": 20
++        },
++        "previousFindings": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/previousFinding"
++          },
++          "maxItems": 300
++        },
++        "sanitization": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "policyVersion",
++            "denylistTerms",
++            "denylistWaived",
++            "acceptedHits",
++            "includedSensitive"
++          ],
++          "properties": {
++            "policyVersion": {
++              "const": "1"
++            },
++            "denylistTerms": {
++              "type": "integer",
++              "minimum": 0
++            },
++            "denylistWaived": {
++              "type": "boolean",
++              "description": "true quando o pacote foi gerado sem lista local de termos, por dispensa explícita (--no-denylist)."
++            },
++            "acceptedHits": {
++              "type": "array",
++              "items": {
++                "$ref": "#/$defs/fingerprint"
++              }
++            },
++            "includedSensitive": {
++              "type": "array",
++              "items": {
++                "$ref": "#/$defs/repoPath"
++              }
++            }
++          }
++        },
++        "instructions": {
++          "$ref": "#/$defs/text"
++        }
++      }
++    },
++    "responseFinding": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "id",
++        "fingerprint",
++        "fingerprintInput",
++        "severity",
++        "nature",
++        "file",
++        "line",
++        "evidence",
++        "failureScenario",
++        "recommendation",
++        "decision"
++      ],
++      "properties": {
++        "id": {
++          "$ref": "#/$defs/findingId"
++        },
++        "fingerprint": {
++          "$ref": "#/$defs/fingerprint"
++        },
++        "fingerprintInput": {
++          "$ref": "#/$defs/fingerprintInput"
++        },
++        "severity": {
++          "$ref": "#/$defs/severity"
++        },
++        "nature": {
++          "$ref": "#/$defs/nature"
++        },
++        "file": {
++          "$ref": "#/$defs/repoPath"
++        },
++        "line": {
++          "$ref": "#/$defs/line"
++        },
++        "evidence": {
++          "$ref": "#/$defs/text"
++        },
++        "failureScenario": {
++          "$ref": "#/$defs/text"
++        },
++        "recommendation": {
++          "$ref": "#/$defs/text"
++        },
++        "rule": {
++          "$ref": "#/$defs/shortText"
++        },
++        "contestsDecision": {
++          "$ref": "#/$defs/ldId",
++          "description": "Decisão protegida que o achado CONTESTA (exige newFact). Para só citar uma regra, use 'rule'."
++        },
++        "newFact": {
++          "$ref": "#/$defs/newFact"
++        },
++        "decision": {
++          "$ref": "#/$defs/decision"
++        }
++      }
++    },
++    "response": {
++      "description": "JSON devolvido pelo auditor externo e validado por check-report.mjs. Não tem campo de autorização: o veredito é técnico.",
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "schemaVersion",
++        "kind",
++        "packetSha256",
++        "baseCommit",
++        "headCommit",
++        "round",
++        "findings",
++        "verdict",
++        "blockers",
++        "optionalImprovements"
++      ],
++      "properties": {
++        "schemaVersion": {
++          "const": "1"
++        },
++        "kind": {
++          "const": "jfa.audit-response"
++        },
++        "packetSha256": {
++          "$ref": "#/$defs/sha256"
++        },
++        "baseCommit": {
++          "$ref": "#/$defs/commit"
++        },
++        "headCommit": {
++          "$ref": "#/$defs/commit"
++        },
++        "round": {
++          "$ref": "#/$defs/round"
++        },
++        "findings": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/responseFinding"
++          },
++          "maxItems": 200
++        },
++        "verdict": {
++          "$ref": "#/$defs/verdict"
++        },
++        "blockers": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/fingerprint"
++          }
++        },
++        "optionalImprovements": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/fingerprint"
++          }
++        },
++        "notes": {
++          "$ref": "#/$defs/text"
++        }
++      }
++    },
++    "findingId": {
++      "type": "string",
++      "pattern": "^[A-Za-z][A-Za-z0-9]{0,15}-[0-9]{1,4}$"
++    },
++    "line": {
++      "type": [
++        "integer",
++        "null"
++      ],
++      "minimum": 1
++    }
++  }
++}

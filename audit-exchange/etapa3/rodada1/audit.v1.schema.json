@@ -1,0 +1,792 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/josefralmeidaads/bbdc-monitor/specs/review/schema/audit.v1.schema.json",
+  "title": "Contrato de auditoria JFA v1",
+  "description": "Entrada do executor (input), pacote exportado (packet) e resposta do auditor externo (response). Documentação: specs/review/schema/README.md. Validado por scripts/review/lib/schema.mjs (subconjunto do JSON Schema; palavra-chave desconhecida = erro).",
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "ldId": {
+      "type": "string",
+      "pattern": "^LD-[0-9]{3}$"
+    },
+    "isoDateTime": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "isoDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "shortText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "repoPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "severity": {
+      "enum": [
+        "P0",
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    "nature": {
+      "enum": [
+        "defeito_comprovado",
+        "risco_potencial",
+        "melhoria_opcional"
+      ]
+    },
+    "status": {
+      "description": "Ciclo de vida de um achado, mantido pelo executor (protocolo §8.4).",
+      "enum": [
+        "aberto",
+        "corrigido",
+        "rejeitado_com_evidencia",
+        "debito_aceito",
+        "divergencia"
+      ]
+    },
+    "decision": {
+      "description": "Classificação do auditor externo na resposta (protocolo §8.4). Não é status.",
+      "enum": [
+        "novo",
+        "ja_conhecido",
+        "rejeitado_por_evidencia",
+        "divergencia"
+      ]
+    },
+    "verdict": {
+      "enum": [
+        "APROVADO",
+        "APROVADO_COM_RESSALVAS",
+        "BLOQUEADO"
+      ]
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "fingerprintInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "path",
+        "symbol"
+      ],
+      "properties": {
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "path": {
+          "$ref": "#/$defs/repoPath"
+        },
+        "symbol": {
+          "$ref": "#/$defs/shortText"
+        }
+      }
+    },
+    "newFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "reference"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300,
+          "description": "Commit, sha256 de log, medição com horário ou documento com data que NÃO estava no pacote anterior."
+        }
+      }
+    },
+    "roundAuthorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "date",
+        "reference"
+      ],
+      "properties": {
+        "by": {
+          "const": "investidor"
+        },
+        "date": {
+          "$ref": "#/$defs/isoDate"
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+        }
+      }
+    },
+    "previousRound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "packetSha256",
+        "diffSha256"
+      ],
+      "properties": {
+        "packetSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "diffSha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "executedTest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "exitCode",
+        "result",
+        "startedAt",
+        "finishedAt",
+        "commit",
+        "logFile",
+        "logSha256"
+      ],
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/shortText"
+        },
+        "exitCode": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "result": {
+          "$ref": "#/$defs/shortText"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/isoDateTime"
+        },
+        "finishedAt": {
+          "$ref": "#/$defs/isoDateTime"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit"
+        },
+        "dirtyTree": {
+          "type": "boolean"
+        },
+        "logFile": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$"
+        },
+        "logSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "notExecutedTest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "reason",
+        "risk"
+      ],
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/shortText"
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "risk": {
+          "$ref": "#/$defs/text"
+        },
+        "provenIn": {
+          "$ref": "#/$defs/shortText"
+        }
+      }
+    },
+    "localFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "fingerprint",
+        "fingerprintInput",
+        "severity",
+        "nature",
+        "file",
+        "line",
+        "evidence",
+        "failureScenario",
+        "recommendation",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/findingId"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint"
+        },
+        "fingerprintInput": {
+          "$ref": "#/$defs/fingerprintInput"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "nature": {
+          "$ref": "#/$defs/nature"
+        },
+        "file": {
+          "$ref": "#/$defs/repoPath"
+        },
+        "line": {
+          "$ref": "#/$defs/line"
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        },
+        "failureScenario": {
+          "$ref": "#/$defs/text"
+        },
+        "recommendation": {
+          "$ref": "#/$defs/text"
+        },
+        "rule": {
+          "$ref": "#/$defs/shortText"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "localReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewer",
+        "summary",
+        "findings"
+      ],
+      "properties": {
+        "reviewer": {
+          "$ref": "#/$defs/shortText"
+        },
+        "summary": {
+          "$ref": "#/$defs/text"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/localFinding"
+          },
+          "maxItems": 200
+        }
+      }
+    },
+    "previousFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fingerprint",
+        "fingerprintInput",
+        "round",
+        "severity",
+        "status",
+        "evidence"
+      ],
+      "properties": {
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint"
+        },
+        "fingerprintInput": {
+          "$ref": "#/$defs/fingerprintInput"
+        },
+        "round": {
+          "$ref": "#/$defs/round"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "lockedDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ldId"
+        },
+        "title": {
+          "$ref": "#/$defs/shortText"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "reopenOnlyIf": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executed",
+        "notExecuted"
+      ],
+      "properties": {
+        "executed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/executedTest"
+          },
+          "maxItems": 100
+        },
+        "notExecuted": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notExecutedTest"
+          },
+          "maxItems": 100
+        }
+      }
+    },
+    "input": {
+      "description": "Arquivo preparado pelo executor e lido por build-packet.mjs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "objective",
+        "round",
+        "lockedDecisionIds",
+        "tests",
+        "localReviews",
+        "previousFindings"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1"
+        },
+        "kind": {
+          "const": "jfa.audit-input"
+        },
+        "objective": {
+          "$ref": "#/$defs/text"
+        },
+        "ticket": {
+          "$ref": "#/$defs/shortText"
+        },
+        "round": {
+          "$ref": "#/$defs/round"
+        },
+        "roundAuthorization": {
+          "$ref": "#/$defs/roundAuthorization"
+        },
+        "previousRound": {
+          "$ref": "#/$defs/previousRound"
+        },
+        "lockedDecisionIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ldId"
+          },
+          "maxItems": 60
+        },
+        "tests": {
+          "$ref": "#/$defs/tests"
+        },
+        "localReviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/localReview"
+          },
+          "maxItems": 20
+        },
+        "previousFindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/previousFinding"
+          },
+          "maxItems": 300
+        }
+      }
+    },
+    "diffFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "status",
+        "exported"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/repoPath"
+        },
+        "status": {
+          "enum": [
+            "A",
+            "M",
+            "D",
+            "T"
+          ]
+        },
+        "exported": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/shortText"
+        }
+      }
+    },
+    "packet": {
+      "description": "packet.json gerado por build-packet.mjs (fora do repositório).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "project",
+        "branch",
+        "baseCommit",
+        "headCommit",
+        "round",
+        "objective",
+        "generatedAt",
+        "diff",
+        "lockedDecisions",
+        "tests",
+        "localReviews",
+        "previousFindings",
+        "sanitization",
+        "instructions"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1"
+        },
+        "kind": {
+          "const": "jfa.audit-packet"
+        },
+        "project": {
+          "const": "josefralmeidaads/bbdc-monitor"
+        },
+        "branch": {
+          "$ref": "#/$defs/shortText"
+        },
+        "baseCommit": {
+          "$ref": "#/$defs/commit"
+        },
+        "headCommit": {
+          "$ref": "#/$defs/commit"
+        },
+        "round": {
+          "$ref": "#/$defs/round"
+        },
+        "roundAuthorization": {
+          "$ref": "#/$defs/roundAuthorization"
+        },
+        "previousRound": {
+          "$ref": "#/$defs/previousRound"
+        },
+        "objective": {
+          "$ref": "#/$defs/text"
+        },
+        "ticket": {
+          "$ref": "#/$defs/shortText"
+        },
+        "generatedAt": {
+          "$ref": "#/$defs/isoDateTime"
+        },
+        "diff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "fullSha256",
+            "exportedSha256",
+            "exportedBytes",
+            "files"
+          ],
+          "properties": {
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800,
+              "description": "Comando git diff exato usado para os hashes (sem caminho local)."
+            },
+            "fullSha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "exportedSha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "exportedBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/diffFile"
+              },
+              "minItems": 1,
+              "maxItems": 2000
+            }
+          }
+        },
+        "lockedDecisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lockedDecision"
+          },
+          "maxItems": 60
+        },
+        "tests": {
+          "$ref": "#/$defs/tests"
+        },
+        "localReviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/localReview"
+          },
+          "maxItems": 20
+        },
+        "previousFindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/previousFinding"
+          },
+          "maxItems": 300
+        },
+        "sanitization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "policyVersion",
+            "denylistTerms",
+            "denylistWaived",
+            "acceptedHits",
+            "includedSensitive"
+          ],
+          "properties": {
+            "policyVersion": {
+              "const": "1"
+            },
+            "denylistTerms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "denylistWaived": {
+              "type": "boolean",
+              "description": "true quando o pacote foi gerado sem lista local de termos, por dispensa explícita (--no-denylist)."
+            },
+            "acceptedHits": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/fingerprint"
+              }
+            },
+            "includedSensitive": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/repoPath"
+              }
+            }
+          }
+        },
+        "instructions": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "responseFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "fingerprint",
+        "fingerprintInput",
+        "severity",
+        "nature",
+        "file",
+        "line",
+        "evidence",
+        "failureScenario",
+        "recommendation",
+        "decision"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/findingId"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint"
+        },
+        "fingerprintInput": {
+          "$ref": "#/$defs/fingerprintInput"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "nature": {
+          "$ref": "#/$defs/nature"
+        },
+        "file": {
+          "$ref": "#/$defs/repoPath"
+        },
+        "line": {
+          "$ref": "#/$defs/line"
+        },
+        "evidence": {
+          "$ref": "#/$defs/text"
+        },
+        "failureScenario": {
+          "$ref": "#/$defs/text"
+        },
+        "recommendation": {
+          "$ref": "#/$defs/text"
+        },
+        "rule": {
+          "$ref": "#/$defs/shortText"
+        },
+        "contestsDecision": {
+          "$ref": "#/$defs/ldId",
+          "description": "Decisão protegida que o achado CONTESTA (exige newFact). Para só citar uma regra, use 'rule'."
+        },
+        "newFact": {
+          "$ref": "#/$defs/newFact"
+        },
+        "decision": {
+          "$ref": "#/$defs/decision"
+        }
+      }
+    },
+    "response": {
+      "description": "JSON devolvido pelo auditor externo e validado por check-report.mjs. Não tem campo de autorização: o veredito é técnico.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "packetSha256",
+        "baseCommit",
+        "headCommit",
+        "round",
+        "findings",
+        "verdict",
+        "blockers",
+        "optionalImprovements"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1"
+        },
+        "kind": {
+          "const": "jfa.audit-response"
+        },
+        "packetSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "baseCommit": {
+          "$ref": "#/$defs/commit"
+        },
+        "headCommit": {
+          "$ref": "#/$defs/commit"
+        },
+        "round": {
+          "$ref": "#/$defs/round"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/responseFinding"
+          },
+          "maxItems": 200
+        },
+        "verdict": {
+          "$ref": "#/$defs/verdict"
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fingerprint"
+          }
+        },
+        "optionalImprovements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fingerprint"
+          }
+        },
+        "notes": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "findingId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9]{0,15}-[0-9]{1,4}$"
+    },
+    "line": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}
