@@ -20,6 +20,10 @@ const idleDatabase = {
   findActiveSession: () => Promise.resolve(null),
   renewSession: () => Promise.resolve(),
   revokeSession: () => Promise.resolve(),
+  writeLedger: () => Promise.reject(new Error("sem banco")),
+  listTransactionHistory: () => Promise.resolve({ rows: [], nextCursor: null }),
+  listCashEntries: () => Promise.resolve([]),
+  listAuditLogs: () => Promise.resolve([]),
 };
 
 describe("convenções HTTP da API (spec 050 / spec 080)", () => {

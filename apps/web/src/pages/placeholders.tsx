@@ -24,16 +24,6 @@ export function NewsPage() {
   );
 }
 
-export function HistoryPage() {
-  return (
-    <Page title="Histórico">
-      <EmptyState title="Ainda sem lançamentos">
-        Compras, vendas, estornos e reconciliações aparecem aqui, carimbados e sem edição silenciosa (ticket 11).
-      </EmptyState>
-    </Page>
-  );
-}
-
 export function MorePage() {
   const hints: Partial<Record<string, string>> = {
     [paths.news]: "Comunicados oficiais, com fonte e data",

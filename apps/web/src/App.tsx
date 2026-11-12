@@ -6,7 +6,8 @@ import { bottomItems, paths, sidebarItems } from "./navigation.js";
 import { HomePage } from "./pages/HomePage.js";
 import { AssetPage } from "./pages/asset/AssetPage.js";
 import { PositionPage } from "./pages/position/PositionPage.js";
-import { HistoryPage, MorePage, NewsPage, NotFoundPage, PlanPage } from "./pages/placeholders.js";
+import { HistoryPage } from "./pages/history/HistoryPage.js";
+import { MorePage, NewsPage, NotFoundPage, PlanPage } from "./pages/placeholders.js";
 import { SettingsPage } from "./pages/SettingsPage.js";
 
 function RouterLink({ href, ...rest }: ShellLinkProps) {

@@ -1,5 +1,14 @@
 import { PERMISSIONS_POLICY } from "@bbdc/config";
-import { barsQuerySchema, type Problem } from "@bbdc/contracts";
+import {
+  auditQuerySchema,
+  barsQuerySchema,
+  createTransactionSchema,
+  idempotencyKeySchema,
+  reverseTransactionSchema,
+  transactionHistoryQuerySchema,
+  transactionIdParamsSchema,
+  type Problem,
+} from "@bbdc/contracts";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -18,9 +27,20 @@ import {
 import { getBars, type BarsReadPort } from "./bars.js";
 import { checkHealth, type DatabaseHealthPort } from "./health.js";
 import { getPortfolio, type PortfolioReadPort } from "./portfolio.js";
+import {
+  createTransaction,
+  getAuditLogs,
+  getCashLedger,
+  getTransactionHistory,
+  previewTransaction,
+  reverseTransaction,
+  type LedgerContext,
+  type Outcome,
+  type TransactionsPort,
+} from "./transactions.js";
 
 export interface AppOptions {
-  database: DatabaseHealthPort & PortfolioReadPort & BarsReadPort & AuthPort;
+  database: DatabaseHealthPort & PortfolioReadPort & BarsReadPort & AuthPort & TransactionsPort;
   logger?: boolean;
   now?: () => Date;
   /** Só dev/teste (`ALLOW_FAKE_QUOTES=true`): a fonte FAKE pode marcar a posição. */
@@ -42,6 +62,11 @@ function sendProblem(
     correlationId: request.id,
   };
   return reply.code(status).type("application/problem+json").send(problem);
+}
+
+/** Mensagem pt-BR dos erros do Zod (`campo: motivo; …`). */
+function issuesText(error: { issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }> }): string {
+  return error.issues.map((i) => `${i.path.map(String).join(".") || "corpo"}: ${i.message}`).join("; ");
 }
 
 /** Monta a API sem abrir porta (testável via `inject`). */
@@ -157,6 +182,58 @@ export async function buildApp({
       const body = await getBars(database, query.data, now());
       reply.header("cache-control", "no-store");
       return reply.send(body);
+    });
+
+    // Ticket 11: lançamentos, estorno e auditoria. Mutações já passam pelo login e pelo CSRF do `requireSession`.
+    const ledgerContext = (request: FastifyRequest): LedgerContext => ({
+      now: now(),
+      actor: `investidor (sessão ${request.authSession?.id.slice(0, 8) ?? "?"})`,
+      correlationId: request.id,
+    });
+    const sendOutcome = <T>(request: FastifyRequest, reply: FastifyReply, outcome: Outcome<T>) => {
+      reply.header("cache-control", "no-store");
+      return outcome.ok ? reply.code(outcome.status).send(outcome.body) : sendProblem(request, reply, outcome.status, outcome.title, outcome.detail);
+    };
+
+    scope.get("/api/v1/transactions", async (request, reply) => {
+      const query = transactionHistoryQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) return sendProblem(request, reply, 400, "Parâmetros inválidos", issuesText(query.error));
+      reply.header("cache-control", "no-store");
+      return reply.send(await getTransactionHistory(database, { limit: query.data.limit, cursor: query.data.cursor ?? null }));
+    });
+
+    scope.post("/api/v1/transactions/preview", async (request, reply) => {
+      const body = createTransactionSchema.safeParse(request.body);
+      if (!body.success) return sendProblem(request, reply, 400, "Lançamento inválido", issuesText(body.error));
+      return sendOutcome(request, reply, await previewTransaction(database, body.data, now()));
+    });
+
+    scope.post("/api/v1/transactions", async (request, reply) => {
+      const key = idempotencyKeySchema.safeParse(request.headers["idempotency-key"]);
+      if (!key.success) return sendProblem(request, reply, 400, "Idempotency-Key obrigatória", "Envie o cabeçalho Idempotency-Key (8 a 128 caracteres) em todo lançamento.");
+      const body = createTransactionSchema.safeParse(request.body);
+      if (!body.success) return sendProblem(request, reply, 400, "Lançamento inválido", issuesText(body.error));
+      return sendOutcome(request, reply, await createTransaction(database, body.data, key.data, ledgerContext(request)));
+    });
+
+    scope.post("/api/v1/transactions/:id/reversal", async (request, reply) => {
+      const params = transactionIdParamsSchema.safeParse(request.params);
+      if (!params.success) return sendProblem(request, reply, 404, "Lançamento não encontrado", "Esse lançamento não existe.");
+      const body = reverseTransactionSchema.safeParse(request.body);
+      if (!body.success) return sendProblem(request, reply, 400, "Estorno inválido", issuesText(body.error));
+      return sendOutcome(request, reply, await reverseTransaction(database, params.data.id, body.data.reason, ledgerContext(request)));
+    });
+
+    scope.get("/api/v1/cash-ledger", async (_request, reply) => {
+      reply.header("cache-control", "no-store");
+      return reply.send(await getCashLedger(database));
+    });
+
+    scope.get("/api/v1/audit-logs", async (request, reply) => {
+      const query = auditQuerySchema.safeParse(request.query ?? {});
+      if (!query.success) return sendProblem(request, reply, 400, "Parâmetros inválidos", issuesText(query.error));
+      reply.header("cache-control", "no-store");
+      return reply.send(await getAuditLogs(database, query.data.limit));
     });
 
     scope.get("/api/v1/portfolio", async (_request, reply) => {

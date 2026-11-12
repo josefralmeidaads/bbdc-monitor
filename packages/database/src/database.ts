@@ -1,12 +1,14 @@
 import { createSession, findActiveSession, getCredential, registerLoginFailure, renewSession, resetLoginFailures, revokeSession, setPasswordHash, type ActiveSession, type NewSession, type StoredCredential } from "./auth.js";
-import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote } from "@bbdc/domain";
+import type { CashLedgerEntry, LedgerTransaction, MarketSegment, NormalizedQuote } from "@bbdc/domain";
 import type { DataSource } from "typeorm";
 import { createDataSource } from "./data-source.js";
 import { describeDatabaseError } from "./errors.js";
 import { lastHeartbeatAt, lastJobRun, lastSucceededJobRun, REALTIME_COLLECTION_JOB, recordHeartbeat, recordJobRun, type JobName, type JobRunRecord } from "./job-runs.js";
-import { latestEligibleQuote, listCashLedger, listTransactions, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
+import { listAuditLogs, listCashEntries, listEffectiveTransactions, listTransactionHistory, withLedger, type LedgerWriter, type StoredCashEntry, type TransactionHistoryPage } from "./ledger.js";
+import type { AuditLogRow } from "./schemas/portfolio.schema.js";
+import { latestEligibleQuote, listCashLedger, saveQuoteSnapshot, type EligibleQuoteOptions, type SaveQuoteResult, type StoredQuote } from "./portfolio.js";
 import { seedInitialPortfolio, type SeedResult } from "./seed.js";
-import { lastCloseBefore, latestBarStart, listBars, rewriteBars, saveBars, saveSessionDeals, sessionDeals, type RewriteBarsInput, type SaveBarsInput, type SaveSessionDealsInput, type StoredBars } from "./bars.js";
+import { commitBarReconciliation, insertMissingBars, lastCloseBefore, latestBarStart, listBars, rewriteBars, saveBars, saveSessionDeals, sessionDeals, type BarReconciliationCommit, type RewriteBarsInput, type SaveBarsInput, type SaveSessionDealsInput, type StoredBars } from "./bars.js";
 
 export type DatabasePing = { status: "up"; latencyMs: number } | { status: "down"; message: string };
 
@@ -23,6 +25,10 @@ export interface Database {
   latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null>;
   /** Correção explícita e revisada de barras (upsert + remoção numa transação; ticket 43). */
   rewriteBars(input: RewriteBarsInput): Promise<void>;
+  /** Conferência pós-pregão: registro (com antes/depois) + regravação numa transação (missão de consolidação, P1). */
+  commitBarReconciliation(input: BarReconciliationCommit): Promise<void>;
+  /** Só candles ausentes (INSERT puro, transação única com o registro `bars.backfill`); devolve quantos inseriu. */
+  insertMissingBars(input: BarReconciliationCommit): Promise<number>;
   listBars(symbol: string, market: MarketSegment, from: Date, to: Date): Promise<StoredBars>;
   lastCloseBefore(symbol: string, market: MarketSegment, before: Date): Promise<string | null>;
   /** Negócios do pregão (ticket 42, `session_deals` do MT5). */
@@ -34,8 +40,15 @@ export interface Database {
   /** Execuções com detalhes (bloco 0: `bars.reconcile`, `db.backup`). */
   recordJobRun(jobName: JobName, run: JobRunRecord): Promise<void>;
   lastSucceededJobRun(jobName: JobName): Promise<JobRunRecord | null>;
-  /** Livro de transações completo, em ordem de lançamento. */
-  listTransactions(): Promise<Transaction[]>;
+  /** Livro efetivo (sem os estornados), em ordem de lançamento: a fonte da Posição (DR-02). */
+  listTransactions(): Promise<LedgerTransaction[]>;
+  /** Ticket 11: grava lançamento/estorno + caixa + auditoria numa transação com a trava do livro. */
+  writeLedger<T>(work: (writer: LedgerWriter) => Promise<T>): Promise<T>;
+  /** Histórico completo (com os estornados), do mais novo ao mais antigo. */
+  listTransactionHistory(page: { limit: number; cursor: string | null }): Promise<TransactionHistoryPage>;
+  /** Livro de caixa com os vínculos (lançamento/estorno), em ordem de ocorrência. */
+  listCashEntries(): Promise<StoredCashEntry[]>;
+  listAuditLogs(limit: number): Promise<AuditLogRow[]>;
   /** Livro de caixa completo, em ordem de ocorrência. */
   listCashLedger(): Promise<CashLedgerEntry[]>;
   saveQuoteSnapshot(quote: NormalizedQuote): Promise<SaveQuoteResult>;
@@ -62,11 +75,18 @@ export interface CreateDatabaseOptions {
 }
 
 class TypeOrmDatabase implements Database {
+  /** Abertura em andamento: consultas simultâneas esperam a mesma (senão o TypeORM recusa a 2ª: CannotConnectAlreadyConnected). */
+  private connecting: Promise<DataSource> | null = null;
+
   constructor(private readonly dataSource: DataSource) {}
 
   private async connected(): Promise<DataSource> {
-    if (!this.dataSource.isInitialized) await this.dataSource.initialize();
-    return this.dataSource;
+    if (this.dataSource.isInitialized) return this.dataSource;
+    // Falhou (banco fora)? `finally` libera para a próxima consulta tentar de novo.
+    this.connecting ??= this.dataSource.initialize().finally(() => {
+      this.connecting = null;
+    });
+    return this.connecting;
   }
 
   async ping(): Promise<DatabasePing> {
@@ -93,6 +113,14 @@ class TypeOrmDatabase implements Database {
 
   async rewriteBars(input: RewriteBarsInput): Promise<void> {
     await rewriteBars(await this.connected(), input);
+  }
+
+  async commitBarReconciliation(input: BarReconciliationCommit): Promise<void> {
+    await commitBarReconciliation(await this.connected(), input);
+  }
+
+  async insertMissingBars(input: BarReconciliationCommit): Promise<number> {
+    return insertMissingBars(await this.connected(), input);
   }
 
   async latestBarStart(symbol: string, market: MarketSegment): Promise<Date | null> {
@@ -131,8 +159,24 @@ class TypeOrmDatabase implements Database {
     return lastSucceededJobRun(await this.connected(), jobName);
   }
 
-  async listTransactions(): Promise<Transaction[]> {
-    return listTransactions(await this.connected());
+  async listTransactions(): Promise<LedgerTransaction[]> {
+    return listEffectiveTransactions(await this.connected());
+  }
+
+  async writeLedger<T>(work: (writer: LedgerWriter) => Promise<T>): Promise<T> {
+    return withLedger(await this.connected(), work);
+  }
+
+  async listTransactionHistory(page: { limit: number; cursor: string | null }): Promise<TransactionHistoryPage> {
+    return listTransactionHistory(await this.connected(), page);
+  }
+
+  async listCashEntries(): Promise<StoredCashEntry[]> {
+    return listCashEntries(await this.connected());
+  }
+
+  async listAuditLogs(limit: number): Promise<AuditLogRow[]> {
+    return listAuditLogs(await this.connected(), limit);
   }
 
   async listCashLedger(): Promise<CashLedgerEntry[]> {
@@ -203,6 +247,6 @@ export async function prepareTestDatabase(url: string): Promise<Database> {
   const dataSource = createDataSource({ url });
   await dataSource.initialize();
   await dataSource.runMigrations({ transaction: "each" });
-  await dataSource.query(`TRUNCATE TABLE "job_runs", "transactions", "cash_ledger", "quote_snapshots", "quote_bars", "session_stats", "app_credential", "auth_sessions"`);
+  await dataSource.query(`TRUNCATE TABLE "job_runs", "audit_logs", "cash_ledger", "transaction_reversals", "transactions", "quote_snapshots", "quote_bars", "session_stats", "app_credential", "auth_sessions"`);
   return new TypeOrmDatabase(dataSource);
 }

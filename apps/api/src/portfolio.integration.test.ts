@@ -55,6 +55,8 @@ describe("GET /api/v1/portfolio", () => {
         quantity: 40,
         actualTotalCost: "508.40",
         averageCost: "12.71",
+        realizedPnl: "0.00",
+        incomeReceived: "0.00",
         mark: {
           quoteId: expect.any(String) as string,
           price: row.price,
@@ -237,13 +239,14 @@ describe("GET /api/v1/portfolio", () => {
       expect(body.holdings[0]?.day).toBeNull();
     });
 
-    it("no pregão da compra (06/11) não há posição na abertura ⇒ `day: null`", async () => {
+    it("DR-07 v2: no pregão da compra (06/11) a compra entra pelo preço pago: 40 × 12,90 − 508,40 = R$ 7,60 (1,49%)", async () => {
       await saveClose("BBDC3", "2026-11-05", "12.80");
       await collect(database, new FakeProvider({ quotes: [fakeQuote({ price: "12.90", marketTimestamp: sp("2026-11-06", "15:00") })] }));
 
       const body = portfolioResponseSchema.parse((await getPortfolio(database)).json());
 
-      expect(body.holdings[0]?.day).toBeNull();
+      // Sem ações na abertura: base = o que foi pago (508,40); referência 508,40 ÷ 40 = 12,71 (o fechamento de 05/11 não entra).
+      expect(body.holdings[0]?.day).toEqual({ sessionDate: "2026-11-06", quantity: 40, reference: "12.71", dayResult: "7.60", dayPct: "1.49" });
     });
 
     it("sem cotação elegível ⇒ `day: null`", async () => {

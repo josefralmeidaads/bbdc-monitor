@@ -54,9 +54,11 @@ describe("computePortfolio — posição e P&L bruto (DR-03, DR-19)", () => {
         quantity: 40,
         actualTotalCost: "508.40",
         averageCost: "12.71",
+        realizedPnl: "0.00",
+        incomeReceived: "0.00",
         valuation: { markPrice: "13.10", marketValue: "524.00", grossPnl: "15.60", grossPnlPct: "3.07" },
       },
-      { symbol: "ITUB4", quantity: 10, actualTotalCost: "350.00", averageCost: "35.00", valuation: null },
+      { symbol: "ITUB4", quantity: 10, actualTotalCost: "350.00", averageCost: "35.00", realizedPnl: "0.00", incomeReceived: "0.00", valuation: null },
     ]);
   });
 
@@ -120,5 +122,43 @@ describe("computePortfolio — caixa (DR-02)", () => {
     });
 
     expect(cash.unappliedBalance).toBe("486.56");
+  });
+});
+
+describe("computePortfolio — livro com vários lançamentos (ticket 11)", () => {
+  const buy35: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 35, totalAmount: "473.90", tradeDate: "2026-11-11" };
+
+  it("40 + 35 a R$ 13,53 ⇒ 75 ações, custo R$ 982,30, médio R$ 13,10, posição R$ 1.014,75 (XP), P&L R$ 32,45 (3,30%)", () => {
+    const [holding] = computePortfolio({ transactions: [initialBuy, buy35], cashLedger: [], marks: { BBDC3: "13.53" } }).holdings;
+
+    expect(holding).toEqual({
+      symbol: "BBDC3",
+      quantity: 75,
+      actualTotalCost: "982.30",
+      averageCost: "13.10",
+      realizedPnl: "0.00",
+      incomeReceived: "0.00",
+      valuation: { markPrice: "13.53", marketValue: "1014.75", grossPnl: "32.45", grossPnlPct: "3.30" },
+    });
+  });
+
+  it("venda de 10 por R$ 142,00 ⇒ P&L realizado R$ 14,90 separado do bruto (RF-07)", () => {
+    const sell: Transaction = { type: "SELL", symbol: "BBDC3", quantity: 10, totalAmount: "142.00", tradeDate: "2026-12-01" };
+    const [holding] = computePortfolio({ transactions: [initialBuy, sell], cashLedger: [], marks: { BBDC3: "13.10" } }).holdings;
+
+    expect(holding).toMatchObject({ quantity: 30, actualTotalCost: "381.30", averageCost: "12.71", realizedPnl: "14.90" });
+    // Bruto só das 30 restantes: 30 × 13,10 − 381,30 = 11,70.
+    expect(holding?.valuation).toMatchObject({ marketValue: "393.00", grossPnl: "11.70" });
+  });
+});
+
+describe("conciliação com a XP de 11/11/2026 10:30 (prints do investidor; a XP aplica o médio antigo às 35 novas)", () => {
+  const buy35: Transaction = { type: "BUY", symbol: "BBDC3", quantity: 35, totalAmount: "473.90", tradeDate: "2026-11-11" };
+
+  it("75 a R$ 13,52 ⇒ posição R$ 1.014,00 (= XP); custo R$ 982,30 e médio R$ 13,10 (XP: 953,25 e 12,71); P&L R$ 31,70 (XP: 60,75)", () => {
+    const [holding] = computePortfolio({ transactions: [initialBuy, buy35], cashLedger: [], marks: { BBDC3: "13.52" } }).holdings;
+
+    expect(holding).toMatchObject({ quantity: 75, actualTotalCost: "982.30", averageCost: "13.10" });
+    expect(holding?.valuation).toEqual({ markPrice: "13.52", marketValue: "1014.00", grossPnl: "31.70", grossPnlPct: "3.23" });
   });
 });

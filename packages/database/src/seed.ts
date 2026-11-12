@@ -17,9 +17,13 @@ const INITIAL_BUY: Omit<TransactionRow, "id" | "createdAt"> = {
   tradeDate: "2026-11-06",
   note: "Compra inicial no fracionário (BBDC3F); custo total efetivo informado pelo investidor.",
   idempotencyKey: "seed:2026-11-06:buy-40-bbdc3",
+  unitPrice: null,
+  fees: null,
+  executedAt: null,
+  requestFingerprint: null,
 };
 
-const CASH_ENTRIES: Array<Omit<CashLedgerRow, "id" | "createdAt">> = [
+const CASH_ENTRIES: Array<Omit<CashLedgerRow, "id" | "createdAt" | "transactionId" | "reversalId">> = [
   {
     entryType: "BUDGET_SET",
     amount: "1000.00",

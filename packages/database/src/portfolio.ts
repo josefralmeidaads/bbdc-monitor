@@ -1,6 +1,6 @@
-import type { CashLedgerEntry, Transaction, MarketSegment, NormalizedQuote, QuoteSourceName } from "@bbdc/domain";
+import type { CashLedgerEntry, MarketSegment, NormalizedQuote, QuoteSourceName } from "@bbdc/domain";
 import type { DataSource } from "typeorm";
-import { CashLedgerSchema, QuoteSnapshotSchema, TransactionSchema, type CashLedgerRow, type QuoteSnapshotRow, type TransactionRow } from "./schemas/portfolio.schema.js";
+import { CashLedgerSchema, QuoteSnapshotSchema, type CashLedgerRow, type QuoteSnapshotRow } from "./schemas/portfolio.schema.js";
 
 /** Cotação persistida: a normalizada + o id do snapshot (rastreável na recomendação). */
 export interface StoredQuote extends NormalizedQuote {
@@ -11,11 +11,6 @@ export interface SaveQuoteResult {
   id: string;
   /** `false` ⇒ já existia o mesmo `(symbol, market, source, marketTimestamp)`: no-op idempotente (spec 040). */
   inserted: boolean;
-}
-
-export async function listTransactions(dataSource: DataSource): Promise<Transaction[]> {
-  const rows = await dataSource.getRepository<TransactionRow>(TransactionSchema).find({ order: { createdAt: "ASC", id: "ASC" } });
-  return rows.map((row) => ({ type: row.type, symbol: row.symbol, quantity: row.quantity, totalAmount: row.totalAmount, tradeDate: row.tradeDate }));
 }
 
 export async function listCashLedger(dataSource: DataSource): Promise<CashLedgerEntry[]> {

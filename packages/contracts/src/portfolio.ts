@@ -42,16 +42,21 @@ export const holdingSchema = z.object({
   quantity: z.number().int().nonnegative(),
   actualTotalCost: money,
   averageCost: money.nullable(),
+  /** P&L realizado das vendas (DR-05, ticket 11), separado do bruto. */
+  realizedPnl: money,
+  /** Proventos líquidos recebidos (DR-17), fora do P&L bruto. */
+  incomeReceived: money,
   /** `null` ⇒ sem cotação elegível; valor e P&L também ficam `null` (UI mostra “—”). */
   mark: markQuoteSchema.nullable(),
   marketValue: money.nullable(),
   grossPnl: money.nullable(),
   grossPnlPct: percent.nullable(),
   /**
-   * Resultado do dia (DR-07) pelo MESMO preço que marca a posição: `quantidade na abertura × (preço − fechamento anterior)`.
-   * Base do % = `quantidade × fechamento anterior` (a XP usa o valor aplicado e pode mostrar outro %). Fechamento anterior =
-   * última barra M1 do LOTE PADRÃO antes do pregão da cotação (nunca o fracionário, ADR-0006 §4). `null` sem cotação
-   * elegível, sem barra do pregão anterior ou sem posição na abertura (compra no próprio dia) — nunca zero inventado.
+   * Resultado do dia (DR-07 v2, 11/11/2026) pelo MESMO preço que marca a posição: valor agora − valor na abertura
+   * (`quantidade na abertura × fechamento anterior`) − compras do pregão (custo pago) + vendas do pregão (líquido).
+   * `quantity` = quantidade atual; `reference` = referência do dia (o preço que zera o resultado); % sobre o capital do dia
+   * (abertura + compras). Fechamento anterior = última barra M1 do LOTE PADRÃO antes do pregão da cotação (ADR-0006 §4).
+   * `null` sem cotação elegível, sem fechamento anterior (com ações na abertura) ou sem posição — nunca zero inventado.
    */
   day: z
     .object({

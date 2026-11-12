@@ -1,11 +1,11 @@
-import type { MarketSegment, NormalizedQuote, QuoteSourceName } from "@bbdc/domain";
+import type { LedgerEntryType, MarketSegment, NormalizedQuote, QuoteSourceName } from "@bbdc/domain";
 import { EntitySchema } from "typeorm";
 
 // Linhas como o banco as guarda. NUMERIC chega do driver `pg` como string decimal (nunca float).
 
 export interface TransactionRow {
   id: string;
-  type: "BUY";
+  type: LedgerEntryType;
   symbol: string;
   market: MarketSegment;
   executionSymbol: string;
@@ -14,6 +14,12 @@ export interface TransactionRow {
   tradeDate: string | null;
   note: string | null;
   idempotencyKey: string | null;
+  /** Ticket 11: preço por ação e taxas informados (o total continua sendo a verdade do livro). */
+  unitPrice: string | null;
+  fees: string | null;
+  executedAt: Date | null;
+  /** SHA-256 do corpo da requisição: mesma `Idempotency-Key` com outro corpo ⇒ 409. */
+  requestFingerprint: string | null;
   createdAt: Date;
 }
 
@@ -31,17 +37,78 @@ export const TransactionSchema = new EntitySchema<TransactionRow>({
     tradeDate: { name: "trade_date", type: "date", nullable: true },
     note: { type: "text", nullable: true },
     idempotencyKey: { name: "idempotency_key", type: "text", nullable: true, unique: true },
+    unitPrice: { name: "unit_price", type: "numeric", precision: 12, scale: 4, nullable: true },
+    fees: { type: "numeric", precision: 14, scale: 2, nullable: true },
+    executedAt: { name: "executed_at", type: "timestamptz", nullable: true },
+    requestFingerprint: { name: "request_fingerprint", type: "text", nullable: true },
     createdAt: { name: "created_at", type: "timestamptz", createDate: true },
   },
 });
 
+/** Estorno (DR-06): tira o lançamento do livro efetivo; nada é apagado. */
+export interface TransactionReversalRow {
+  id: string;
+  transactionId: string;
+  reason: string;
+  createdAt: Date;
+}
+
+export const TransactionReversalSchema = new EntitySchema<TransactionReversalRow>({
+  name: "TransactionReversal",
+  tableName: "transaction_reversals",
+  columns: {
+    id: { type: "uuid", primary: true, generated: "uuid" },
+    transactionId: { name: "transaction_id", type: "uuid", unique: true },
+    reason: { type: "text" },
+    createdAt: { name: "created_at", type: "timestamptz", createDate: true },
+  },
+});
+
+export type AuditAction = "TRANSACTION_CREATED" | "TRANSACTION_REVERSED";
+
+/** Trilha de auditoria (DR-06, spec 080 Repudiation): quem, quando, antes/depois e motivo. Só inserção. */
+export interface AuditLogRow {
+  id: string;
+  occurredAt: Date;
+  actor: string;
+  action: AuditAction;
+  entityType: "transaction" | "transaction_reversal";
+  entityId: string;
+  reason: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  correlationId: string | null;
+}
+
+export const AuditLogSchema = new EntitySchema<AuditLogRow>({
+  name: "AuditLog",
+  tableName: "audit_logs",
+  columns: {
+    id: { type: "uuid", primary: true, generated: "uuid" },
+    occurredAt: { name: "occurred_at", type: "timestamptz", createDate: true },
+    actor: { type: "text" },
+    action: { type: "text" },
+    entityType: { name: "entity_type", type: "text" },
+    entityId: { name: "entity_id", type: "uuid" },
+    reason: { type: "text", nullable: true },
+    before: { type: "jsonb", nullable: true },
+    after: { type: "jsonb", nullable: true },
+    correlationId: { name: "correlation_id", type: "text", nullable: true },
+  },
+});
+
+export type CashEntryType = "BUDGET_SET" | "OPENING_BALANCE" | "CASH_RECONCILIATION" | "TRANSACTION" | "REVERSAL";
+
 export interface CashLedgerRow {
   id: string;
-  entryType: "BUDGET_SET" | "OPENING_BALANCE" | "CASH_RECONCILIATION";
+  entryType: CashEntryType;
   amount: string;
   reason: string;
   occurredAt: Date;
   idempotencyKey: string | null;
+  /** Ticket 11: movimento gerado por um lançamento (`TRANSACTION`) ou pelo estorno dele (`REVERSAL`). */
+  transactionId: string | null;
+  reversalId: string | null;
   createdAt: Date;
 }
 
@@ -55,6 +122,8 @@ export const CashLedgerSchema = new EntitySchema<CashLedgerRow>({
     reason: { type: "text" },
     occurredAt: { name: "occurred_at", type: "timestamptz" },
     idempotencyKey: { name: "idempotency_key", type: "text", nullable: true, unique: true },
+    transactionId: { name: "transaction_id", type: "uuid", nullable: true },
+    reversalId: { name: "reversal_id", type: "uuid", nullable: true },
     createdAt: { name: "created_at", type: "timestamptz", createDate: true },
   },
 });

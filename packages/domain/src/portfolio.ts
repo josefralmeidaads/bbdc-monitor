@@ -1,19 +1,15 @@
 import { Decimal, toFixed2, type DecimalString } from "./decimal.js";
+import { replayHoldings, type LedgerDraft } from "./ledger.js";
 
-/** Lançamento do livro de transações (DR-02). Venda, proventos e eventos corporativos chegam no ticket 11. */
-export interface Transaction {
-  type: "BUY";
-  symbol: string;
-  quantity: number;
-  /** Custo total efetivo desembolsado, já com taxas informadas pelo usuário. */
-  totalAmount: DecimalString;
-  /** Pregão da operação (`AAAA-MM-DD`, São Paulo); `null` = lançamento sem data, tratado como anterior a qualquer pregão. */
-  tradeDate: string | null;
-}
+/** Lançamento em vigor do livro de transações (DR-02; tipos e efeitos em `ledger.ts`, ticket 11). */
+export type Transaction = LedgerDraft;
 
-/** Movimento do livro de caixa (DR-02): define o orçamento ou altera o saldo não aplicado. */
+/**
+ * Movimento do livro de caixa (DR-02): define o orçamento ou altera o saldo não aplicado. `TRANSACTION`/`REVERSAL` (ticket 11):
+ * efeito de um lançamento e do estorno dele, gravados juntos com o lançamento.
+ */
 export interface CashLedgerEntry {
-  type: "BUDGET_SET" | "OPENING_BALANCE" | "CASH_RECONCILIATION";
+  type: "BUDGET_SET" | "OPENING_BALANCE" | "CASH_RECONCILIATION" | "TRANSACTION" | "REVERSAL";
   amount: DecimalString;
   occurredAt: Date;
 }
@@ -39,6 +35,10 @@ export interface Holding {
   actualTotalCost: DecimalString;
   /** `null` sem quantidade (custo médio indefinido). */
   averageCost: DecimalString | null;
+  /** P&L realizado das vendas (DR-05), separado do bruto. */
+  realizedPnl: DecimalString;
+  /** Proventos líquidos recebidos (DR-17), fora do P&L bruto. */
+  incomeReceived: DecimalString;
   /** `null` sem preço elegível ⇒ DADOS_INSUFICIENTES na camada de aplicação. */
   valuation: HoldingValuation | null;
 }
@@ -57,14 +57,14 @@ export interface Portfolio {
 
 const HUNDRED = new Decimal(100);
 
-function valueHolding(quantity: number, cost: Decimal, price: DecimalString): HoldingValuation {
+function valueHolding(quantity: number, cost: DecimalString, price: DecimalString): HoldingValuation {
   const marketValue = new Decimal(price).times(quantity);
   const grossPnl = marketValue.minus(cost);
   return {
     markPrice: toFixed2(price),
     marketValue: toFixed2(marketValue),
     grossPnl: toFixed2(grossPnl),
-    grossPnlPct: cost.isZero() ? null : toFixed2(grossPnl.dividedBy(cost).times(HUNDRED)),
+    grossPnlPct: new Decimal(cost).isZero() ? null : toFixed2(grossPnl.dividedBy(cost).times(HUNDRED)),
   };
 }
 
@@ -73,24 +73,22 @@ function valueHolding(quantity: number, cost: Decimal, price: DecimalString): Ho
  * O preço médio exibido pela corretora nunca entra aqui.
  */
 export function computePortfolio({ transactions, cashLedger, marks }: PortfolioInput): Portfolio {
-  const bySymbol = new Map<string, { quantity: number; cost: Decimal }>();
-  for (const tx of transactions) {
-    const current = bySymbol.get(tx.symbol) ?? { quantity: 0, cost: new Decimal(0) };
-    bySymbol.set(tx.symbol, { quantity: current.quantity + tx.quantity, cost: current.cost.plus(tx.totalAmount) });
-  }
+  const replayed = replayHoldings(transactions);
+  // O livro gravado sempre fecha (cada lançamento e estorno é conferido antes de gravar): se não fechar, é dado corrompido.
+  if (!Array.isArray(replayed)) throw new Error(`Livro de transações não fecha: ${JSON.stringify(replayed)}`);
 
-  const holdings = [...bySymbol].map(([symbol, { quantity, cost }]): Holding => {
-    const mark = marks[symbol];
-    return {
-      symbol,
-      quantity,
-      actualTotalCost: toFixed2(cost),
-      averageCost: quantity === 0 ? null : toFixed2(cost.dividedBy(quantity)),
-      valuation: mark === undefined ? null : valueHolding(quantity, cost, mark),
-    };
+  const holdings = replayed.map((holding): Holding => {
+    const mark = marks[holding.symbol];
+    return { ...holding, valuation: mark === undefined ? null : valueHolding(holding.quantity, holding.actualTotalCost, mark) };
   });
 
   return { holdings, cash: computeCash(cashLedger) };
+}
+
+/** Saldo não aplicado antes e depois de um movimento (tela de conferência e resposta do lançamento/estorno). */
+export function planCash(cashLedger: readonly CashLedgerEntry[], cashEffect: DecimalString): { cashBefore: DecimalString; cashAfter: DecimalString } {
+  const cashBefore = computeCash(cashLedger).unappliedBalance;
+  return { cashBefore, cashAfter: toFixed2(new Decimal(cashBefore).plus(cashEffect)) };
 }
 
 function computeCash(entries: readonly CashLedgerEntry[]): CashPosition {

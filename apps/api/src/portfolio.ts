@@ -73,6 +73,8 @@ export async function getPortfolio(
       quantity: holding.quantity,
       actualTotalCost: holding.actualTotalCost,
       averageCost: holding.averageCost,
+      realizedPnl: holding.realizedPnl,
+      incomeReceived: holding.incomeReceived,
       mark:
         valuation && marked
           ? {
