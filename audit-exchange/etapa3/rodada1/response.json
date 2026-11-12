@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1",
+  "kind": "jfa.audit-response",
+  "packetSha256": "ec76d148ac006ddf4d7fb18651adcd851e2a78a908d6f601f593299ce606653a",
+  "baseCommit": "1dd4d69f7ad112a1aeb158bb5e7176bf5384211c",
+  "headCommit": "92b670e907bf31765addfc88d9a34bc45c77cf67",
+  "round": 1,
+  "findings": [
+    {
+      "id": "GPT-1",
+      "fingerprint": "b7bd12bb46e1",
+      "fingerprintInput": {
+        "category": "Sanitização",
+        "path": "scripts/review/lib/sanitize.mjs",
+        "symbol": "múltiplos emails na mesma linha"
+      },
+      "severity": "P1",
+      "nature": "risco_potencial",
+      "file": "scripts/review/lib/sanitize.mjs",
+      "line": null,
+      "evidence": "Em scanText, o loop REVIEW usa lineText.match(re), e a expressão de email não é global: só a primeira ocorrência da linha é examinada. Se ela for de domínio reservado, RESERVED_EMAIL aciona continue e a regra de email não procura as ocorrências seguintes. Exemplo: contato@example.com seguido de pessoa@dominio-real.com na mesma linha deixa o segundo endereço sem detecção.",
+      "failureScenario": "Um patch contém primeiro um endereço de exemplo e depois um endereço pessoal real na mesma linha; a sanitização não acusa o segundo e o pacote pode ser exportado.",
+      "recommendation": "Examinar todas as ocorrências por regra (por exemplo, matchAll com expressão global), aplicar a classificação de domínio reservado individualmente e adicionar regressões para endereço reservado seguido de endereço real e para dois endereços reais na mesma linha.",
+      "decision": "novo"
+    },
+    {
+      "id": "GPT-2",
+      "fingerprint": "60f3f6f13060",
+      "fingerprintInput": {
+        "category": "Sanitização",
+        "path": "scripts/review/lib/sanitize.mjs",
+        "symbol": "CPF sem pontuação"
+      },
+      "severity": "P1",
+      "nature": "risco_potencial",
+      "file": "scripts/review/lib/sanitize.mjs",
+      "line": null,
+      "evidence": "A regra REVIEW para CPF reconhece somente o formato pontuado, pela expressão \\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b. Uma sequência de 11 dígitos consecutivos não corresponde a essa expressão e não gera achado de CPF.",
+      "failureScenario": "Um CPF incluído no diff como 11 dígitos sem pontuação não é detectado pela regra automática e pode sair no pacote se não estiver coberto pela denylist.",
+      "recommendation": "Adicionar detecção do formato de 11 dígitos sem pontuação, preferencialmente com validação dos dígitos verificadores para reduzir falsos positivos, e cobrir os dois formatos com testes.",
+      "decision": "novo"
+    },
+    {
+      "id": "GPT-3",
+      "fingerprint": "f187d70ce0c1",
+      "fingerprintInput": {
+        "category": "Integridade do pacote",
+        "path": "scripts/review/check-report.mjs",
+        "symbol": "hash do diff exportado não comparado com packet"
+      },
+      "severity": "P2",
+      "nature": "risco_potencial",
+      "file": "scripts/review/check-report.mjs",
+      "line": null,
+      "evidence": "O CLI verifica o manifesto e os artefatos obrigatórios, lê packet.json e calcula seu packetSha256; em seguida chama checkResponse. Não há leitura do diff.patch para recalcular seu SHA-256 e compará-lo com packet.diff.exportedSha256. A verificação do manifesto confirma os bytes listados nele, mas não impõe essa consistência cruzada entre o patch e o campo do pacote.",
+      "failureScenario": "Um diff.patch divergente do hash declarado em packet.diff.exportedSha256, mas acompanhado de manifesto atualizado, não é rejeitado por essa checagem de consistência.",
+      "recommendation": "No check-report, calcular o SHA-256 dos bytes de diff.patch e exigir igualdade com packet.diff.exportedSha256; adicionar regressão que altere o patch e atualize o manifesto, mantendo o packet, para provar que a inconsistência é recusada.",
+      "decision": "novo"
+    },
+    {
+      "id": "GPT-4",
+      "fingerprint": "2a98a7a17fa4",
+      "fingerprintInput": {
+        "category": "Histórico de rodadas",
+        "path": "scripts/review/lib/packet.mjs",
+        "symbol": "histórico não diferencia tickets com mesmo commit-base"
+      },
+      "severity": "P2",
+      "nature": "risco_potencial",
+      "file": "scripts/review/lib/packet.mjs",
+      "line": null,
+      "evidence": "A filtragem do histórico em loadHistory/buildPacket considera os pacotes cujo baseCommit coincide com o commit-base atual; as checagens de diff repetido e última rodada são aplicadas nesse conjunto sem comparar o campo ticket.",
+      "failureScenario": "Duas auditorias independentes de tickets diferentes, iniciadas no mesmo commit-base, compartilham o contador de rodadas; uma primeira rodada de um ticket pode ser recusada por causa da rodada já registrada para o outro.",
+      "recommendation": "Definir o escopo da chave de histórico incluindo um identificador estável de ticket/auditoria além do baseCommit e testar dois tickets distintos com o mesmo commit-base iniciando cada um sua primeira rodada.",
+      "decision": "novo"
+    }
+  ],
+  "verdict": "BLOQUEADO",
+  "blockers": [
+    "60f3f6f13060",
+    "b7bd12bb46e1"
+  ],
+  "optionalImprovements": [
+    "49a58a8deb42",
+    "4e30d557a2ae",
+    "3f36b00e8abb",
+    "7561d9c82a5c",
+    "f947775df3ae",
+    "96a379ceb78e",
+    "8f3103b2a6e4",
+    "f6906f9ff55e",
+    "e9f563befb2a",
+    "fd07a1ee12c8",
+    "a522f730cb61",
+    "9c8cd1a1be3e",
+    "f187d70ce0c1",
+    "2a98a7a17fa4"
+  ],
+  "notes": "Auditoria estática do diff exportado. Não executei localmente pnpm test:review nem pnpm lint. O pacote registra 123/123 testes e lint com exit 0, e os hashes dos logs foram conferidos pelo gerador; trato esses resultados como evidência fornecida pelo pacote, não como execução independente minha."
+}
