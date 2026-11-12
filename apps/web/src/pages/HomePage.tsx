@@ -2,7 +2,8 @@ import { healthResponseSchema, type HealthResponse } from "@bbdc/contracts";
 import { Button, ErrorState, Fact, FactList, Page, Section, Skeleton } from "@bbdc/ui";
 import { useQuery } from "@tanstack/react-query";
 import { formatDateTime } from "../format.js";
-import { CashSection, PlanSection, PositionSection, portfolioTarja, usePortfolio } from "./portfolio.js";
+import { ConnectionLagNotice } from "../live-status.js";
+import { CashSection, PlanSection, PORTFOLIO_KEY, PositionSection, portfolioTarja, usePortfolio } from "./portfolio.js";
 
 interface HealthFetchResult {
   httpStatus: number;
@@ -31,6 +32,7 @@ export function HomePage() {
 
   return (
     <Page title="Início" tarja={portfolioTarja(portfolio.data)}>
+      <ConnectionLagNotice queryKey={PORTFOLIO_KEY} />
       <PlanSection query={portfolio} />
       {portfolio.data && (
         <>

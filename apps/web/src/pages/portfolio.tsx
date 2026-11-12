@@ -1,9 +1,11 @@
 import { PLAN_SYMBOL, portfolioResponseSchema, type DataQualityDto, type HoldingDto, type PortfolioResponse, type QuoteSourceDto, type RecommendationLabel } from "@bbdc/contracts";
+import { NegativeCashNotice } from "../NegativeCashNotice.js";
 import { apiFetch } from "../auth.js";
-import { Button, Delta, EmptyState, ErrorState, Fact, FactList, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
+import { Button, Delta, EmptyState, ErrorState, Fact, FactList, InfoTip, Seal, Section, Skeleton, Tarja } from "@bbdc/ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { directionOf, formatAge, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrlPct } from "../format.js";
+import { LiveAge } from "../live-status.js";
+import { directionOf, formatBrl, formatDateTime, formatDateTimeSeconds, formatSignedBrlPct } from "../format.js";
 
 async function fetchPortfolio(signal: AbortSignal): Promise<PortfolioResponse> {
   const response = await apiFetch("/api/v1/portfolio", { signal });
@@ -11,10 +13,16 @@ async function fetchPortfolio(signal: AbortSignal): Promise<PortfolioResponse> {
   return portfolioResponseSchema.parse(await response.json());
 }
 
+/** Mesmo texto na Início e na Posição enquanto o Conselheiro não avalia as faixas (texto P1 do Bloco 1). */
+export const PLAN_NOT_EVALUATED = "As faixas do plano (risco, compra e venda) ainda não são conferidas pelo app; sem avaliação, nenhuma movimentação é sugerida. A posição e o caixa já são calculados pelo custo real.";
+
+/** Chave da consulta da carteira (a idade viva e o aviso de conexão leem a última resposta dela). */
+export const PORTFOLIO_KEY = ["portfolio"] as const;
+
 /** `select` recorta o que a tela usa: o React Query só re-renderiza quando o recorte muda. */
 export function usePortfolio<T = PortfolioResponse>(select?: (portfolio: PortfolioResponse) => T): UseQueryResult<T> {
   // 2 s (decisão do investidor em 10/11/2026, antes 5 s): com o MT5 ligado a cotação muda em segundos (ADR-0010); a API é local e a resposta é pequena.
-  return useQuery({ queryKey: ["portfolio"], queryFn: ({ signal }) => fetchPortfolio(signal), refetchInterval: 2_000, select: select ?? ((p) => p as T) });
+  return useQuery({ queryKey: PORTFOLIO_KEY, queryFn: ({ signal }) => fetchPortfolio(signal), refetchInterval: 2_000, select: select ?? ((p) => p as T) });
 }
 
 export const LABEL_TEXT: Record<RecommendationLabel, string> = {
@@ -45,8 +53,8 @@ export const TIMESTAMP_PREFIX: Record<QuoteSourceDto["name"], string> = {
   BRAPI: "horário informado pela brapi: ",
   B3_COTAHIST: "pregão de ",
   MANUAL: "informado por você: ",
-  // MQL5: horário da última atualização de preços do tick, não necessariamente do negócio.
-  MT5: "horário do tick: ",
+  // A ponte lê os ticks de NEGÓCIO do MT5 (`COPY_TICKS_TRADE`, `time_msc` do último): é o horário do negócio (Bloco 1, 11/11/2026).
+  MT5: "negócio ",
 };
 
 export const QUALITY_TEXT: Record<DataQualityDto, string> = {
@@ -70,11 +78,34 @@ export function QuoteProvenance({ mark, lead }: { mark: MarkDto; lead?: ReactNod
     <>
       <Seal>{sourceSeal(mark.source)}</Seal> {lead}
       {TIMESTAMP_PREFIX[mark.source.name]}
-      {mark.source.name === "MT5" ? formatDateTimeSeconds(mark.marketTimestamp) : formatDateTime(mark.marketTimestamp)} · {formatAge(mark.quoteAgeSeconds)} ·{" "}
-      {QUALITY_TEXT[mark.dataQuality]}
+      {mark.source.name === "MT5" ? formatDateTimeSeconds(mark.marketTimestamp) : formatDateTime(mark.marketTimestamp)} ·{" "}
+      <LiveAge serverAgeSeconds={mark.quoteAgeSeconds} queryKey={PORTFOLIO_KEY} /> ·{" "}
+      <QualityText quality={mark.dataQuality} />
     </>
   );
 }
+
+/** Qualidade do dado com o mesmo (i) em Início, Posição e Ativo (Bloco 1): “atrasado” = sem contrato de tempo real, não a idade. */
+export function QualityText({ quality }: { quality: DataQualityDto }) {
+  return (
+    <>
+      {QUALITY_TEXT[quality]}
+      {quality === "ATRASADO" && (
+        <InfoTip label="O que significa “atrasado”">
+          “Atrasado” não é a idade do preço: nenhuma fonte tem contrato de tempo real medido, então todo preço do MT5 é tratado como
+          atrasado, mesmo com poucos segundos (ADR-0006). Quanto tempo passou desde o negócio é o “há …”.
+        </InfoTip>
+      )}
+    </>
+  );
+}
+
+/**
+ * Rótulo do preço que marca a posição, como no Ativo (missão Trust, 11/11/2026): dado desatualizado ou indisponível nunca é
+ * chamado de “atual”. Sem cotação o valor já diz “NÃO INFORMADO”/“—” e o nome da linha fica o da XP.
+ */
+export const markPriceLabel = (mark: MarkDto | null): "Preço atual" | "Último preço" =>
+  mark?.dataQuality === "DESATUALIZADO" || mark?.dataQuality === "INDISPONIVEL" ? "Último preço" : "Preço atual";
 
 /** DR-04: desatualizado ainda marca a posição, mas sempre com aviso explícito (sem cor: texto basta). */
 export function StaleQuoteNotice({ mark, className = "mt-0 mb-3" }: { mark: MarkDto | null; className?: string }) {
@@ -141,8 +172,7 @@ function PlanAnswer({ portfolio }: { portfolio: PortfolioResponse }) {
         <>
           <p className="m-0 mb-1 text-answer font-semibold">Plano ainda não avaliado.</p>
           <p className="m-0 max-w-[65ch] text-ink-2">
-            As faixas do plano (risco, compra e venda) ainda não são conferidas pelo app, por isso nenhum rótulo aparece
-            aqui. A posição e o caixa abaixo já são calculados pelo custo real.
+            {PLAN_NOT_EVALUATED}
           </p>
         </>
       )}
@@ -175,7 +205,7 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
           {holding.averageCost ? formatBrl(holding.averageCost) : DASH}
         </Fact>
         <Fact
-          label="Preço atual"
+          label={markPriceLabel(mark)}
           hint={
             mark ? (
               <QuoteProvenance mark={mark} />
@@ -189,7 +219,7 @@ function HoldingFacts({ holding }: { holding: HoldingDto }) {
         <Fact label="Posição" hint={`${holding.quantity} ${holding.symbol} × ${price}`}>
           {holding.marketValue ? formatBrl(holding.marketValue) : DASH}
         </Fact>
-        <Fact label="Resultado total" hint="lucro não realizado, desde a compra">
+        <Fact label="Resultado não realizado" hint="das ações que você ainda tem, desde a compra; vendas e proventos ficam fora">
           {holding.grossPnl && holding.grossPnlPct ? (
             <Delta direction={directionOf(holding.grossPnl)}>
               {formatSignedBrlPct(holding.grossPnl, holding.grossPnlPct)}
@@ -223,6 +253,7 @@ export function CashSection({ portfolio }: { portfolio: PortfolioResponse }) {
         </Fact>
         <Fact label="Orçamento de referência">{cash.budget ? formatBrl(cash.budget) : "não informado"}</Fact>
       </FactList>
+      <NegativeCashNotice balance={cash.unappliedBalance} when="now" />
       <p className="mt-3 mb-0 max-w-[65ch] text-note text-ink-3">
         O caixa vem dos lançamentos, não da cotação: o lucro não realizado nunca entra aqui.
       </p>

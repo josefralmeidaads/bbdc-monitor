@@ -7,6 +7,8 @@ const holding = (symbol: string, marketValue: string | null, grossPnlPct: string
   quantity: 1,
   actualTotalCost: "1.00",
   averageCost: "1.00",
+  realizedPnl: "0.00",
+  incomeReceived: "0.00",
   mark: null,
   marketValue,
   grossPnl: null,

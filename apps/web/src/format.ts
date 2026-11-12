@@ -92,11 +92,18 @@ export function formatAge(seconds: number): string {
 export const formatPrice = (value: string): string => formatDecimal(value).text;
 
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-/** Volume de ações (não é dinheiro) como o Home Broker: "2100" ⇒ "2,10K"; "6720500" ⇒ "6,72M"; abaixo de mil, inteiro. */
+/**
+ * Volume de ações (não é dinheiro) como o Home Broker: "2100" ⇒ "2,10K"; "6720500" ⇒ "6,72M"; abaixo de mil, inteiro.
+ * Corta a 3ª casa como a XP (print de 12/11/2026: 1.159.200 ⇒ "1,15M"), só com o texto do inteiro.
+ */
 export function formatVolume(shares: string): string {
-  const n = Number(shares);
-  const [divisor, suffix] = n >= 1e6 ? [1e6, "M"] : n >= 1e3 ? [1e3, "K"] : [1, ""];
-  return divisor === 1 ? shares : `${(n / divisor).toFixed(2).replace(".", ",")}${suffix}`;
+  const digits = shares.replace(/^0+(?=\d)/, "");
+  // Fora do contrato (`/^\d+$/`, validado pelo Zod): traço, nunca um número inventado nem exceção que apague a tela.
+  if (!/^\d+$/.test(digits)) return "—";
+  const [cut, suffix] = digits.length > 6 ? [6, "M"] : digits.length > 3 ? [3, "K"] : [0, ""];
+  if (cut === 0) return digits;
+  const integer = digits.slice(0, digits.length - cut);
+  return `${integer},${digits.slice(digits.length - cut, digits.length - cut + 2)}${suffix}`;
 }
 
 /** Ações negociadas por extenso ("6720500" ⇒ "6.720.500"): só texto, inteiro da API. */
@@ -128,3 +135,19 @@ export const saoPauloSessionDate = (iso: string): string => isoDate.format(new D
 
 /** Data de pregão da API ("2026-11-09") ⇒ "09/11" só por texto: `new Date("2026-11-09")` é meia-noite UTC e daria 08/11 em SP. */
 export const formatSessionDayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+/**
+ * Valor digitado pelo investidor (“473,90”, “1.234,50”, “473”) ⇒ string decimal do contrato (“473.90”). Só troca texto:
+ * nenhuma conta com dinheiro na web. Ambíguo ou inválido (“1,234”, “-1,00”) ⇒ `null`.
+ */
+export function parseMoneyInput(typed: string): string | null {
+  const text = typed.trim();
+  const ptBr = /^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/.exec(text);
+  const plain = /^(\d+)(?:\.(\d{2}))?$/.exec(text);
+  const [integer, cents] = ptBr ? [ptBr[1]!.replaceAll(".", ""), ptBr[2]!] : plain ? [plain[1]!, plain[2] ?? "00"] : [null, null];
+  if (integer === null) return null;
+  return `${integer.replace(/^0+(?=\d)/, "")}.${cents.padEnd(2, "0")}`;
+}
+
+/** Data de pregão da API ("2026-11-11") ⇒ "11/11/2026", só por texto (mesmo motivo de `formatSessionDayMonth`). */
+export const formatSessionDate = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;

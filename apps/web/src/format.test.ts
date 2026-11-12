@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSessionDayMonth, formatShares, formatSignedBrlPct, formatTurnoverEstimate, formatVolume, saoPauloSessionDate } from "./format.js";
+import { formatSessionDayMonth, parseMoneyInput, formatShares, formatSignedBrlPct, formatTurnoverEstimate, formatVolume, saoPauloSessionDate } from "./format.js";
 
 // Volume do candle escrito como o cabeçalho do Home Broker (prints de 10/11/2026: 16:56 "2,10K", 17:31 "17,70K").
 describe("volume do candle como o Home Broker", () => {
@@ -9,6 +9,16 @@ describe("volume do candle como o Home Broker", () => {
     expect(formatVolume("964700")).toBe("964,70K");
     expect(formatVolume("6720500")).toBe("6,72M");
     expect(formatVolume("850")).toBe("850");
+  });
+
+  // Print da XP de 12/11/2026 (candle 17:54 de 11/11, 1.159.200 ações): o Home Broker mostra "1,15M" — corta a 3ª casa,
+  // não arredonda (o app mostrava "1,16M"). Só texto, sem `number`.
+  it("corta, não arredonda: 1.159.200 ⇒ 1,15M; 1.999 ⇒ 1,99K; 999.999 ⇒ 999,99K", () => {
+    expect(formatVolume("1159200")).toBe("1,15M");
+    expect(formatVolume("1999")).toBe("1,99K");
+    expect(formatVolume("999999")).toBe("999,99K");
+    expect(formatVolume("1000")).toBe("1,00K");
+    expect(formatVolume("1000000")).toBe("1,00M");
   });
 });
 
@@ -42,5 +52,23 @@ describe("volume do dia na Lista de ativos", () => {
     expect(formatTurnoverEstimate("1494170.24")).toBe("≈ R$ 1,5 mi");
     expect(formatTurnoverEstimate("687462.00")).toBe("≈ R$ 687,5 mil");
     expect(formatTurnoverEstimate("472.50")).toBe("≈ R$ 472,50");
+  });
+});
+
+describe("parseMoneyInput — texto digitado ⇒ string decimal do contrato (sem conta nenhuma)", () => {
+  it.each([
+    ["473,90", "473.90"],
+    ["13,54", "13.54"],
+    ["1.234,50", "1234.50"],
+    ["0,00", "0.00"],
+    [" 473,9 ", "473.90"],
+    ["473", "473.00"],
+    ["473.90", "473.90"],
+  ])("%j ⇒ %j", (typed, expected) => {
+    expect(parseMoneyInput(typed)).toBe(expected);
+  });
+
+  it.each(["", "abc", "-1,00", "1,234", "12,3,4", "1.23.4,00"])("%j ⇒ null (não adivinha)", (typed) => {
+    expect(parseMoneyInput(typed)).toBeNull();
   });
 });

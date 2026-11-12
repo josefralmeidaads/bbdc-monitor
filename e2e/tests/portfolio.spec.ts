@@ -13,7 +13,8 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await page.goto("/");
 
     const position = section(page, "Quanto vale a posição?");
-    const labels = ["Quantidade", "Preço médio", "Preço atual", "Posição", "Resultado total", "Valor aplicado"];
+    // “Resultado não realizado” (decisão de 11/11/2026): o número é só o não realizado; na XP o equivalente se chama “Resultado total”.
+    const labels = ["Quantidade", "Preço médio", "Preço atual", "Posição", "Resultado não realizado", "Valor aplicado"];
     // `allTextContents` não espera: aguarda as linhas aparecerem (o portão do login confere a sessão antes).
     await expect(position.getByRole("term")).toHaveCount(labels.length);
     const terms = (await position.getByRole("term").allTextContents()).map((t) => t.trim());
@@ -57,7 +58,7 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
   });
 
-  test("cotação do MT5 da corretora ⇒ selo “MT5 · corretora”, horário do tick em segundos, sem “ao vivo” antes da verificação", async ({ page }) => {
+  test("cotação do MT5 da corretora ⇒ selo “MT5 · corretora”, horário do negócio em segundos, sem “ao vivo” antes da verificação", async ({ page }) => {
     await mockPortfolio(page, portfolioWithMt5Quote);
     await page.goto("/");
 
@@ -65,7 +66,7 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     await expect(position).toContainText("R$ 536,00");
     await expect(position).toContainText("+R$ 27,60 (+5,43%)");
     await expect(position.getByText("MT5 · corretora", { exact: true })).toBeVisible();
-    await expect(position).toContainText("horário do tick: 09/11/2026 17:19:39 · há 2 s");
+    await expect(position).toContainText("negócio 09/11/2026 17:19:39 · há 2 s");
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo/i);
   });
 
@@ -75,6 +76,9 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
     const position = section(page, "Quanto vale a posição?");
     await expect(position).toContainText("· desatualizado");
     await expect(position).toContainText("Cotação desatualizada: o valor e o lucro abaixo podem não refletir o mercado agora.");
+    // Dado velho nunca é chamado de “atual” (missão Trust, 11/11; revisão de 12/11): mesmo rótulo do Ativo.
+    await expect(position.getByRole("term").filter({ hasText: /^Último preço/ })).toHaveCount(1);
+    await expect(position.getByRole("term").filter({ hasText: /^Preço atual/ })).toHaveCount(0);
   });
 
   test("MT5 fora do ar ⇒ o status do sistema mostra o motivo; nenhuma linha de brapi", async ({ page }) => {
@@ -164,4 +168,37 @@ test.describe("Visão geral — carteira (ticket 06)", () => {
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     });
   }
+});
+
+// Sessão 17 (12/11/2026): aviso de caixa negativo no saldo atual — sem região viva (o ciclo de 2 s não repete o aviso).
+test.describe("Aviso de caixa negativo na Início", () => {
+  test("positivo → negativo → zero sem F5: o aviso aparece com valor e contexto e some; nunca duplica", async ({ page }) => {
+    const state = { cash: "12.66", fail: false };
+    await page.route("**/api/v1/portfolio", (route) =>
+      state.fail ? route.fulfill({ status: 503, json: { title: "indisponível" } }) : route.fulfill({ json: { ...portfolioWithMt5Quote, cash: { ...portfolioWithMt5Quote.cash, unappliedBalance: state.cash } } }),
+    );
+    await page.goto("/");
+    const cash = section(page, "Quanto há em caixa?");
+    await expect(cash).toContainText("12,66");
+    await expect(page.getByTestId("negative-cash")).toHaveCount(0);
+
+    state.cash = "-5.04";
+    const notice = page.getByTestId("negative-cash");
+    await expect(notice).toBeVisible({ timeout: 6_000 });
+    await expect(notice).toContainText(brl("−R$ 5,04"));
+    await expect(notice).toContainText("Não é perda de mercado");
+    await expect(notice).not.toHaveAttribute("role", /.+/); // sem anúncio repetido a cada atualização
+    await expect(cash.getByTestId("negative-cash")).toHaveCount(1);
+    expect(await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze().then((r) => r.violations)).toEqual([]);
+
+    // API fora: o último saldo conhecido continua na tela (com o aviso), nada é inventado nem zerado.
+    state.fail = true;
+    await page.waitForTimeout(4_500);
+    await expect(page.getByTestId("negative-cash")).toHaveCount(1);
+    state.fail = false;
+
+    state.cash = "0.00";
+    await expect(page.getByTestId("negative-cash")).toHaveCount(0, { timeout: 6_000 });
+    await expect(cash).toContainText("0,00");
+  });
 });

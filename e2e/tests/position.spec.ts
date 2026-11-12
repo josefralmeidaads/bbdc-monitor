@@ -13,12 +13,15 @@ test.describe("Tela Posição (ticket 36)", () => {
     await expect(page).toHaveTitle("Posição · JFA · BBDC Monitor");
     await expect(page.getByTestId("position-total")).toHaveText(brl("R$ 530,80"));
     await expect(page.getByTestId("position-result")).toContainText("+R$ 22,40 (+4,41%)");
+    // O rótulo diz o que o número é: só o não realizado (decisão de 11/11/2026); nenhum “Resultado total” na tela.
+    await expect(page.getByText("Resultado não realizado").first()).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("Resultado total");
     // DR-07: base no fechamento anterior (536,80) ⇒ −1,12%; a corretora mostra −1,18% (base no valor aplicado).
     await expect(page.getByTestId("position-day")).toContainText("−R$ 6,00 (−1,12%)");
     await expect(page.getByTestId("position-day").getByText("queda", { exact: true })).toBeAttached(); // não só cor
     await expect(page.getByTestId("position-cost")).toHaveText(brl("R$ 508,40"));
     await expect(page.getByTestId("position-provenance")).toContainText("MT5 · corretora");
-    await expect(page.getByTestId("position-provenance")).toContainText("horário do tick: 10/11/2026 14:27:00");
+    await expect(page.getByTestId("position-provenance")).toContainText("negócio 10/11/2026 14:27:00");
     await expect(page.locator("body")).not.toContainText(/ao vivo|tempo real/i);
 
     await expect(page.getByRole("heading", { name: "Meus ativos (1)" })).toBeVisible();
@@ -124,6 +127,9 @@ test.describe("Tela Posição (ticket 36)", () => {
     await expect(page.getByTestId("position-total")).toHaveText(brl("R$ 531,20"));
     await expect(page.getByTestId("position-day")).toContainText("+R$ 10,00 (+1,92%)"); // CA do ticket 13
     await expect(page.getByTestId("position-result")).toContainText("+R$ 22,80 (+4,48%)");
+    // Negócio de 7 h atrás (DESATUALIZADO): “Último preço”, nunca “Preço atual” (revisão de 12/11/2026).
+    await expect(page.getByText("Último preço", { exact: true })).toBeVisible();
+    await expect(page.getByText("Preço atual", { exact: true })).toHaveCount(0);
   });
 });
 

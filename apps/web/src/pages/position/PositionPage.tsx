@@ -29,7 +29,8 @@ import { Link } from "react-router";
 import { AssetLogo, issuerName } from "../../AssetLogo.js";
 import { directionOf, formatBrl, formatDateTime, formatPrice, formatSessionDayMonth, formatSignedBrlPct, saoPauloSessionDate } from "../../format.js";
 import { ASSET_TABLE_ID, paths } from "../../navigation.js";
-import { LABEL_TEXT, NoHoldingState, portfolioTarja, QuoteProvenance, StaleQuoteNotice, usePortfolio } from "../portfolio.js";
+import { ConnectionLagNotice } from "../../live-status.js";
+import { LABEL_TEXT, markPriceLabel, NoHoldingState, PLAN_NOT_EVALUATED, PORTFOLIO_KEY, portfolioTarja, QuoteProvenance, StaleQuoteNotice, usePortfolio } from "../portfolio.js";
 import { HOLDING_SORT_LABEL, sortHoldings, type HoldingSort } from "./sort.js";
 
 const DASH = "—";
@@ -53,6 +54,7 @@ export function PositionPage() {
         </Button>
       }
     >
+      <ConnectionLagNotice queryKey={PORTFOLIO_KEY} />
       <div aria-busy={query.isPending}>
         {query.isPending && (
           <p className="m-0 py-4 text-answer">
@@ -128,7 +130,7 @@ function Summary({ holding, servedAt }: { holding: HoldingDto; servedAt: string 
       </p>
 
       <StatList className="gap-1 text-detail">
-        <StatItem layout="value-first" label="Resultado total" valueTestId="position-result">
+        <StatItem layout="value-first" label="Resultado não realizado" valueTestId="position-result">
           {holding.grossPnl && holding.grossPnlPct ? (
             <Delta direction={directionOf(holding.grossPnl)} stale={stale}>{formatSignedBrlPct(holding.grossPnl, holding.grossPnlPct)}</Delta>
           ) : (
@@ -142,13 +144,14 @@ function Summary({ holding, servedAt }: { holding: HoldingDto; servedAt: string 
           info={
             day ? (
               <InfoTip label="Como o resultado do dia é calculado">
-                {day.quantity} ações que você tinha na abertura × (preço atual − fechamento do pregão anterior, {formatBrl(day.reference)}). O percentual
-                usa essa mesma base; a corretora divide pelo valor aplicado e pode mostrar outro número.
+                Valor agora das suas {day.quantity} ações − valor na abertura (as que você já tinha × fechamento do pregão anterior) − o que
+                pagou nas compras de hoje + o que recebeu nas vendas de hoje. Sem operação no dia, é ações × (preço − fechamento anterior).
+                Referência do dia: {formatBrl(day.reference)}. O percentual é sobre o capital do dia; a corretora pode usar outra base.
               </InfoTip>
             ) : (
               mark && (
                 <InfoTip label="Por que o resultado do dia não aparece">
-                  Falta o fechamento do pregão anterior gravado pelo MT5, ou a compra foi feita hoje (sem ações na abertura). Nenhum valor é estimado.
+                  Falta o fechamento do pregão anterior gravado pelo MT5. Nenhum valor é estimado.
                 </InfoTip>
               )
             )
@@ -196,7 +199,7 @@ function AdvisorCard({ portfolio }: { portfolio: PortfolioResponse }) {
         ) : (
           <>
             <p className="mt-1 mb-1 text-answer font-bold">Plano ainda não avaliado</p>
-            <p className="m-0 text-detail">As faixas do plano ainda não são conferidas pelo app (ticket 14). Sem avaliação, nenhuma movimentação é sugerida.</p>
+            <p className="m-0 text-detail">{PLAN_NOT_EVALUATED}</p>
           </>
         )}
         <p className="mt-2 mb-0 text-note text-ink-3">
@@ -268,9 +271,9 @@ function HoldingCard({ holding }: { holding: HoldingDto }) {
           <StatList>
             <StatItem label="Quantidade">{String(holding.quantity)}</StatItem>
             <StatItem label="Preço médio">{holding.averageCost ? formatBrl(holding.averageCost) : DASH}</StatItem>
-            <StatItem label="Preço atual">{mark ? formatBrl(mark.price) : "NÃO INFORMADO"}</StatItem>
+            <StatItem label={markPriceLabel(mark)}>{mark ? formatBrl(mark.price) : "NÃO INFORMADO"}</StatItem>
             <StatItem label="Posição">{holding.marketValue ? formatBrl(holding.marketValue) : DASH}</StatItem>
-            <StatItem label="Resultado total">
+            <StatItem label="Resultado não realizado">
               {holding.grossPnl && holding.grossPnlPct ? (
                 <Delta direction={directionOf(holding.grossPnl)} stale={mark?.dataQuality === "DESATUALIZADO"}>
                   {formatSignedBrlPct(holding.grossPnl, holding.grossPnlPct)}
