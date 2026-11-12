@@ -40,6 +40,10 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(toolbar).toContainText("+0,97%");
     // Procedência do preço: horário do negócio, idade e qualidade (nunca “ao vivo”).
     await expect(page.getByTestId("quote-provenance")).toHaveText(/negócio 10:19:42 · há 18 s · atrasado/);
+    // Mesmo (i) da Início e da Posição (Bloco 1): “atrasado” = sem contrato de tempo real, não a idade.
+    await page.getByTestId("quote-provenance").getByRole("button", { name: "O que significa “atrasado”" }).click();
+    await expect(page.getByText(/“Atrasado” não é a idade do preço/)).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("radio", { name: "Candle" })).toBeChecked();
     await expect(page.getByLabel("Tempo do candle")).toHaveValue("1m");
 
@@ -60,13 +64,13 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(page.locator("main")).not.toContainText(/tempo real|ao vivo|12,65/i);
   });
 
-  test("custo médio: botão traz a linha para a tela; a legenda explica em linguagem simples", async ({ page }) => {
+  test("custo médio: botão liga e desliga a linha; a legenda explica em linguagem simples", async ({ page }) => {
     await page.goto("/ativo");
 
     const cost = page.getByRole("button", { name: /Custo médio R\$\s12,71/ });
-    await expect(cost).toHaveAttribute("aria-pressed", "false");
-    await cost.click();
     await expect(cost).toHaveAttribute("aria-pressed", "true");
+    await cost.click();
+    await expect(cost).toHaveAttribute("aria-pressed", "false");
 
     await page.getByText("Como ler este gráfico").click();
     const legend = page.getByRole("list", { name: "Como ler o gráfico" });
@@ -74,12 +78,40 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await expect(legend).toContainText("fechou abaixo da abertura");
     await expect(legend).toContainText(/seu custo médio/i);
     await expect(legend).toContainText("Linha tracejada amarela");
+    // Missão Trust (11/11/2026): fato (preço × custo médio), não promessa de lucro — taxas de venda e IR ficam de fora.
+    await expect(legend).toContainText("o preço está acima do seu custo médio");
+    await expect(legend).toContainText("sem contar taxas de venda e imposto");
+    await expect(legend).not.toContainText("a posição está no lucro");
     await expect(legend).toContainText("A linha é sempre verde");
     await expect(legend).not.toContainText(/[▲▼]/);
     await expect(legend).toContainText(/resultado do dia/i);
   });
 
+  // Defeito relatado pelo investidor em 12/11/2026 (print 10:21): com o preço perto do custo médio (13,10), clicar
+  // “Custo médio” não mudava nada — o botão só puxava a escala, e a linha já estava na tela. Agora liga e desliga.
+  test("botão “Custo médio” liga e desliga a linha, mesmo com o preço perto do custo", async ({ page }) => {
+    await page.goto("/ativo");
+    await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { __bbdcChartProbe?: unknown }).__bbdcChartProbe))).toBe(true);
+    const lines = () => page.evaluate(() => (window as unknown as { __bbdcChartProbe: { priceLines(): string[] } }).__bbdcChartProbe.priceLines());
+    const range = () => page.evaluate(() => (window as unknown as { __bbdcChartProbe: { priceRange(): { from: number; to: number } | null } }).__bbdcChartProbe.priceRange());
+    const cost = page.getByRole("button", { name: /Custo médio R\$\s12,71/ });
+
+    // Ligado ao abrir: a linha aparece e cabe na escala (12,71 dentro da faixa visível).
+    await expect(cost).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(lines).toEqual(["Custo médio"]);
+    await expect.poll(async () => (await range())!.from).toBeLessThanOrEqual(12.71);
+
+    await cost.click();
+    await expect(cost).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(lines).toEqual([]);
+
+    await cost.click();
+    await expect(cost).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(lines).toEqual(["Custo médio"]);
+  });
+
   test("linha da posição como no Home Broker: 40 C e o resultado do dia contra o fechamento anterior (sem botão de zerar)", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-11-10T10:20:00-03:00")); // mesmo pregão do fixture: sem data no chip
     await page.goto("/ativo");
 
     const chip = page.getByTestId("position-line");
@@ -108,6 +140,17 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await page.mouse.move(0, 0);
     await expect(ohlc).toHaveText(marked!); // fica no candle marcado, como o Home Broker
     await expect(page.getByTestId("ohlcv-day")).toContainText("Dia 10/11"); // o dia não muda com o mouse
+  });
+
+  // Missão de consolidação (11/11/2026), P2: fora do pregão do resultado, o chip diz DE QUAL pregão ele é — um valor de
+  // dias atrás nunca aparece como se fosse de hoje. No pregão do próprio dia, nada muda (chip curto no celular).
+  test("chip da posição com a data quando o resultado é de um pregão anterior (10/11 visto em 12/11)", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-11-12T12:00:00-03:00"));
+    await page.goto("/ativo");
+
+    const chip = page.getByTestId("position-line");
+    await expect(chip).toHaveText(/40 C · 10\/11\s*R\$\s5,20$/);
+    await expect(page.getByRole("img", { name: /Gráfico de candles/ })).toHaveAccessibleName(/40 ações.*resultado do pregão de 10\/11 \+R\$\s5,20/);
   });
 
   test("troca de tipo (linha, área, barras) mantém os mesmos dados", async ({ page }) => {
@@ -157,6 +200,7 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
   });
 
   test("BBDC3F (ticket 35): o fracionário é outra série, com o mercado escrito e os mesmos indicadores da posição do BBDC3", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-11-10T10:20:00-03:00")); // pregão do fixture: “resultado do dia”
     const symbols: string[] = [];
     await page.route("**/api/v1/bars**", (route) => {
       const url = new URL(route.request().url());
@@ -310,6 +354,15 @@ test.describe("Ativo BBDC3 — gráfico de preço", () => {
     await page.reload();
     await expect(summary.getByRole("term").nth(4)).toHaveText("Fechamento");
     await expect(page.getByTestId("ohlcv-day")).toContainText("Fch 13,55");
+
+    // Missão Trust (11/11/2026): dado velho nunca é rotulado “atual”. Negócio DESATUALIZADO (ou sem negócio) ⇒ “Último”.
+    for (const lastTrade of [{ ...quote.lastTrade!, dataQuality: "DESATUALIZADO" as const }, null]) {
+      await mockBars(page, { ...barsToday, quote: { ...quote, lastTrade } });
+      await page.reload();
+      await expect(summary.getByRole("term").nth(4)).toHaveText("Último preço");
+      await expect(page.getByTestId("ohlcv-day")).toContainText("Últ 13,55");
+      await expect(page.getByTestId("ohlcv-day")).not.toContainText("Atual");
+    }
   });
 
   test("Lista de ativos como a do Home Broker: BBDC3 e BBDC3F com as colunas da corretora e volume estimado com “≈”", async ({ page }) => {

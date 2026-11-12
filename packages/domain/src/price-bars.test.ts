@@ -72,6 +72,41 @@ describe("barBucketStart — início do candle que contém um instante (atualiza
   ] as const)("%s às %s de São Paulo ⇒ %s", (timeframe, time, expected) => {
     expect(barBucketStart(new Date(`2026-11-10T${time}.000-03:00`), timeframe).toISOString()).toBe(expected);
   });
+
+  // Auditoria temporal (11/11/2026): o candle rotulado 13:32 (MT5, XP e JFA) é [13:32:00, 13:33:00) — início incluso,
+  // fim excluso. O último milissegundo fica no candle; o instante seguinte já é do próximo (nunca “13:33 = fim do 13:32”).
+  it.each([
+    ["1m", "2026-11-11T13:32:00.000-03:00", "2026-11-11T16:32:00.000Z"],
+    ["1m", "2026-11-11T13:32:59.999-03:00", "2026-11-11T16:32:00.000Z"],
+    ["1m", "2026-11-11T13:33:00.000-03:00", "2026-11-11T16:33:00.000Z"],
+    ["5m", "2026-11-11T13:34:59.999-03:00", "2026-11-11T16:30:00.000Z"],
+    ["5m", "2026-11-11T13:35:00.000-03:00", "2026-11-11T16:35:00.000Z"],
+    ["15m", "2026-11-11T13:44:59.999-03:00", "2026-11-11T16:30:00.000Z"],
+    ["15m", "2026-11-11T13:45:00.000-03:00", "2026-11-11T16:45:00.000Z"],
+    ["1h", "2026-11-11T13:59:59.999-03:00", "2026-11-11T16:00:00.000Z"], // virada de hora
+    ["1h", "2026-11-11T14:00:00.000-03:00", "2026-11-11T17:00:00.000Z"],
+    ["1D", "2026-11-11T23:59:59.999-03:00", "2026-11-11T03:00:00.000Z"], // virada de pregão: 00:00 de São Paulo
+    ["1D", "2026-11-12T00:00:00.000-03:00", "2026-11-12T03:00:00.000Z"],
+  ] as const)("fronteira: %s em %s ⇒ candle de %s", (timeframe, at, expected) => {
+    expect(barBucketStart(new Date(at), timeframe).toISOString()).toBe(expected);
+  });
+});
+
+describe("aggregateBars — o candle agregado leva o horário do INÍCIO do intervalo (auditoria de 11/11/2026)", () => {
+  const m1 = (hhmm: string, close: string) => ({ start: new Date(`2026-11-11T${hhmm}:00.000-03:00`), open: close, high: close, low: close, close, volume: "100" });
+
+  it("5m: 13:30–13:34 viram o candle 13:30; 13:35 abre o próximo (nunca rotulado pelo fim)", () => {
+    const out = aggregateBars([m1("13:30", "13.30"), m1("13:34", "13.34"), m1("13:35", "13.35")], "5m");
+    expect(out.map((b) => [b.start.toISOString(), b.open, b.close])).toEqual([
+      ["2026-11-11T16:30:00.000Z", "13.30", "13.34"],
+      ["2026-11-11T16:35:00.000Z", "13.35", "13.35"],
+    ]);
+  });
+
+  it("sem negócio num minuto não nasce candle (sem interpolação)", () => {
+    const out = aggregateBars([m1("13:31", "13.31"), m1("13:33", "13.33")], "1m");
+    expect(out.map((b) => b.start.toISOString())).toEqual(["2026-11-11T16:31:00.000Z", "2026-11-11T16:33:00.000Z"]);
+  });
 });
 
 // Volume financeiro do dia (pedido do investidor em 10/11/2026: a corretora mostra "Vol. Negociado 89,51M"). As barras M1

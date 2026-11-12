@@ -9,7 +9,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
-  TickMarkType,
+  TrackingModeExitMode,
   type AutoscaleInfo,
   type IChartApi,
   type IPriceLine,
@@ -27,6 +27,8 @@ import { Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatBrl } from "../../format.js";
 import { bodyTrend, isDoji, trendAt, type CandleTrend } from "./candle-trend.js";
+import { chartProbeEnabled, createChartProbe } from "./chart-probe.js";
+import { crosshairTime, tickMarkTime, toChartTime } from "./chart-time.js";
 import { lastPriceTagColors, mixHex, tagDark } from "./last-price-tag.js";
 import type { HoverStore } from "./hover-store.js";
 
@@ -40,17 +42,19 @@ export interface PriceChartProps {
   viewKey: string;
   /** Custo médio (string decimal) para a linha tracejada; `null` = sem linha. */
   averageCost: string | null;
-  /** Inclui o custo médio na escala (pode achatar candles muito próximos entre si). */
-  keepCostInView: boolean;
+  /**
+   * Botão “Custo médio” (12/11/2026): ligado = linha desenhada E dentro da escala; desligado = sem linha. Antes o botão
+   * só puxava a escala e a linha ficava sempre desenhada — com o preço perto do custo, o clique não mudava nada.
+   */
+  showCost: boolean;
   /** Linha da posição do dia (fechamento anterior) com o chip “40 C · resultado”, como no Home Broker. */
   position: Position | null;
+  /** “dd/mm” do pregão do resultado quando NÃO é o de hoje (o chip diz de quando é); `null` no pregão do dia. */
+  positionSession?: string | null;
   /** Barra sob o cursor/toque; `null` = saiu do gráfico (volta para a última). */
   hover: HoverStore;
 }
 
-/** O gráfico desenha em UTC: deslocar −3 h faz o eixo mostrar o relógio de São Paulo (UTC−3 fixo, como o calendário B3). */
-const SAO_PAULO_OFFSET_S = -3 * 3_600;
-const toChartTime = (iso: string) => (Date.parse(iso) / 1000 + SAO_PAULO_OFFSET_S) as UTCTimestamp;
 /**
  * Exceção à regra “nunca Number() com dinheiro” (DR-01): o canvas só aceita `number` para desenhar.
  * Nenhum cálculo de valor sai daqui; os números exibidos em texto vêm das strings da API.
@@ -58,13 +62,6 @@ const toChartTime = (iso: string) => (Date.parse(iso) / 1000 + SAO_PAULO_OFFSET_
 const toPlot = (decimal: string) => Number.parseFloat(decimal);
 /** Eixo e etiquetas com 2 casas, como o Home Broker e o MT5 (o papel anda de 1 centavo; prints de 10/11/2026). */
 const priceText = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const pad2 = (n: number) => String(n).padStart(2, "0");
-/** Etiqueta do cursor no eixo do tempo: “09/11 17:40”; no diário, “09/11/2026”. */
-function crosshairTime(time: Time): string {
-  const d = new Date((time as number) * 1000);
-  const day = `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}`;
-  return d.getUTCHours() === 0 && d.getUTCMinutes() === 0 ? `${day}/${d.getUTCFullYear()}` : `${day} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
-}
 
 interface Palette {
   sheet: string;
@@ -262,7 +259,7 @@ class PriceAnchor implements IPanePrimitive<Time> {
   }
 }
 
-export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostInView, position, hover }: PriceChartProps) {
+export default function PriceChart({ bars, kind, viewKey, averageCost, showCost, position, positionSession = null, hover }: PriceChartProps) {
   const container = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLDivElement>(null);
   const palette = usePalette();
@@ -283,6 +280,21 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
   /** O que já está desenhado: decide entre `update` (só a cauda mudou) e `setData` (histórico novo). */
   const drawn = useRef<{ series: ISeriesApi<SeriesType>; bars: readonly BarDto[]; palette: Palette } | null>(null);
 
+  /** Linhas de preço desenhadas pelo app (só para a sonda de diagnóstico). */
+  const priceLinesRef = useRef<string[]>([]);
+  const barsRef = useRef(bars);
+  barsRef.current = bars;
+  // Sonda de diagnóstico (só dev e build `--mode e2e`; fora do build do celular): números da escala de tempo.
+  useEffect(() => {
+    if (!chartProbeEnabled || !chart) return;
+    const probe = createChartProbe(chart, () => barsRef.current.map((b) => b.start), () => priceLinesRef.current);
+    window.__bbdcChartProbe = probe;
+    return () => {
+      probe.dispose();
+      if (window.__bbdcChartProbe === probe) delete window.__bbdcChartProbe;
+    };
+  }, [chart]);
+
   // Um gráfico por montagem: tema, tipo e dados mudam por `applyOptions`/`setData`, sem recriar o canvas.
   useEffect(() => {
     const element = container.current;
@@ -298,16 +310,14 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
         secondsVisible: false,
         rightOffset: 6,
         minBarSpacing: 2,
-        // Separador de dia como no Home Broker ("10/11"); o horário já vem deslocado para São Paulo.
-        tickMarkFormatter: (time: number, type: TickMarkType) => {
-          const d = new Date(time * 1000);
-          if (type === TickMarkType.DayOfMonth) return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}`;
-          if (type === TickMarkType.Month) return `${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
-          if (type === TickMarkType.Year) return String(d.getUTCFullYear());
-          return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
-        },
+        tickMarkFormatter: tickMarkTime,
       },
       crosshair: { ...chartColors(paletteRef.current).crosshair, mode: CrosshairMode.Normal },
+      // Celular (sessão 17): o toque longo abre o cursor em “modo de rastreio”; no padrão (OnNextTap) ele só termina
+      // num toque NO gráfico, e o próximo dedo movia o cursor relativo à posição antiga — depois de trocar de ativo
+      // (botão fora do gráfico, mesmo gráfico com setData) o dedo sobre um candle não o marcava. Soltar o dedo encerra;
+      // o candle marcado FICA no cabeçalho (o hover só muda quando o cursor aponta um candle).
+      trackingMode: { exitMode: TrackingModeExitMode.OnTouchEnd },
       localization: { locale: "pt-BR", priceFormatter: (value: number) => priceText.format(value), timeFormatter: crosshairTime },
     });
     const histogram = created.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false });
@@ -339,7 +349,11 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
       setVolume(null);
       setChart(null);
       fittedFor.current = null;
-      created.remove();
+      // Depois das limpezas dos outros efeitos (o React as roda em seguida, nesta mesma ordem de declaração): elas soltam
+      // séries e primitivas e com isso agendam um quadro de desenho. Removido antes, esse quadro rodava sobre canvases já
+      // descartados ⇒ “Object is disposed” sem tratamento na troca BBDC3 ↔ BBDC3F (auditoria de 11/11/2026). Removido
+      // depois, o `remove()` cancela o quadro pendente.
+      queueMicrotask(() => created.remove());
     };
   }, []);
 
@@ -444,10 +458,10 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
 
   useEffect(() => {
     if (!series) return;
-    const cost = averageCost ? toPlot(averageCost) : null;
+    const cost = averageCost && showCost ? toPlot(averageCost) : null;
     // A base do dia (fechamento anterior) sempre cabe na escala, como a linha da posição no Home Broker;
-    // o custo médio só entra com o botão (costuma estar longe e achataria os candles).
-    const pricesKeptInView = [reference !== null ? toPlot(reference) : null, keepCostInView ? cost : null].filter((v): v is number => v !== null);
+    // o custo médio entra junto com a própria linha (botão ligado).
+    const pricesKeptInView = [reference !== null ? toPlot(reference) : null, cost].filter((v): v is number => v !== null);
     series.applyOptions({
       autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
         const range = original();
@@ -457,8 +471,12 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
     });
     if (cost === null) return;
     const line: IPriceLine = series.createPriceLine({ price: cost, color: palette.link, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true, title: "Custo médio" });
-    return () => series.removePriceLine(line);
-  }, [series, averageCost, keepCostInView, reference, palette]);
+    priceLinesRef.current = ["Custo médio"];
+    return () => {
+      priceLinesRef.current = [];
+      series.removePriceLine(line);
+    };
+  }, [series, averageCost, showCost, reference, palette]);
 
   useEffect(() => {
     if (!series || !chart || reference === null) return;
@@ -510,7 +528,7 @@ export default function PriceChart({ bars, kind, viewKey, averageCost, keepCostI
         >
           <span className="inline-flex items-center gap-1 rounded-md border border-gain/40 bg-[color-mix(in_srgb,var(--gain)_15%,var(--sheet))] px-1.5 py-0.5 text-gain">
             <Wallet aria-hidden size={12} strokeWidth={2.25} />
-            {position.quantity} C
+            {position.quantity} C{positionSession && ` · ${positionSession}`}
           </span>
           <span className="rounded-full bg-ink px-2 py-0.5 text-sheet">{formatBrl(position.dayResult)}</span>
         </div>

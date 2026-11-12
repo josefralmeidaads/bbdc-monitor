@@ -22,6 +22,8 @@ export { classifyFreshness, type DataQuality, type FreshnessInput } from "./fres
 export { assetOf, marketOf, percentChange, referenceRolledOver, SAO_PAULO_OFFSET_MS, saoPauloDate } from "./symbols.js";
 export { computeDayResult, type DayResult, type DayResultInput } from "./day-result.js";
 export { aggregateBars, barBucketStart, estimateTurnover, mergeBars, type BarTimeframe, type PriceBar } from "./price-bars.js";
+export { alignCandles, type AlignmentVerdict, type CandleAlignment, type CandleObservation } from "./candle-alignment.js";
+export { inspectBars, type BarIssue, type BarIssueCode, type BarsInspection, type BarsSummary, type InspectBarsOptions } from "./market-data-quality.js";
 export { foldClosingAuction, planAuctionFold, planConflicts, type AuctionFoldPlan } from "./closing-auction.js";
 export { reconcileBars, type BarReconciliation } from "./bar-reconciliation.js";
 export {
@@ -40,7 +42,24 @@ export {
   type TradingHours,
 } from "./market-calendar.js";
 export {
+  cashEffectOf,
+  checkDraftAmounts,
+  planReversal,
+  planTransaction,
+  replayHoldings,
+  type DraftAmounts,
+  type DraftAmountsCheck,
+  type HoldingSnapshot,
+  type InsufficientQuantity,
+  type LedgerDraft,
+  type LedgerEntryType,
+  type LedgerError,
+  type LedgerPlan,
+  type LedgerTransaction,
+} from "./ledger.js";
+export {
   computePortfolio,
+  planCash,
   type CashLedgerEntry,
   type CashPosition,
   type Holding,

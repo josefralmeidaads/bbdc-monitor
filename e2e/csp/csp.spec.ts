@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "../tests/fixtures.js";
+import { expect, mockLedger, seedTransactions, test } from "../tests/fixtures.js";
 
 /**
  * Ticket 38: o que o celular recebe é o BUILD com CSP estrita (ADR-0012), não o Vite de dev (`'unsafe-inline'`).
@@ -49,6 +49,36 @@ test.describe("CSP estrita do celular no build (ticket 38)", () => {
     await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Início");
+
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("Histórico (ticket 11) sem violação: formulário → conferência → estorno", async ({ page }) => {
+    await recordViolations(page);
+    await page.route("**/api/v1/transactions/preview", (route) =>
+      route.fulfill({
+        json: {
+          before: { symbol: "BBDC3", quantity: 40, actualTotalCost: "508.40", averageCost: "12.71", realizedPnl: "0.00", incomeReceived: "0.00" },
+          after: { symbol: "BBDC3", quantity: 75, actualTotalCost: "982.30", averageCost: "13.10", realizedPnl: "0.00", incomeReceived: "0.00" },
+          realizedPnl: null,
+          cashEffect: "-473.90",
+          cashBefore: "486.56",
+          cashAfter: "12.66",
+        },
+      }),
+    );
+
+    const buy35 = { ...seedTransactions.data[0]!, id: "5a1e2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", quantity: 35, totalAmount: "473.90", tradeDate: "2026-11-11", cashEffect: "-473.90" };
+    await mockLedger(page, { data: [buy35, ...seedTransactions.data], nextCursor: null });
+
+    await page.goto("/historico");
+    await page.getByLabel("Pregão").fill("2026-11-11");
+    await page.getByLabel("Quantidade de ações").fill("35");
+    await page.getByLabel("Valor total pago (com taxas)").fill("473,90");
+    await page.getByRole("button", { name: "Conferir antes de registrar" }).click();
+    await expect(page.getByRole("table", { name: "Posição antes e depois do lançamento" })).toBeVisible();
+    await page.getByRole("button", { name: "Estornar: Compra · 35 BBDC3F" }).click();
+    await expect(page.getByLabel("Motivo do estorno")).toBeVisible();
 
     expect(await violations(page)).toEqual([]);
   });

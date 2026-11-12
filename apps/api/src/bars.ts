@@ -107,8 +107,9 @@ async function positionOf(port: BarsReadPort, asset: string, transactions: Trans
   const [today, previousClose] = await Promise.all([port.listBars(asset, market, last, new Date(last.getTime() + 60_000)), port.lastCloseBefore(asset, market, sessionStart)]);
   const price = today.bars.at(-1)?.close;
   if (!price) return null;
-  const day = computeDayResult({ transactions, symbol: asset, sessionDate: saoPauloDate(sessionStart), price, previousClose });
-  return day && { quantity: day.quantity, reference: day.reference, dayResult: day.dayResult, dayPct: day.dayPct };
+  const sessionDate = saoPauloDate(sessionStart);
+  const day = computeDayResult({ transactions, symbol: asset, sessionDate, price, previousClose });
+  return day && { quantity: day.quantity, reference: day.reference, dayResult: day.dayResult, dayPct: day.dayPct, sessionDate };
 }
 
 /** Procedência do último negócio: horário, idade (nunca negativa) e qualidade pela regra da spec 040, como na Início. */

@@ -4,14 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartArea, ChartCandlestick, ChartLine, ChartNoAxesColumn, Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { directionOf, formatAge, formatBrl, formatDayMonth, formatPrice, formatSessionDayMonth, formatShares, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatTurnoverEstimate, formatVolume } from "../../format.js";
+import { directionOf, formatBrl, formatDayMonth, formatPrice, formatSessionDayMonth, formatShares, formatSignedBrl, formatSignedPct, formatTime, formatTimeSeconds, formatTurnoverEstimate, formatVolume, saoPauloSessionDate } from "../../format.js";
 import { createHoverStore, useHoveredBar, type HoverStore } from "./hover-store.js";
 import { bodyTrend, shownBar } from "./candle-trend.js";
 import { AssetList } from "./AssetList.js";
 import { AssetLogo } from "../../AssetLogo.js";
 import { ASSET_TABLE_ID } from "../../navigation.js";
 import { apiFetch } from "../../auth.js";
-import { QUALITY_TEXT, usePortfolio } from "../portfolio.js";
+import { ConnectionLagNotice, LiveAge } from "../../live-status.js";
+import { QualityText, usePortfolio } from "../portfolio.js";
 import type { ChartKind } from "./PriceChart.js";
 
 // O canvas só carrega nesta tela (ADR-0011, budget do ticket 28).
@@ -128,7 +129,16 @@ const SYMBOL_OPTIONS: ReadonlyArray<ChipOption<ChartSymbol>> = SYMBOLS.map((s) =
 type BarsQuote = NonNullable<BarsResponse["quote"]>;
 
 /** Pregão encerrado (qualidade “último fechamento”): o último preço já é o fechamento do dia. Antes disso, é o preço atual. */
-const closeWord = (quote: BarsQuote) => (quote.lastTrade?.dataQuality === "ULTIMO_FECHAMENTO" ? "Fch" : "Atual");
+/**
+ * Palavra do último preço do dia: “Fch” depois do leilão; “Atual” só com o negócio dentro da tolerância (ATRASADO ou
+ * verificado); senão “Últ” — dado velho ou sem negócio nunca é chamado de atual (missão Trust, 11/11/2026).
+ */
+const closeWord = (quote: BarsQuote): "Fch" | "Atual" | "Últ" => {
+  const quality = quote.lastTrade?.dataQuality;
+  if (quality === "ULTIMO_FECHAMENTO") return "Fch";
+  return quality === "ATRASADO" || quality === "AO_VIVO_VERIFICADO" ? "Atual" : "Últ";
+};
+const CLOSE_LABEL = { Fch: "Fechamento", Atual: "Preço atual", Últ: "Último preço" } as const;
 
 /** Linha do **dia** (ticket 40), na ordem e com os valores da Lista de ativos da corretora; não muda com o mouse. */
 function DayReadout({ quote }: { quote: BarsQuote }) {
@@ -272,7 +282,7 @@ export function AssetPage() {
   const [symbol, setSymbol] = useState<ChartSymbol>(PLAN_SYMBOL);
   const [timeframe, setTimeframe] = useState<BarTimeframeDto>("1m");
   const [kind, setKind] = useState<ChartKind>("candle");
-  const [keepCostInView, setKeepCostInView] = useState(false);
+  const [showCost, setShowCost] = useState(true);
   const [hover] = useState(createHoverStore);
   const timeframeId = useId();
 
@@ -300,17 +310,22 @@ export function AssetPage() {
   const kindInfo = KINDS.find((k) => k.value === kind)!;
   const symbolInfo = SYMBOLS.find((s) => s.value === symbol)!;
   const position = data?.position ?? null;
+  // P2 (missão de consolidação, 11/11/2026): resultado de um pregão que não é o de hoje leva a data (“40 C · 10/11”).
+  // Pregão da própria posição (lote padrão), nunca o do resumo do gráfico: no BBDC3F o fracionário pode já ter negociado hoje
+  // enquanto o BBDC3 ainda não (11/11: 10:02 × 10:08) — e o chip seguiria sem a data (revisão de 12/11/2026).
+  const positionSession = position && position.sessionDate !== saoPauloSessionDate(new Date().toISOString()) ? formatSessionDayMonth(position.sessionDate) : null;
   const summary = useMemo(() => {
     const first = bars[0];
     if (!last || !first) return "";
     const day = position
-      ? ` Sua posição: ${position.quantity} ações; resultado do dia ${formatSignedBrl(position.dayResult)} (${formatSignedPct(position.dayPct)}) contra o fechamento anterior R$ ${formatPrice(position.reference)}.`
+      ? ` Sua posição: ${position.quantity} ações; resultado ${positionSession ? `do pregão de ${positionSession}` : "do dia"} ${formatSignedBrl(position.dayResult)} (${formatSignedPct(position.dayPct)}) contra a referência do dia R$ ${formatPrice(position.reference)} (fechamento anterior; compras e vendas de hoje pelo preço pago).`
       : "";
     return `Gráfico de ${kindInfo.word} de ${symbol} (${symbolInfo.market}): ${bars.length} ${kind === "candle" ? "candles" : "barras"} de ${timeframeInfo.word}, de ${barLabel(first, timeframe, "")} a ${barLabel(last, timeframe, "")}; último R$ ${formatPrice(last.close)}.${day} Os mesmos dados estão na tabela abaixo.`;
-  }, [bars, last, position, kind, kindInfo.word, timeframeInfo.word, timeframe, symbol, symbolInfo.market]);
+  }, [bars, last, position, positionSession, kind, kindInfo.word, timeframeInfo.word, timeframe, symbol, symbolInfo.market]);
 
   return (
     <Page title="Ativo BBDC3">
+      <ConnectionLagNotice queryKey={["bars", symbol, timeframe]} />
       <Section id="grafico" question="Como o preço andou?" busy={query.isPending}>
         <div role="toolbar" aria-label={`Gráfico de ${symbol}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-t-md border border-b-0 border-rule bg-sheet px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -335,8 +350,9 @@ export function AssetPage() {
                 {data.quote.lastTrade && (
                   // Procedência do preço (spec 040): horário do negócio, idade e qualidade — consulta de 2 s não é negócio novo.
                   <span data-testid="quote-provenance" className="text-detail text-ink-3 tabular-nums">
-                    negócio {formatTimeSeconds(data.quote.lastTrade.marketTimestamp)} · {formatAge(data.quote.lastTrade.quoteAgeSeconds)} ·{" "}
-                    {QUALITY_TEXT[data.quote.lastTrade.dataQuality]}
+                    negócio {formatTimeSeconds(data.quote.lastTrade.marketTimestamp)} ·{" "}
+                    <LiveAge serverAgeSeconds={data.quote.lastTrade.quoteAgeSeconds} queryKey={["bars", symbol, timeframe]} /> ·{" "}
+                    <QualityText quality={data.quote.lastTrade.dataQuality} />
                   </span>
                 )}
               </>
@@ -356,7 +372,7 @@ export function AssetPage() {
             />
             <ChipRadios name="Tipo de gráfico" options={KIND_OPTIONS} value={kind} onChange={setKind} iconOnly />
             {averageCost && (
-              <button type="button" aria-pressed={keepCostInView} onClick={() => setKeepCostInView((v) => !v)} className={`${chip} ${keepCostInView ? chipOn : chipOff}`}>
+              <button type="button" aria-pressed={showCost} onClick={() => setShowCost((v) => !v)} className={`${chip} ${showCost ? chipOn : chipOff}`}>
                 <span aria-hidden className="inline-block w-3 border-t-2 border-dashed border-link" />
                 Custo médio {formatBrl(averageCost)}
               </button>
@@ -420,7 +436,7 @@ export function AssetPage() {
           {data && bars.length > 0 && (
             <div role="img" aria-label={summary} className="h-[min(64vh,560px)] min-h-80 w-full">
               <Suspense fallback={<Skeleton chars={24} />}>
-                <PriceChart bars={bars} kind={kind} viewKey={`${symbol}:${timeframe}`} averageCost={averageCost} keepCostInView={keepCostInView} position={position} hover={hover} />
+                <PriceChart bars={bars} kind={kind} viewKey={`${symbol}:${timeframe}`} averageCost={averageCost} showCost={showCost} position={position} positionSession={positionSession} hover={hover} />
               </Suspense>
             </div>
           )}
@@ -428,15 +444,17 @@ export function AssetPage() {
 
         {data && bars.length > 0 && (
           <>
-            <p className="mt-2 mb-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-detail text-ink-3">
+            {/* Itens separados pelo espaço do flex, sem “·” solto: no celular a linha quebra e o ponto ficava órfão (Bloco 1). */}
+            <p className="mt-2 mb-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-detail text-ink-3">
               {data.source && <Seal>MT5 · corretora</Seal>}
               {data.lastBarAt && (
                 <span>
                   último candle {formatDayMonth(data.lastBarAt)} {formatTime(data.lastBarAt)}
                 </span>
               )}
+              <span>arraste para ver mais</span>
               <span>
-                · arraste para ver mais · gráfico{" "}
+                gráfico{" "}
                 <a className="text-link underline underline-offset-2" href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">
                   TradingView Lightweight Charts
                 </a>
@@ -462,7 +480,8 @@ export function AssetPage() {
                   <span aria-hidden className="mt-2 inline-block w-4 shrink-0 border-t-2 border-dashed border-link" />
                   <span>
                     <strong className="text-ink">Linha tracejada amarela</strong>: seu custo médio{averageCost ? ` ${formatBrl(averageCost)}` : ""}. Acima
-                    dela, a posição está no lucro. O botão “Custo médio” traz a linha para a tela.
+                    dela, o preço está acima do seu custo médio (sem contar taxas de venda e imposto). O botão “Custo médio” liga e
+                    desliga a linha.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -475,9 +494,11 @@ export function AssetPage() {
                   <li className="flex items-start gap-2">
                     <span aria-hidden className="mt-2 inline-block w-4 shrink-0 border-t-2 border-dashed border-gain" />
                     <span>
-                      <strong className="text-ink">Linha tracejada verde com “{position.quantity} C”</strong>: o fechamento de ontem, base do seu
-                      resultado do dia (suas {position.quantity} ações × a diferença de preço), como no Home Broker. A linha é sempre verde; o
-                      valor ao lado mostra se o dia está no lucro ou no prejuízo (com “−” na perda).
+                      <strong className="text-ink">Linha tracejada verde com “{position.quantity} C”</strong>: “{position.quantity} C” são as ações
+                      que você tem agora; a linha é a referência do seu dia — o fechamento de ontem para as ações que você já tinha e o preço pago
+                      nas compras de hoje (média ponderada). Suas {position.quantity} ações × a distância até a linha = o resultado do dia, como no
+                      Home Broker. Não é o preço médio (custo de compra). A linha é sempre verde; o valor ao lado mostra se o dia está no lucro
+                      ou no prejuízo (com “−” na perda).
                     </span>
                   </li>
                 )}
@@ -500,7 +521,6 @@ export function AssetPage() {
  */
 function DaySummary({ symbol, quote }: { symbol: ChartSymbol; quote: BarsQuote }) {
   const { session } = quote;
-  const closed = closeWord(quote) === "Fch";
   return (
     <Section id="resumo-do-dia" question={`Como foi o dia de ${symbol}?`}>
       <StatList className="max-w-160" data-testid="day-summary">
@@ -508,7 +528,7 @@ function DaySummary({ symbol, quote }: { symbol: ChartSymbol; quote: BarsQuote }
         <StatItem label="Abertura">{formatBrl(session.open)}</StatItem>
         <StatItem label="Máxima do dia">{formatBrl(session.high)}</StatItem>
         <StatItem label="Mínima do dia">{formatBrl(session.low)}</StatItem>
-        <StatItem label={closed ? "Fechamento" : "Preço atual"}>{formatBrl(session.close)}</StatItem>
+        <StatItem label={CLOSE_LABEL[closeWord(quote)]}>{formatBrl(session.close)}</StatItem>
         <StatItem label="Ações negociadas">{formatShares(session.volume)}</StatItem>
         <StatItem label="Volume financeiro (estimado)">{formatTurnoverEstimate(session.turnoverEstimate)}</StatItem>
         <StatItem label="Negócios (Qtd. negociada)">{session.deals ? formatShares(session.deals) : "NÃO INFORMADO"}</StatItem>

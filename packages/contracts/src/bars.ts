@@ -95,9 +95,12 @@ export const barsResponseSchema = z.object({
     })
     .nullable(),
   /**
-   * Linha da posição como no Home Broker: quantidade na abertura do pregão, base (fechamento anterior) e
-   * resultado do dia (DR-07, calculado no servidor). `null` sem posição ou sem fechamento anterior.
+   * Linha da posição como no Home Broker (DR-07 v2, 11/11/2026): `quantity` = ações AGORA (“75 C”), `reference` = referência
+   * do dia (fechamento anterior para as ações da abertura e preço pago nas compras do pregão, ponderados; NÃO é o preço médio)
+   * e `dayResult` = resultado real do dia (calculado no servidor). `null` sem posição ou sem fechamento anterior.
    * Igual nas duas séries (BBDC3 e BBDC3F): sempre pelo preço do lote padrão, nunca pelo do fracionário (ADR-0006 §4, ticket 35).
+   * `sessionDate` = pregão do resultado (o do último candle do LOTE PADRÃO): antes do 1º negócio do dia é o anterior e o chip
+   * mostra a data (decisão de 12/11/2026); no BBDC3F pode ser diferente de `quote.session.date`, que é o do fracionário.
    */
   position: z
     .object({
@@ -105,6 +108,7 @@ export const barsResponseSchema = z.object({
       reference: price,
       dayResult: signedTwoDecimals,
       dayPct: signedTwoDecimals,
+      sessionDate: z.iso.date(),
     })
     .nullable(),
   /** Início da barra mais recente gravada (qualquer período); `null` = nenhuma. */

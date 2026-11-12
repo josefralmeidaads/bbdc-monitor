@@ -4,10 +4,14 @@ Uso: python -m unittest discover -s apps/mt5-bridge -v
 """
 
 import calendar
+import socket
+import threading
+import time
 import unittest
+import urllib.request
 from types import SimpleNamespace
 
-from bridge import TerminalLink, rates_payload, tick_payload
+from bridge import TerminalLink, make_server, rates_payload, tick_payload
 
 COPY_TICKS_TRADE = 2  # valores do pacote oficial; o fake só precisa expor as constantes
 SYMBOL_CHART_MODE_BID = 0
@@ -293,6 +297,56 @@ class TerminalLinkTest(unittest.TestCase):
         link.ensure()
 
         self.assertEqual(mt5.init_calls, [{"timeout": 5000, "path": "C:/MT5/terminal64.exe"}] * 2)
+
+
+class SlowRatesMt5(FakeMt5):
+    """Terminal lento (recem-aberto, sincronizando historico): `copy_rates_range` demora."""
+
+    def __init__(self, delay, **kwargs):
+        super().__init__(**kwargs)
+        self.delay = delay
+
+    def copy_rates_range(self, *args):
+        time.sleep(self.delay)
+        return super().copy_rates_range(*args)
+
+
+class BridgeServerTest(unittest.TestCase):
+    """Sessao 17 (12/11/2026): o pacote MetaTrader5 segura o GIL durante a chamada (medido: outra thread parada pelos
+    0,045 s de uma leitura de 5 dias de ticks). Com o terminal lento, o laco que aceita conexoes para junto; a fila do
+    socket (5 no ThreadingHTTPServer) enchia e o Windows respondia "connection refused" ao worker."""
+
+    def test_ponte_ocupada_nao_recusa_conexoes_simultaneas_do_worker(self):
+        server = make_server(FakeMt5(), TerminalLink(FakeMt5(), clock=lambda: 0.0), port=0)
+        port = server.server_address[1]
+        clients, refused = [], 0
+        try:
+            # Sem serve_forever: o laco de aceite esta parado, como durante uma chamada lenta que segura o GIL.
+            for _ in range(20):
+                try:
+                    clients.append(socket.create_connection(("127.0.0.1", port), timeout=1))
+                except OSError:
+                    refused += 1
+        finally:
+            for c in clients:
+                c.close()
+            server.server_close()
+        self.assertEqual(refused, 0)
+
+    def test_chamada_lenta_ao_terminal_fica_registrada_com_rota_ativo_e_duracao(self):
+        lines = []
+        server = make_server(SlowRatesMt5(0.12, bars=[]), TerminalLink(FakeMt5(), clock=lambda: 0.0), port=0, slow_seconds=0.05, log=lines.append)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/rates?symbol=BBDC3&from=0&to=60", timeout=5).read()
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5).read()  # rapida: nao registra
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(len(lines), 1)
+        self.assertRegex(lines[0], r"/rates BBDC3 .*\d+ ms .*200")
 
 
 if __name__ == "__main__":

@@ -79,6 +79,12 @@ export function closingCallStart(date: IsoDate, calendar: B3Calendar): Date | nu
   return hours ? atSaoPaulo(date, hours.closingCall) : null;
 }
 
+/** Abertura do pregão do dia (10:00, ou a especial: Cinzas às 13:00); `null` sem pregão ou fora do calendário cadastrado. */
+export function sessionOpen(date: IsoDate, calendar: B3Calendar): Date | null {
+  const schedule = scheduleFor(date, new Date(`${date}T12:00:00.000Z`).getUTCDay(), calendar);
+  return schedule?.isTradingDay ? atSaoPaulo(date, schedule.open) : null;
+}
+
 /** `null` ⇒ dia fora do calendário cadastrado (ano sem feriados ou sem grade vigente). */
 function scheduleFor(date: IsoDate, weekday: number, calendar: B3Calendar): DaySchedule | null {
   if (!calendar.holidayYears.includes(Number(date.slice(0, 4)))) return null;

@@ -169,9 +169,10 @@ class TerminalLink:
             self.mt5.initialize(**kwargs)  # sem credenciais: usa a conta ja logada no terminal
 
 
-def make_handler(mt5: Any, link: TerminalLink) -> type[BaseHTTPRequestHandler]:
+def make_handler(mt5: Any, link: TerminalLink, slow_seconds: float = 1.0, log: Callable[[str], None] = print) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 (nome exigido pelo http.server)
+            started = time.perf_counter()
             url = urlparse(self.path)
             if url.path == "/tick":
                 symbol = parse_qs(url.query).get("symbol", [""])[0]
@@ -186,6 +187,12 @@ def make_handler(mt5: Any, link: TerminalLink) -> type[BaseHTTPRequestHandler]:
                 status, body = 200, {"terminalConnected": bool(info is not None and getattr(info, "connected", False))}
             else:
                 status, body = 404, {"error": "NOT_FOUND"}
+            elapsed = time.perf_counter() - started
+            if elapsed >= slow_seconds:
+                # Diagnostico local: rota, ativo, duracao e status; nunca a query inteira, conta ou credencial.
+                symbol = parse_qs(url.query).get("symbol", [""])[0]
+                shown = symbol if symbol in ALLOWED_SYMBOLS else "-"
+                log(f"Ponte MT5 lenta: {url.path} {shown} levou {round(elapsed * 1000)} ms (status {status})")
             data = json.dumps(body).encode("utf-8")
             self.send_response(status)
             self.send_header("content-type", "application/json")
@@ -200,12 +207,24 @@ def make_handler(mt5: Any, link: TerminalLink) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
+class BridgeServer(ThreadingHTTPServer):
+    """O pacote MetaTrader5 segura o GIL durante cada chamada ao terminal (medido em 12/11/2026). Com o terminal lento
+    (recem-aberto, sincronizando historico), o laco de aceite para junto e a fila padrao (5) enchia: o Windows recusava
+    a conexao do worker. Fila maior = o pedido espera alguns segundos em vez de ser recusado."""
+
+    request_queue_size = 64
+
+
+def make_server(mt5: Any, link: TerminalLink, port: int, slow_seconds: float = 1.0, log: Callable[[str], None] = print) -> ThreadingHTTPServer:
+    return BridgeServer((HOST, port), make_handler(mt5, link, slow_seconds, log))
+
+
 def main() -> None:
     import MetaTrader5 as mt5  # importado aqui para os testes rodarem sem o pacote
 
     port = int(os.environ.get("MT5_BRIDGE_PORT", "3340"))
     link = TerminalLink(mt5, path=os.environ.get("MT5_TERMINAL_PATH") or None)
-    server = ThreadingHTTPServer((HOST, port), make_handler(mt5, link))
+    server = make_server(mt5, link, port, log=lambda line: print(line, flush=True))
     print(f"Ponte MT5 em http://{HOST}:{port} (GET /tick?symbol=BBDC3, GET /rates?symbol=BBDC3&from=&to=, GET /health). Ctrl+C encerra.", flush=True)
     link.ensure()
     if mt5.terminal_info() is None:

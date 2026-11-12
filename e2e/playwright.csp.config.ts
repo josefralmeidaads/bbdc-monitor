@@ -19,7 +19,7 @@ export default defineConfig({
     { ...project, testDir: "./tests", use: { ...project.use, baseURL } },
   ]),
   webServer: {
-    command: `${web} build --configLoader runner --outDir dist-csp --emptyOutDir && ${web} preview --configLoader runner --outDir dist-csp --host 127.0.0.1 --port 4181 --strictPort`,
+    command: `${web} build --configLoader runner --mode e2e --outDir dist-csp --emptyOutDir && ${web} preview --configLoader runner --outDir dist-csp --host 127.0.0.1 --port 4181 --strictPort`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,

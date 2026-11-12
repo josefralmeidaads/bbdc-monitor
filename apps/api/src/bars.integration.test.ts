@@ -136,7 +136,7 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
 
     const body = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3&timeframe=1m&range=1D")).json());
 
-    expect(body.position).toEqual({ quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" });
+    expect(body.position).toEqual({ quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37", sessionDate: "2026-11-10" });
   });
 
   it("BBDC3F (ticket 35): série separada do lote padrão, com a MESMA linha da posição, calculada pelo BBDC3 (ADR-0006 §4)", async () => {
@@ -162,9 +162,26 @@ describe("GET /api/v1/bars (ADR-0011)", () => {
     expect(standard.quote?.session).toEqual({ date: "2026-11-10", previousClose: "13.42", deals: null, open: "13.46", high: "13.47", low: "13.46", close: "13.47", volume: "16900", turnoverEstimate: "227643.00" });
     // 40 × (13,47 − 13,42) = R$ 2,00 nas duas séries (pedido do investidor: mesmos indicadores). Pelo preço do
     // fracionário daria 40 × (13,50 − 13,40) = R$ 4,00 — nunca pode aparecer.
-    const expected = { quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37" };
+    const expected = { quantity: 40, reference: "13.42", dayResult: "2.00", dayPct: "0.37", sessionDate: "2026-11-10" };
     expect(standard.position).toEqual(expected);
     expect(fractional.position).toEqual(expected);
+  });
+
+  it("BBDC3F negociou hoje e o BBDC3 ainda não ⇒ a posição diz de que pregão é (decisão de 12/11: chip com a data)", async () => {
+    // 11/11/2026: o 1º negócio do BBDC3F foi 10:02 e o do BBDC3 só 10:08. Nesse intervalo o resumo do gráfico do BBDC3F já é
+    // de 11/11, mas a posição (sempre pelo lote padrão) ainda é o resultado de 10/11 — e precisa dizer isso.
+    await database.seedInitialPortfolio();
+    const save = (symbol: "BBDC3" | "BBDC3F", bars: PriceBar[]) =>
+      database.saveBars({ symbol, market: symbol === "BBDC3" ? "LOTE_PADRAO" : "FRACIONARIO", source: "MT5", bars, receivedAt: NOW });
+    await save("BBDC3", [m1("2026-11-09", "17:54", "13.41", "13.42", "13.39", "13.42", "691000")]);
+    await save("BBDC3", [m1("2026-11-10", "17:54", "13.32", "13.33", "13.31", "13.31", "972000")]);
+    await save("BBDC3F", [m1("2026-11-11", "10:02", "13.30", "13.30", "13.30", "13.30", "100")]);
+
+    const fractional = barsResponseSchema.parse((await getBars(database, "?symbol=BBDC3F&timeframe=1m&range=1D")).json());
+
+    expect(fractional.quote?.session.date).toBe("2026-11-11");
+    // 40 × (13,31 − 13,42) = −4,40 sobre 536,80 = −0,82%: resultado do pregão de 10/11, com a data dele.
+    expect(fractional.position).toEqual({ quantity: 40, reference: "13.42", dayResult: "-4.40", dayPct: "-0.82", sessionDate: "2026-11-10" });
   });
 
   it("since ⇒ só os candles a partir do que contém esse instante (a tela busca a cada 2 s só o incremento)", async () => {

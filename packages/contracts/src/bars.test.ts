@@ -26,7 +26,7 @@ describe("contrato de GET /api/v1/bars", () => {
         lastTrade: null,
         session: { date: "2026-11-10", previousClose: "13.42", deals: null, open: "13.50", high: "13.56", low: "13.50", close: "13.56", volume: "310", turnoverEstimate: "4203.60" },
       },
-      position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97" },
+      position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97", sessionDate: "2026-11-10" },
       servedAt: "2026-11-10T13:01:00.000Z",
     });
 

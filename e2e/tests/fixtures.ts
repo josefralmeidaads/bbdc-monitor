@@ -1,4 +1,15 @@
-import { barsResponseSchema, portfolioResponseSchema, sessionResponseSchema, type BarsResponse, type HealthResponse, type PortfolioResponse, type SessionResponse } from "@bbdc/contracts";
+import {
+  barsResponseSchema,
+  cashLedgerListSchema,
+  portfolioResponseSchema,
+  sessionResponseSchema,
+  transactionListSchema,
+  type BarsResponse,
+  type HealthResponse,
+  type PortfolioResponse,
+  type SessionResponse,
+  type TransactionList,
+} from "@bbdc/contracts";
 import { test as base, type Page } from "@playwright/test";
 
 export const routes = [
@@ -44,6 +55,8 @@ export const portfolioWithQuote: PortfolioResponse = portfolioResponseSchema.par
       quantity: 40,
       actualTotalCost: "508.40",
       averageCost: "12.71",
+      realizedPnl: "0.00",
+      incomeReceived: "0.00",
       mark: {
         quoteId: "3f1c2a4e-8b7d-4c1a-9e2f-0a1b2c3d4e5f",
         price: "13.28",
@@ -188,7 +201,7 @@ export const barsToday: BarsResponse = barsResponseSchema.parse({
     session: { date: "2026-11-10", previousClose: "13.42", deals: "8151", open: "13.48", high: "13.63", low: "13.48", close: "13.55", volume: "161800", turnoverEstimate: "2194787.00" },
   },
   // 40 × (13,55 − 13,42) = R$ 5,20; 5,20 ÷ 536,80 = 0,97% (DR-07).
-  position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97" },
+  position: { quantity: 40, reference: "13.42", dayResult: "5.20", dayPct: "0.97", sessionDate: "2026-11-10" },
   servedAt: "2026-11-10T13:20:00.000Z",
 });
 
@@ -219,12 +232,52 @@ export async function mockSignedOut(page: Page): Promise<void> {
   for (const url of ["**/api/v1/auth/session", "**/api/v1/portfolio", "**/api/v1/bars**"]) await page.route(url, (route) => route.fulfill(unauthorized));
 }
 
+/** Livros sintéticos do Histórico (ticket 11): o lançamento inicial de 40 BBDC3F e o caixa do seed. */
+export const seedTransactions: TransactionList = transactionListSchema.parse({
+  data: [
+    {
+      id: "0d3b7a52-5c1e-4f6a-9b2d-1e2f3a4b5c6d",
+      type: "BUY",
+      symbol: "BBDC3",
+      market: "FRACIONARIO",
+      executionSymbol: "BBDC3F",
+      quantity: 40,
+      unitPrice: null,
+      fees: null,
+      totalAmount: "508.40",
+      tradeDate: "2026-11-06",
+      executedAt: null,
+      note: "Compra inicial no fracionário (BBDC3F); custo total efetivo informado pelo investidor.",
+      createdAt: "2026-11-09T19:38:00.593Z",
+      cashEffect: null,
+      reversal: null,
+    },
+  ],
+  nextCursor: null,
+});
+
+export const seedCashLedger = cashLedgerListSchema.parse({
+  data: [
+    { id: "9669ae5f-efad-438f-91e5-0bbe5b3a69ef", entryType: "BUDGET_SET", amount: "1000.00", reason: "Orçamento de referência do plano.", occurredAt: "2026-11-06T03:00:00.000Z", transactionId: null, reversalId: null },
+    { id: "1114f8c7-9ea0-4f95-87d3-370bf4f1ab53", entryType: "OPENING_BALANCE", amount: "491.60", reason: "Saldo não aplicado de referência após a compra inicial.", occurredAt: "2026-11-06T03:00:00.000Z", transactionId: null, reversalId: null },
+    { id: "e99f01ca-282a-436f-a68f-896fbaa83257", entryType: "CASH_RECONCILIATION", amount: "-5.04", reason: "Diferença observada na XP em 09/11/2026 — a identificar.", occurredAt: "2026-11-09T16:02:00.000Z", transactionId: null, reversalId: null },
+  ],
+});
+
+/** GETs do Histórico; as mutações ficam para cada teste (`page.route` registrado depois vence). */
+export async function mockLedger(page: Page, transactions: TransactionList = seedTransactions): Promise<void> {
+  await page.route("**/api/v1/transactions?**", (route) => (route.request().method() === "GET" ? route.fulfill({ json: transactions }) : route.fallback()));
+  await page.route("**/api/v1/cash-ledger", (route) => route.fulfill({ json: seedCashLedger }));
+  await page.route("**/api/v1/audit-logs**", (route) => route.fulfill({ json: { data: [] } }));
+}
+
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.route("**/api/v1/auth/session", (route) => route.fulfill({ json: sessionOk }));
     await page.route("**/api/v1/health", (route) => route.fulfill({ json: health }));
     await mockPortfolio(page, portfolioWithQuote);
     await mockBars(page, barsToday);
+    await mockLedger(page);
     await use(page);
   },
 });
